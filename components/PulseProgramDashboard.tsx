@@ -13,7 +13,7 @@ interface PulseProgramDashboardProps {
   badge: string;
   title: string;
   subtitle: string;
-  sheetCsvUrl: string;
+  sheetCsvUrl?: string;
   programFilter?: string[];
 }
 
@@ -21,7 +21,6 @@ export default function PulseProgramDashboard({
   badge,
   title,
   subtitle,
-  sheetCsvUrl,
   programFilter,
 }: PulseProgramDashboardProps) {
   const [dataset, setDataset] = useState<PulseDataset | null>(null);
@@ -32,19 +31,22 @@ export default function PulseProgramDashboard({
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!sheetCsvUrl) {
-      setError('Wala pa mabutangi og published CSV URL sa PULSE sheet.');
-      setLoading(false);
-      return;
-    }
-
     let active = true;
     setLoading(true);
     setError(null);
 
-    fetch(sheetCsvUrl, { cache: 'no-store' })
-      .then((res) => {
-        if (!res.ok) throw new Error('Napakyas pag-load sa PULSE Google Sheet.');
+    fetch('/api/pulse', { cache: 'no-store' })
+      .then(async (res) => {
+        if (!res.ok) {
+          let msg = 'Napakyas pag-load sa PULSE Google Sheet.';
+          try {
+            const errJson = await res.json();
+            if (errJson?.error) msg = errJson.error;
+          } catch {
+            // ignore parse error
+          }
+          throw new Error(msg);
+        }
         return res.text();
       })
       .then((csvText) => {
@@ -62,7 +64,7 @@ export default function PulseProgramDashboard({
     return () => {
       active = false;
     };
-  }, [sheetCsvUrl]);
+  }, []);
 
   const programRows = useMemo(() => {
     if (!dataset) return [];
