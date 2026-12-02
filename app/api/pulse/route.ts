@@ -1,7 +1,7 @@
 ﻿import { NextResponse } from 'next/server';
 
 const PULSE_CSV_URL =
-  'https://docs.google.com/spreadsheets/d/e/2PACX-1vQ8qk4T4Bt77oLrAjGYk6dLuWlG_Ychn0DZYbzpISNW_1itj8OTB1-09OxxqTryDgalIE4Qq27SQoCm/pub?gid=0&single=true&output=csv';
+  'https://docs.google.com/spreadsheets/d/1_nQwT3A0C6l_hZHo0cfspeCalRtHD9B3600iWIUtyHQ/gviz/tq?tqx=out:csv&gid=0';
 
 export async function GET() {
   try {
@@ -14,16 +14,23 @@ export async function GET() {
 
     if (!response.ok) {
       return NextResponse.json(
-        { error: `Google Sheet returned status ${response.status}` },
+        { error: Google Sheet returned status  + response.status },
         { status: 502 }
       );
     }
 
     const csvText = await response.text();
 
-    if (!csvText || csvText.trim().startsWith('<!DOCTYPE html>')) {
+    if (
+      !csvText ||
+      csvText.trim().toLowerCase().startsWith('<!doctype html') ||
+      csvText.includes('<html')
+    ) {
       return NextResponse.json(
-        { error: 'Invalid CSV output received from Google Sheets.' },
+        {
+          error:
+            'Google Sheet returned HTML instead of CSV. I-check ang General access (Anyone with the link) ug tab gid.',
+        },
         { status: 502 }
       );
     }
