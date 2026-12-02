@@ -91,6 +91,8 @@ export default function PulseProgramDashboard({
   const [selectedStatus, setSelectedStatus] = useState('ALL');
   const [selectedProvince, setSelectedProvince] = useState('ALL');
   const [selectedMunicipality, setSelectedMunicipality] = useState('ALL');
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(15);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -267,6 +269,42 @@ export default function PulseProgramDashboard({
     search,
   ]);
 
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [
+    search,
+    selectedProgram,
+    selectedYear,
+    selectedStatus,
+    selectedProvince,
+    selectedMunicipality,
+    pageSize,
+    programFilter,
+  ]);
+
+  const totalPages = useMemo(() => {
+    return Math.max(1, Math.ceil(filteredRows.length / pageSize));
+  }, [filteredRows.length, pageSize]);
+
+  const safePage = Math.min(currentPage, totalPages);
+
+  const paginatedRows = useMemo(() => {
+    const start = (safePage - 1) * pageSize;
+    return filteredRows.slice(start, start + pageSize);
+  }, [filteredRows, safePage, pageSize]);
+
+  const pageNumbers = useMemo(() => {
+    const pages: number[] = [];
+    const maxButtons = 5;
+    let start = Math.max(1, safePage - Math.floor(maxButtons / 2));
+    const end = Math.min(totalPages, start + maxButtons - 1);
+    start = Math.max(1, end - maxButtons + 1);
+    for (let p = start; p <= end; p++) {
+      pages.push(p);
+    }
+    return pages;
+  }, [safePage, totalPages]);
+
   const kpis = useMemo(() => {
     const totalProjects = filteredRows.length;
     let totalSubsidy = 0;
@@ -370,9 +408,12 @@ export default function PulseProgramDashboard({
     setSelectedStatus('ALL');
     setSelectedProvince('ALL');
     setSelectedMunicipality('ALL');
+    setCurrentPage(1);
   };
 
   const headers = dataset?.headers ?? [];
+  const startRecord = filteredRows.length === 0 ? 0 : (safePage - 1) * pageSize + 1;
+  const endRecord = Math.min(filteredRows.length, safePage * pageSize);
 
   return (
     <div className="min-h-screen bg-slate-100 text-slate-900 flex flex-col">
@@ -580,7 +621,6 @@ export default function PulseProgramDashboard({
         {/* Charts Grid */}
         {!loading && !error && filteredRows.length > 0 && (
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-            {/* Donut Chart: Status Distribution */}
             <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
               <h2 className="text-sm font-black uppercase tracking-wide text-blue-950 mb-3">
                 Projects by Status
@@ -612,7 +652,6 @@ export default function PulseProgramDashboard({
               </div>
             </div>
 
-            {/* Bar Chart: Subsidy vs Financial Accomplishment (Millions) */}
             <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
               <h2 className="text-sm font-black uppercase tracking-wide text-blue-950 mb-3">
                 Allocation vs. Financial Accomplishment (₱M)
@@ -642,7 +681,6 @@ export default function PulseProgramDashboard({
               </div>
             </div>
 
-            {/* Bar Chart: Projects Count & Avg Physical Accomplishment */}
             <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
               <h2 className="text-sm font-black uppercase tracking-wide text-blue-950 mb-3">
                 Projects by Program
@@ -668,13 +706,37 @@ export default function PulseProgramDashboard({
           </div>
         )}
 
-        {/* Detailed Records Table */}
+        {/* Detailed Records Table with Pagination */}
         {!loading && !error && headers.length > 0 && (
-          <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-6 shadow-sm">
-            <div className="flex items-center justify-between mb-3">
-              <h2 className="text-sm font-black uppercase tracking-wide text-blue-950">
-                Project Records ({filteredRows.length.toLocaleString()})
-              </h2>
+          <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-6 shadow-sm space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+              <div>
+                <h2 className="text-sm font-black uppercase tracking-wide text-blue-950">
+                  Project Records ({filteredRows.length.toLocaleString()})
+                </h2>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Showing {startRecord.toLocaleString()}–{endRecord.toLocaleString()} of{' '}
+                  {filteredRows.length.toLocaleString()} records (Page {safePage} of {totalPages})
+                </p>
+              </div>
+
+              <div className="flex items-center gap-2 text-xs">
+                <label htmlFor="pageSizeSelect" className="text-slate-600 font-semibold">
+                  Rows per page:
+                </label>
+                <select
+                  id="pageSizeSelect"
+                  value={pageSize}
+                  onChange={(e) => setPageSize(Number(e.target.value))}
+                  className="border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white text-slate-800 font-semibold focus:outline-none focus:ring-2 focus:ring-blue-900"
+                >
+                  <option value={10}>10</option>
+                  <option value={15}>15</option>
+                  <option value={25}>25</option>
+                  <option value={50}>50</option>
+                  <option value={100}>100</option>
+                </select>
+              </div>
             </div>
 
             <div className="overflow-x-auto">
@@ -689,18 +751,92 @@ export default function PulseProgramDashboard({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {filteredRows.map((row, rIdx) => (
-                    <tr key={rIdx} className="hover:bg-slate-50">
-                      {headers.map((_, cIdx) => (
-                        <td key={cIdx} className="py-2.5 px-3.5 text-slate-700 whitespace-nowrap">
-                          {row[cIdx] ?? ''}
-                        </td>
-                      ))}
+                  {paginatedRows.length === 0 ? (
+                    <tr>
+                      <td
+                        colSpan={headers.length}
+                        className="py-8 px-4 text-center text-slate-500"
+                      >
+                        Walay matching records sa current filter.
+                      </td>
                     </tr>
-                  ))}
+                  ) : (
+                    paginatedRows.map((row, rIdx) => (
+                      <tr key={rIdx} className="hover:bg-slate-50">
+                        {headers.map((_, cIdx) => (
+                          <td key={cIdx} className="py-2.5 px-3.5 text-slate-700 whitespace-nowrap">
+                            {row[cIdx] ?? ''}
+                          </td>
+                        ))}
+                      </tr>
+                    ))
+                  )}
                 </tbody>
               </table>
             </div>
+
+            {/* Pagination Controls */}
+            {filteredRows.length > 0 && (
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pt-2 border-t border-slate-100">
+                <p className="text-xs text-slate-500">
+                  Page <span className="font-bold text-slate-800">{safePage}</span> of{' '}
+                  <span className="font-bold text-slate-800">{totalPages}</span>
+                </p>
+
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    disabled={safePage <= 1}
+                    onClick={() => setCurrentPage(1)}
+                    className="px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                  >
+                    First
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={safePage <= 1}
+                    onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                    className="px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                  >
+                    ← Prev
+                  </button>
+
+                  {pageNumbers.map((num) => (
+                    <button
+                      key={num}
+                      type="button"
+                      onClick={() => setCurrentPage(num)}
+                      className={`px-3 py-1.5 text-xs font-bold rounded-lg border transition cursor-pointer ${
+                        num === safePage
+                          ? 'bg-blue-950 text-white border-blue-950'
+                          : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
+                      }`}
+                    >
+                      {num}
+                    </button>
+                  ))}
+
+                  <button
+                    type="button"
+                    disabled={safePage >= totalPages}
+                    onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                    className="px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                  >
+                    Next →
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={safePage >= totalPages}
+                    onClick={() => setCurrentPage(totalPages)}
+                    className="px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                  >
+                    Last
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         )}
       </main>
