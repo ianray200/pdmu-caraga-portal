@@ -1,11 +1,14 @@
-﻿import PortalPageShell from '@/components/PortalPageShell';
+﻿import ProgramDashboard from '@/components/ProgramDashboard';
 
-export default function Page() {
+const SBDP_SHEET_CSV_URL = ''; // Ibutang dinhi ang published CSV link sa SBDP sheet
+
+export default function SbdpPage() {
   return (
-    <PortalPageShell
+    <ProgramDashboard
       badge="Funding Programs"
-      title="RLIP"
+      title="RLIP Dashboard"
       subtitle="Regional and local infrastructure program monitoring and status overview."
+      sheetCsvUrl={SBDP_SHEET_CSV_URL}
     />
   );
 }

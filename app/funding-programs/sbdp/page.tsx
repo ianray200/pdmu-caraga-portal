@@ -1,11 +1,14 @@
-﻿import PortalPageShell from '@/components/PortalPageShell';
+﻿import ProgramDashboard from '@/components/ProgramDashboard';
 
-export default function Page() {
+const SBDP_SHEET_CSV_URL = ''; // Ibutang dinhi ang published CSV link sa SBDP sheet
+
+export default function SbdpPage() {
   return (
-    <PortalPageShell
+    <ProgramDashboard
       badge="Funding Programs"
-      title="SBDP"
-      subtitle="Support to Barangay Development Program — project tracking and implementation status."
+      title="SBDP Dashboard"
+      subtitle="Support to Barangay Development Program — live tracking ug implementation status sa Caraga."
+      sheetCsvUrl={SBDP_SHEET_CSV_URL}
     />
   );
 }
