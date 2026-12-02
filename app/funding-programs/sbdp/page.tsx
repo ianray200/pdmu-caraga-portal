@@ -1,14 +1,16 @@
-﻿import ProgramDashboard from '@/components/ProgramDashboard';
+﻿import PulseProgramDashboard from '@/components/PulseProgramDashboard';
 
-const SBDP_SHEET_CSV_URL = ''; // Ibutang dinhi ang published CSV link sa SBDP sheet
+const PULSE_CSV_URL =
+  'https://docs.google.com/spreadsheets/d/e/2PACX-1vQ8qk4T4Bt77oLrAjGYk6dLuWlG_Ychn0DZYbzpISNW_1itj8OTB1-09OxxqTryDgalIE4Qq27SQoCm/pub?gid=0&single=true&output=csv';
 
-export default function SbdpPage() {
+export default function Page() {
   return (
-    <ProgramDashboard
+    <PulseProgramDashboard
       badge="Funding Programs"
       title="SBDP Dashboard"
-      subtitle="Support to Barangay Development Program — live tracking ug implementation status sa Caraga."
-      sheetCsvUrl={SBDP_SHEET_CSV_URL}
+      subtitle="Support to Barangay Development Program records from PULSE (DILG Caraga)."
+      sheetCsvUrl={PULSE_CSV_URL}
+      programFilter={['SBDP']}
     />
   );
 }

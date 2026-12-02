@@ -1,11 +1,14 @@
-﻿import PortalPageShell from '@/components/PortalPageShell';
+﻿import PulseProgramDashboard from '@/components/PulseProgramDashboard';
+
+const PULSE_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vQ8qk4T4Bt77oLrAjGYk6dLuWlG_Ychn0DZYbzpISNW_1itj8OTB1-09OxxqTryDgalIE4Qq27SQoCm/pub?gid=0&single=true&output=csv";
 
 export default function Page() {
   return (
-    <PortalPageShell
+    <PulseProgramDashboard
       badge="Funding Programs"
       title="LGSF Dashboard"
-      subtitle="Local Government Support Fund — overview, allocations, and project updates."
+      subtitle="All Local Government Support Fund project records from PULSE (DILG Caraga)."
+      sheetCsvUrl={PULSE_CSV_URL}
     />
   );
 }
