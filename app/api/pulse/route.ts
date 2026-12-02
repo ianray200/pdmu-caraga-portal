@@ -14,7 +14,7 @@ export async function GET() {
 
     if (!response.ok) {
       return NextResponse.json(
-        { error: Google Sheet returned status  + response.status },
+        { error: 'Google Sheet returned status ' + response.status },
         { status: 502 }
       );
     }
