@@ -4,7 +4,7 @@ const LAMPUS_EDITIONS = [
   {
     title: 'Lampus 1.0',
     tag: 'LGSF Coffee Table Book • 2021–2022',
-    imageSrc: '/lampus-1.jpg',
+    imageSrc: '/lampus-1.png',
     imageAlt: 'Lampus 1.0 LGSF Coffee Table Book cover or preview',
     description:
       'The first edition of DILG Caraga’s coffee table book featuring completed infrastructure projects under the LGSF Program (2021–2022), showcasing community empowerment and transformation across the region.',
@@ -14,7 +14,7 @@ const LAMPUS_EDITIONS = [
   {
     title: 'Lampus 2.0',
     tag: 'Narrative-Based Evaluation',
-    imageSrc: '/lampus-2.jpg',
+    imageSrc: '/lampus-2.png',
     imageAlt: 'Lampus 2.0 Narrative-Based Evaluation cover or preview',
     description:
       'The second edition highlighting regional accomplishments through a narrative-based evaluation approach, detailing stories of change, progress, and partnership from project beneficiaries.',
