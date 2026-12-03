@@ -37,10 +37,10 @@ const moreFunding = [
 
 export default function Home() {
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col">
+    <div className="min-h-screen bg-[#f0f2f5] text-slate-900 flex flex-col">
       {/* Top Bar */}
       <div className="bg-blue-950 text-slate-200 text-[11px] py-1.5 text-center font-medium tracking-wide">
-        PDMU Web portal V.1 • DILG Caraga Region XIII
+        PDMU Web portal V.2 • DILG Caraga Region XIII
       </div>
 
       {/* Modern Navigation Bar */}
@@ -48,7 +48,7 @@ export default function Home() {
 
       {/* Hero Section */}
       <section className="relative bg-gradient-to-br from-slate-950 via-blue-950 to-blue-900 text-white py-14 sm:py-16 px-4 sm:px-6 lg:px-8 overflow-hidden">
-        <div className="max-w-7xl mx-auto">
+        <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8">
           <div className="bg-blue-950/85 border border-blue-700/50 rounded-2xl p-7 sm:p-10 shadow-2xl max-w-2xl border-b-4 border-b-amber-500">
             <div className="inline-flex items-center gap-2 bg-blue-900/90 border border-amber-400/40 text-amber-300 text-[11px] font-bold uppercase tracking-widest px-3 py-1 rounded-full mb-4">
               <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse" />
@@ -88,7 +88,7 @@ export default function Home() {
       </section>
 
       {/* Quick Links Section */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-10">
+      <main className="flex-1 max-w-[1600px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-10">
         <div className="text-center mb-7">
           <h2 className="text-lg sm:text-xl font-extrabold uppercase tracking-wider text-slate-900 inline-block border-b-2 border-amber-500 pb-1">
             QUICK LINKS
