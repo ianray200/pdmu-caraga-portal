@@ -4,6 +4,8 @@ const LAMPUS_EDITIONS = [
   {
     title: 'Lampus 1.0',
     tag: 'LGSF Coffee Table Book • 2021–2022',
+    imageSrc: '/lampus-1.jpg',
+    imageAlt: 'Lampus 1.0 LGSF Coffee Table Book cover or preview',
     description:
       'The first edition of DILG Caraga’s coffee table book featuring completed infrastructure projects under the LGSF Program (2021–2022), showcasing community empowerment and transformation across the region.',
     href: 'https://heyzine.com/flip-book/77c27eab29.html',
@@ -12,6 +14,8 @@ const LAMPUS_EDITIONS = [
   {
     title: 'Lampus 2.0',
     tag: 'Narrative-Based Evaluation',
+    imageSrc: '/lampus-2.jpg',
+    imageAlt: 'Lampus 2.0 Narrative-Based Evaluation cover or preview',
     description:
       'The second edition highlighting regional accomplishments through a narrative-based evaluation approach, detailing stories of change, progress, and partnership from project beneficiaries.',
     href: 'https://heyzine.com/flip-book/74ba2e9094.html',
@@ -41,19 +45,29 @@ export default function Page() {
           {LAMPUS_EDITIONS.map((item) => (
             <article
               key={item.title}
-              className="flex flex-col justify-between rounded-xl border border-slate-200 bg-slate-50/70 p-6 transition hover:border-[#0b1f4c]/40 hover:bg-white"
+              className="flex flex-col justify-between overflow-hidden rounded-xl border border-slate-200 bg-slate-50/70 transition hover:border-[#0b1f4c]/40 hover:bg-white"
             >
               <div>
-                <span className="inline-block rounded-md bg-[#0b1f4c]/10 px-2.5 py-1 text-xs font-medium text-[#0b1f4c]">
-                  {item.tag}
-                </span>
-                <h3 className="mt-3 text-xl font-bold text-[#0b1f4c]">{item.title}</h3>
-                <p className="mt-2 text-sm leading-relaxed text-slate-600">
-                  {item.description}
-                </p>
+                <div className="aspect-[16/10] w-full overflow-hidden border-b border-slate-200 bg-slate-100">
+                  <img
+                    src={item.imageSrc}
+                    alt={item.imageAlt}
+                    className="h-full w-full object-cover"
+                  />
+                </div>
+
+                <div className="p-6 pb-0">
+                  <span className="inline-block rounded-md bg-[#0b1f4c]/10 px-2.5 py-1 text-xs font-medium text-[#0b1f4c]">
+                    {item.tag}
+                  </span>
+                  <h3 className="mt-3 text-xl font-bold text-[#0b1f4c]">{item.title}</h3>
+                  <p className="mt-2 text-sm leading-relaxed text-slate-600">
+                    {item.description}
+                  </p>
+                </div>
               </div>
 
-              <div className="mt-6 pt-2">
+              <div className="p-6 pt-5">
                 <a
                   href={item.href}
                   target="_blank"
