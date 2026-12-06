@@ -125,6 +125,7 @@ export default function TeamAccessWorkspacePage() {
   const [activeUser, setActiveUser] = useState<FocalUser | null>(null);
   const [loginUsername, setLoginUsername] = useState('');
   const [accessCode, setAccessCode] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [loginError, setLoginError] = useState<string | null>(null);
 
   const [selectedProvince, setSelectedProvince] = useState('All');
@@ -562,56 +563,127 @@ export default function TeamAccessWorkspacePage() {
           </div>
         )}
 
+        {/* Modern Two-Column Login View */}
         {!loading && !error && !activeUser && (
-          <div className="no-print w-full bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 shadow-sm">
-            <h2 className="text-lg font-extrabold text-blue-950">PDMU Focal Sign-In</h2>
-            <p className="text-xs text-slate-600 mt-1">
-              Enter your PDMU focal username and temporary password to unlock your provincial or regional workspace.
-            </p>
-
-            <form
-              onSubmit={handleLoginSubmit}
-              className="mt-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-end"
-            >
-              <div className="lg:col-span-1">
-                <label className="block text-xs font-bold text-slate-700 mb-1">Username</label>
-                <input
-                  type="text"
-                  value={loginUsername}
-                  onChange={(e) => setLoginUsername(e.target.value)}
-                  placeholder="e.g. pdmu.adn or pdmu.regional"
-                  required
-                  className="w-full border border-slate-300 rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-900"
-                />
-              </div>
-              <div className="lg:col-span-1">
-                <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Temporary Password
-                </label>
-                <input
-                  type="password"
-                  value={accessCode}
-                  onChange={(e) => setAccessCode(e.target.value)}
-                  placeholder="Enter temporary password"
-                  required
-                  className="w-full border border-slate-300 rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-900"
-                />
-              </div>
-              <div className="lg:col-span-2">
-                <button
-                  type="submit"
-                  className="bg-blue-950 hover:bg-blue-900 text-white text-xs font-bold px-5 py-2.5 rounded-xl transition"
-                >
-                  Unlock Area Dashboard →
-                </button>
-              </div>
-
-              {loginError && (
-                <div className="sm:col-span-2 lg:col-span-4 rounded-xl bg-red-50 border border-red-200 p-3 text-xs text-red-800">
-                  {loginError}
+          <div className="no-print w-full bg-white border border-slate-200/90 rounded-3xl shadow-lg overflow-hidden grid grid-cols-1 lg:grid-cols-12">
+            {/* Left Modern Brand Showcase Panel */}
+            <div className="lg:col-span-5 bg-gradient-to-br from-blue-950 via-blue-900 to-indigo-950 text-white p-7 sm:p-10 flex flex-col justify-between relative">
+              <div>
+                <div className="inline-flex items-center gap-3 bg-white/10 backdrop-blur-sm border border-white/15 rounded-2xl p-2.5 pr-4 mb-6">
+                  {!logoError ? (
+                    <img
+                      src="/logo/dilg-logo.png"
+                      alt="DILG Official Logo"
+                      onError={() => setLogoError(true)}
+                      className="h-11 w-11 rounded-xl bg-white p-1 object-contain shrink-0"
+                    />
+                  ) : (
+                    <div className="h-11 w-11 rounded-xl bg-amber-500 text-slate-950 font-black text-xs flex items-center justify-center shrink-0">
+                      DILG
+                    </div>
+                  )}
+                  <div>
+                    <p className="text-[10px] font-black uppercase tracking-widest text-amber-400">
+                      DILG Caraga Region XIII
+                    </p>
+                    <p className="text-xs font-bold text-white">
+                      PDMU Focal Portal
+                    </p>
+                  </div>
                 </div>
-              )}
-            </form>
+
+                <h2 className="text-2xl sm:text-3xl font-black leading-tight tracking-tight">
+                  Streamlined Focal Monitoring &amp; LGU Briefings
+                </h2>
+                <p className="text-xs sm:text-sm text-blue-100/90 mt-3 leading-relaxed">
+                  Monitor municipal project accomplishments, detect reporting gaps, and generate print-ready executive briefs for MLGOOs and Local Chief Executives.
+                </p>
+              </div>
+
+              <div className="mt-8 pt-6 border-t border-white/15 grid grid-cols-2 gap-3 text-xs">
+                <div className="bg-white/5 rounded-2xl p-3 border border-white/10">
+                  <p className="font-black text-amber-400 text-sm">Regional &amp; 5 Prov.</p>
+                  <p className="text-[11px] text-blue-100/80 mt-0.5">
+                    Scoped area access &amp; full regional filter
+                  </p>
+                </div>
+                <div className="bg-white/5 rounded-2xl p-3 border border-white/10">
+                  <p className="font-black text-amber-400 text-sm">1-Click Brief</p>
+                  <p className="text-[11px] text-blue-100/80 mt-0.5">
+                    Formal English layout ready for print
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* Right Modern Sign-In Form Panel */}
+            <div className="lg:col-span-7 p-7 sm:p-10 flex flex-col justify-center bg-white">
+              <div className="max-w-xl w-full mx-auto">
+                <span className="inline-block text-[10px] font-black uppercase tracking-widest text-blue-900 bg-blue-50 border border-blue-200 px-3 py-1 rounded-full mb-2">
+                  Authorized Focal Sign-In
+                </span>
+                <h3 className="text-2xl font-black text-slate-900 tracking-tight">
+                  Welcome Back, Focal Lead
+                </h3>
+                <p className="text-xs sm:text-sm text-slate-500 mt-1">
+                  Enter your assigned PDMU username and temporary password to access your workspace.
+                </p>
+
+                <form onSubmit={handleLoginSubmit} className="mt-6 space-y-4">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                      Username
+                    </label>
+                    <input
+                      type="text"
+                      value={loginUsername}
+                      onChange={(e) => setLoginUsername(e.target.value)}
+                      placeholder="e.g. pdmu.adn or pdmu.regional"
+                      required
+                      className="w-full bg-slate-50/70 border border-slate-300 rounded-2xl px-4 py-3 text-sm text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-900 transition"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                      Temporary Password
+                    </label>
+                    <div className="relative">
+                      <input
+                        type={showPassword ? 'text' : 'password'}
+                        value={accessCode}
+                        onChange={(e) => setAccessCode(e.target.value)}
+                        placeholder="Enter temporary password"
+                        required
+                        className="w-full bg-slate-50/70 border border-slate-300 rounded-2xl px-4 py-3 pr-12 text-sm text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-900 transition"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword((prev) => !prev)}
+                        className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-500 hover:text-blue-950"
+                      >
+                        {showPassword ? 'Hide' : 'Show'}
+                      </button>
+                    </div>
+                  </div>
+
+                  {loginError && (
+                    <div className="rounded-2xl bg-red-50 border border-red-200 px-4 py-3 text-xs font-semibold text-red-800">
+                      {loginError}
+                    </div>
+                  )}
+
+                  <div className="pt-2">
+                    <button
+                      type="submit"
+                      className="w-full sm:w-auto bg-blue-950 hover:bg-blue-900 text-white text-xs sm:text-sm font-extrabold px-7 py-3 rounded-2xl shadow-sm transition cursor-pointer"
+                    >
+                      Unlock Area Dashboard →
+                    </button>
+                  </div>
+                </form>
+              </div>
+            </div>
           </div>
         )}
 
@@ -842,7 +914,6 @@ export default function TeamAccessWorkspacePage() {
             )}
 
             <div className="no-print w-full bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 mb-6 shadow-sm">
-              {/* Province Selector Buttons for Viewing & Printing Specific Province */}
               {provinceOptions.length > 0 && (
                 <div className="mb-4 pb-3 border-b border-slate-100">
                   <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-2">
