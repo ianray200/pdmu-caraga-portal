@@ -1,5 +1,18 @@
+'use client';
+
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import Navbar from '@/components/Navbar';
+
+interface ActivityPost {
+  id: string;
+  caption: string;
+  imageUrl: string;
+  author: string;
+  createdAt: string;
+}
+
+const STORAGE_KEY = 'pdmu_recent_activities_v1';
 
 const quickLinks = [
   {
@@ -36,6 +49,22 @@ const moreFunding = [
 ];
 
 export default function Home() {
+  const [posts, setPosts] = useState<ActivityPost[]>([]);
+
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(STORAGE_KEY);
+      if (!raw) {
+        setPosts([]);
+        return;
+      }
+      const parsed = JSON.parse(raw);
+      setPosts(Array.isArray(parsed) ? parsed : []);
+    } catch {
+      setPosts([]);
+    }
+  }, []);
+
   return (
     <div className="min-h-screen bg-[#f0f2f5] text-slate-900 flex flex-col">
       {/* Top Bar */}
@@ -87,7 +116,7 @@ export default function Home() {
         </div>
       </section>
 
-      {/* Quick Links Section */}
+      {/* Quick Links & Recent Activities Section */}
       <main className="flex-1 max-w-[1600px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-10">
         <div className="text-center mb-7">
           <h2 className="text-lg sm:text-xl font-extrabold uppercase tracking-wider text-slate-900 inline-block border-b-2 border-amber-500 pb-1">
@@ -132,6 +161,66 @@ export default function Home() {
             ))}
           </div>
         </div>
+
+        {/* Recent Activities Feed */}
+        <section className="mt-10 bg-white border border-slate-200 rounded-2xl p-5 sm:p-7 shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-3 pb-4 mb-6 border-b border-slate-200">
+            <div>
+              <span className="inline-block text-[10px] font-black uppercase tracking-widest bg-amber-100 text-amber-900 border border-amber-300 px-2.5 py-0.5 rounded-full">
+                Field &amp; Office Updates
+              </span>
+              <h2 className="text-lg sm:text-xl font-extrabold uppercase tracking-wider text-slate-900 mt-1">
+                Recent Activities
+              </h2>
+            </div>
+
+            <Link
+              href="/admin"
+              className="text-xs font-extrabold text-blue-950 hover:text-amber-600 underline underline-offset-4"
+            >
+              Post in Admin →
+            </Link>
+          </div>
+
+          {posts.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-6 text-center">
+              <p className="text-sm font-semibold text-slate-700">
+                No recent activity posts yet.
+              </p>
+              <p className="text-xs text-slate-500 mt-1">
+                Go to <span className="font-bold text-blue-950">/admin</span> to sign in, upload a photo, and publish a caption.
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+              {posts.map((post) => (
+                <article
+                  key={post.id}
+                  className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-sm hover:shadow-md transition flex flex-col"
+                >
+                  <div className="aspect-video w-full bg-slate-100 overflow-hidden border-b border-slate-200">
+                    <img
+                      src={post.imageUrl}
+                      alt={post.caption || 'PDMU Recent Activity'}
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                  <div className="p-4 flex-1 flex flex-col justify-between">
+                    <p className="text-sm text-slate-800 leading-relaxed whitespace-pre-line">
+                      {post.caption}
+                    </p>
+                    <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between gap-2 text-[11px] text-slate-500">
+                      <span className="font-bold text-blue-950">
+                        {post.author || 'PDMU Admin'}
+                      </span>
+                      <span>{post.createdAt}</span>
+                    </div>
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
+        </section>
       </main>
 
       <footer className="bg-slate-900 text-slate-400 text-xs py-5 px-4 text-center border-t border-slate-800">
