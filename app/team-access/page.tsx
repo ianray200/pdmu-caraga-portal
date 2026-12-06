@@ -87,6 +87,17 @@ export default function TeamAccessWorkspacePage() {
 
   const [showExecSummary, setShowExecSummary] = useState(false);
   const [copiedSummary, setCopiedSummary] = useState(false);
+  const [generatedDate, setGeneratedDate] = useState('');
+
+  useEffect(() => {
+    setGeneratedDate(
+      new Date().toLocaleDateString('en-US', {
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric',
+      })
+    );
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -343,16 +354,6 @@ export default function TeamAccessWorkspacePage() {
       ? activeUser.assignedProvinces.join(', ')
       : 'Caraga Region XIII (All Provinces)';
 
-  const generatedDate = useMemo(
-    () =>
-      new Date().toLocaleDateString('en-US', {
-        year: 'numeric',
-        month: 'long',
-        day: 'numeric',
-      }),
-    []
-  );
-
   const plainExecutiveSummary = useMemo(() => {
     const lines = [
       `DEPARTMENT OF THE INTERIOR AND LOCAL GOVERNMENT - CARAGA REGION XIII`,
@@ -361,7 +362,7 @@ export default function TeamAccessWorkspacePage() {
       `====================================================================`,
       `Area / Scope Covered : ${scopeLabel}`,
       `Prepared By          : ${activeUser?.name ?? 'PDMU Focal Person'} (${activeUser?.role ?? 'PDMU'})`,
-      `Date of Report       : ${generatedDate}`,
+      `Date of Report       : ${generatedDate || 'Current Date'}`,
       ``,
       `1. PORTFOLIO & ACCOMPLISHMENT OVERVIEW`,
       `   - Total Monitored Projects       : ${summaryStats.totalProjects}`,
@@ -451,7 +452,6 @@ export default function TeamAccessWorkspacePage() {
           )}
         </div>
 
-        {/* Workspace Header */}
         <div className="no-print w-full bg-blue-950 text-white rounded-2xl p-6 sm:p-8 border-b-4 border-amber-500 shadow-md mb-6">
           <span className="inline-block bg-amber-500 text-slate-950 text-[11px] font-black uppercase tracking-wider px-3 py-1 rounded-full mb-3">
             PDMU Focal Workspace
@@ -552,7 +552,6 @@ export default function TeamAccessWorkspacePage() {
 
         {!loading && !error && activeUser && (
           <>
-            {/* Active Focal Action Bar */}
             <div className="no-print w-full bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 mb-6 shadow-sm flex flex-wrap items-center justify-between gap-4">
               <div>
                 <span className="inline-block text-[10px] font-black uppercase tracking-wider bg-blue-100 text-blue-950 px-2.5 py-0.5 rounded-full">
@@ -574,10 +573,8 @@ export default function TeamAccessWorkspacePage() {
               </button>
             </div>
 
-            {/* Formal & Structured Executive Summary Sheet (Screen + Print) */}
             {showExecSummary && (
               <section className="print-brief-sheet w-full bg-white border border-slate-300 rounded-2xl p-6 sm:p-8 mb-6 shadow-md">
-                {/* Formal Memorandum / Briefing Header */}
                 <div className="border-b-2 border-blue-950 pb-4 mb-5 flex flex-wrap items-start justify-between gap-4">
                   <div>
                     <p className="text-[11px] font-bold uppercase tracking-widest text-blue-900">
@@ -609,7 +606,6 @@ export default function TeamAccessWorkspacePage() {
                   </div>
                 </div>
 
-                {/* Metadata Grid */}
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-slate-50 border border-slate-200 rounded-xl p-4 mb-6 text-xs">
                   <div>
                     <span className="block font-bold uppercase text-[10px] text-slate-500">
@@ -633,7 +629,6 @@ export default function TeamAccessWorkspacePage() {
                   </div>
                 </div>
 
-                {/* Executive Metrics Table */}
                 <div className="mb-6">
                   <h4 className="text-xs font-black uppercase tracking-wider text-blue-950 mb-2.5">
                     1. Portfolio &amp; Financial Accomplishment Summary
@@ -672,7 +667,6 @@ export default function TeamAccessWorkspacePage() {
                   </div>
                 </div>
 
-                {/* Actionable Gaps & Deficiencies Table */}
                 <div>
                   <h4 className="text-xs font-black uppercase tracking-wider text-blue-950 mb-2.5">
                     2. Identified Gaps, Pending Requirements &amp; Action Items ({gaps.length})
@@ -720,7 +714,6 @@ export default function TeamAccessWorkspacePage() {
                   )}
                 </div>
 
-                {/* Sign-off Footer for Formal Print */}
                 <div className="mt-8 pt-4 border-t border-slate-200 flex flex-wrap items-end justify-between gap-6 text-xs">
                   <div>
                     <p className="text-[10px] uppercase font-bold text-slate-400">Submitted By</p>
@@ -744,7 +737,6 @@ export default function TeamAccessWorkspacePage() {
               </section>
             )}
 
-            {/* Area Filters */}
             <div className="no-print w-full bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 mb-6 shadow-sm">
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                 <select
@@ -786,7 +778,6 @@ export default function TeamAccessWorkspacePage() {
               </div>
             </div>
 
-            {/* Per-Municipality Updates Grid */}
             <div className="no-print w-full bg-white border border-slate-200 rounded-2xl p-4 sm:p-6 shadow-sm">
               <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
                 <h3 className="text-base font-extrabold text-slate-900">
