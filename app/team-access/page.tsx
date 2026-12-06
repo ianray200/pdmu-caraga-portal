@@ -494,26 +494,26 @@ export default function TeamAccessWorkspacePage() {
         </div>
 
         {loading && (
-          <div className="no-print bg-white border border-slate-200 rounded-2xl p-8 text-center text-sm text-slate-600">
+          <div className="no-print w-full bg-white border border-slate-200 rounded-2xl p-8 text-center text-sm text-slate-600">
             Loading PULSE project records...
           </div>
         )}
 
         {error && (
-          <div className="no-print bg-red-50 border border-red-200 rounded-2xl p-5 text-sm text-red-800 mb-6">
+          <div className="no-print w-full bg-red-50 border border-red-200 rounded-2xl p-5 text-sm text-red-800 mb-6">
             {error}
           </div>
         )}
 
         {!loading && !error && !activeUser && (
-          <div className="no-print max-w-3xl mx-auto bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 shadow-sm">
+          <div className="no-print w-full bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 shadow-sm">
             <h2 className="text-lg font-extrabold text-blue-950">PDMU Focal Sign-In</h2>
             <p className="text-xs text-slate-600 mt-1">
               Sign in with your PDMU focal account to view municipal project updates and generate MLGOO/Mayor briefs for your assigned area.
             </p>
 
-            <form onSubmit={handleLoginSubmit} className="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
+            <form onSubmit={handleLoginSubmit} className="mt-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-end">
+              <div className="lg:col-span-1">
                 <label className="block text-xs font-bold text-slate-700 mb-1">PDMU Email</label>
                 <input
                   type="email"
@@ -523,7 +523,7 @@ export default function TeamAccessWorkspacePage() {
                   className="w-full border border-slate-300 rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-900"
                 />
               </div>
-              <div>
+              <div className="lg:col-span-1">
                 <label className="block text-xs font-bold text-slate-700 mb-1">Access Code</label>
                 <input
                   type="password"
@@ -533,14 +533,7 @@ export default function TeamAccessWorkspacePage() {
                   className="w-full border border-slate-300 rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-900"
                 />
               </div>
-
-              {loginError && (
-                <div className="sm:col-span-2 rounded-xl bg-red-50 border border-red-200 p-3 text-xs text-red-800">
-                  {loginError}
-                </div>
-              )}
-
-              <div className="sm:col-span-2">
+              <div className="lg:col-span-2">
                 <button
                   type="submit"
                   className="bg-blue-950 hover:bg-blue-900 text-white text-xs font-bold px-5 py-2.5 rounded-xl transition"
@@ -548,13 +541,19 @@ export default function TeamAccessWorkspacePage() {
                   Login to My Area Dashboard →
                 </button>
               </div>
+
+              {loginError && (
+                <div className="sm:col-span-2 lg:col-span-4 rounded-xl bg-red-50 border border-red-200 p-3 text-xs text-red-800">
+                  {loginError}
+                </div>
+              )}
             </form>
 
             <div className="mt-7 pt-6 border-t border-slate-200">
               <p className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-3">
                 Quick Focal Account Switcher (Caraga Region XIII)
               </p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-2.5">
                 {PDMU_FOCAL_USERS.map((user) => (
                   <button
                     key={user.id}
