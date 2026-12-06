@@ -1,26 +1,8 @@
-﻿'use client';
+'use client';
 
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import Navbar from '@/components/Navbar';
-import {
-  buildPulseDataset,
-  filterRowsByPrograms,
-  PulseDataset,
-} from '@/lib/pulseSheet';
-import {
-  ResponsiveContainer,
-  PieChart,
-  Pie,
-  Cell,
-  Tooltip,
-  Legend,
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-} from 'recharts';
 
 interface PulseProgramDashboardProps {
   badge: string;
@@ -30,98 +12,109 @@ interface PulseProgramDashboardProps {
   programFilter?: string[];
 }
 
-const STATUS_CARDS = [
-  { key: 'ON-GOING', label: 'ON-GOING', bg: 'bg-sky-600', match: ['on-going', 'ongoing', 'on going'] },
-  { key: 'COMPLETED', label: 'COMPLETED', bg: 'bg-emerald-600', match: ['completed', 'complete'] },
-  { key: 'TERMINATED', label: 'TERMINATED', bg: 'bg-red-700', match: ['terminated'] },
-  { key: 'CANCELLED', label: 'CANCELLED', bg: 'bg-rose-500', match: ['cancelled', 'canceled'] },
-  {
-    key: 'NOT-YET-STARTED',
-    label: 'NOT-YET-STARTED',
-    bg: 'bg-teal-500',
-    match: ['not-yet-started', 'not yet started', 'nys', 'not started'],
-  },
-];
+function parseCsv(csvText: string): string[][] {
+  const rows: string[][] = [];
+  let currentRow: string[] = [];
+  let currentCell = '';
+  let inQuotes = false;
 
-const CHART_COLORS = [
-  '#2563eb',
-  '#10b981',
-  '#f59e0b',
-  '#8b5cf6',
-  '#ec4899',
-  '#06b6d4',
-  '#ef4444',
-];
+  for (let i = 0; i < csvText.length; i++) {
+    const char = csvText[i];
+    const nextChar = csvText[i + 1];
 
-function parseNumber(val: string | undefined): number {
-  if (!val) return 0;
-  const cleaned = val.replace(/[₱,\s%]/g, '').trim();
-  const num = Number(cleaned);
-  return Number.isFinite(num) ? num : 0;
-}
-
-function formatPeso(amount: number): string {
-  return new Intl.NumberFormat('en-PH', {
-    style: 'currency',
-    currency: 'PHP',
-    maximumFractionDigits: 2,
-  }).format(amount);
-}
-
-function normalizeStatusKey(rawStatus: string): string {
-  const s = rawStatus.trim().toLowerCase();
-  for (const card of STATUS_CARDS) {
-    if (card.match.some((m) => s === m || s.includes(m))) {
-      return card.key;
+    if (char === '"') {
+      if (inQuotes && nextChar === '"') {
+        currentCell += '"';
+        i++;
+      } else {
+        inQuotes = !inQuotes;
+      }
+    } else if (char === ',' && !inQuotes) {
+      currentRow.push(currentCell.trim());
+      currentCell = '';
+    } else if ((char === '\n' || char === '\r') && !inQuotes) {
+      if (char === '\r' && nextChar === '\n') i++;
+      if (currentCell.length > 0 || currentRow.length > 0) {
+        currentRow.push(currentCell.trim());
+        rows.push(currentRow);
+        currentRow = [];
+        currentCell = '';
+      }
+    } else {
+      currentCell += char;
     }
   }
-  return rawStatus.trim().toUpperCase() || 'UNSPECIFIED';
+
+  if (currentCell.length > 0 || currentRow.length > 0) {
+    currentRow.push(currentCell.trim());
+    rows.push(currentRow);
+  }
+
+  return rows;
+}
+
+function normalizeHeader(name: string): string {
+  return name.trim().toLowerCase().replace(/\s+/g, ' ');
+}
+
+function parseAmount(raw?: string): number {
+  if (!raw) return 0;
+  const cleaned = raw.replace(/[^0-9.-]+/g, '');
+  const num = parseFloat(cleaned);
+  return Number.isNaN(num) ? 0 : num;
 }
 
 export default function PulseProgramDashboard({
   badge,
   title,
   subtitle,
+  sheetCsvUrl,
   programFilter,
 }: PulseProgramDashboardProps) {
-  const [dataset, setDataset] = useState<PulseDataset | null>(null);
+  const [rows, setRows] = useState<string[][]>([]);
   const [search, setSearch] = useState('');
-  const [selectedProgram, setSelectedProgram] = useState('ALL');
-  const [selectedYear, setSelectedYear] = useState('ALL');
-  const [selectedStatus, setSelectedStatus] = useState('ALL');
-  const [selectedProvince, setSelectedProvince] = useState('ALL');
-  const [selectedMunicipality, setSelectedMunicipality] = useState('ALL');
-  const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(15);
-  const [loading, setLoading] = useState(true);
+  const [selectedProgram, setSelectedProgram] = useState('All');
+  const [selectedStatus, setSelectedStatus] = useState('All');
+  const [selectedProvince, setSelectedProvince] = useState('All');
+  const [selectedCity, setSelectedCity] = useState('All');
+  const [selectedYear, setSelectedYear] = useState('All');
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    if (!sheetCsvUrl && !title) {
+      setRows([]);
+      return;
+    }
+
     let active = true;
     setLoading(true);
     setError(null);
 
-    fetch('/api/pulse', { cache: 'no-store' })
+    const endpoint = '/api/pulse';
+
+    fetch(endpoint, { cache: 'no-store' })
       .then(async (res) => {
         if (!res.ok) {
-          let msg = 'Napakyas pag-load sa PULSE Google Sheet.';
+          let detail = 'Napakyas pag-load sa PULSE data.';
           try {
             const errJson = await res.json();
-            if (errJson?.error) msg = errJson.error;
+            if (errJson?.error) detail = errJson.error;
           } catch {
-            // ignore
+            // ignore non-JSON body
           }
-          throw new Error(msg);
+          throw new Error(detail);
         }
         return res.text();
       })
-      .then((csvText) => {
+      .then((text) => {
         if (!active) return;
-        setDataset(buildPulseDataset(csvText));
+        const parsed = parseCsv(text).filter((r) => r.some((cell) => cell !== ''));
+        setRows(parsed);
       })
       .catch((err: Error) => {
         if (!active) return;
-        setError(err.message || 'Adunay error sa pagkuha og data.');
+        setError(err.message || 'Adunay error sa pag-load sa data.');
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -130,715 +123,438 @@ export default function PulseProgramDashboard({
     return () => {
       active = false;
     };
-  }, []);
+  }, [sheetCsvUrl, title]);
+
+  const headers = useMemo(() => rows[0] ?? [], [rows]);
+  const dataRows = useMemo(() => rows.slice(1), [rows]);
 
   const colIndex = useMemo(() => {
-    const headers = dataset?.headers ?? [];
-    const findCol = (candidates: string[]) => {
-      const lowerHeaders = headers.map((h) => h.trim().toLowerCase());
-      for (const c of candidates) {
-        const idx = lowerHeaders.findIndex((h) => h === c.toLowerCase());
-        if (idx >= 0) return idx;
+    const map: Record<string, number> = {};
+    headers.forEach((h, idx) => {
+      const norm = normalizeHeader(h);
+      if (map[norm] === undefined) {
+        map[norm] = idx;
       }
-      for (const c of candidates) {
-        const idx = lowerHeaders.findIndex((h) => h.includes(c.toLowerCase()));
-        if (idx >= 0) return idx;
-      }
-      return -1;
-    };
-
-    return {
-      program: findCol(['Program']),
-      year: findCol(['Year']),
-      province: findCol(['Province']),
-      municipality: findCol(['City/Municipality', 'Municipality', 'City']),
-      status: findCol(['Status']),
-      subsidy: findCol(['National Subsidy', 'Contract Amount/Obligation', 'Revised Contract Amount']),
-      finAccomplishment: findCol(['Financial Accomplishment', 'Financial Accomplishment 2']),
-      physAccomplishment: findCol(['Actual Physical Accomplishment']),
-    };
-  }, [dataset]);
+    });
+    return map;
+  }, [headers]);
 
   const baseProgramRows = useMemo(() => {
-    if (!dataset) return [];
-    return filterRowsByPrograms(dataset, programFilter);
-  }, [dataset, programFilter]);
+    if (!programFilter || programFilter.length === 0) return dataRows;
+    const progIdx = colIndex['program'];
+    if (progIdx === undefined) return dataRows;
+    const allowed = new Set(programFilter.map((p) => normalizeHeader(p)));
+    return dataRows.filter((r) => allowed.has(normalizeHeader(r[progIdx] ?? '')));
+  }, [dataRows, programFilter, colIndex]);
 
-  const programs = useMemo(() => {
-    if (colIndex.program < 0) return [];
-    const set = new Set(
-      baseProgramRows.map((r) => (r[colIndex.program] ?? '').trim()).filter(Boolean)
-    );
+  const programOptions = useMemo(() => {
+    const idx = colIndex['program'];
+    if (idx === undefined) return [];
+    const set = new Set<string>();
+    baseProgramRows.forEach((r) => {
+      if (r[idx]) set.add(r[idx].trim());
+    });
     return Array.from(set).sort();
-  }, [baseProgramRows, colIndex.program]);
+  }, [baseProgramRows, colIndex]);
 
-  const years = useMemo(() => {
-    if (colIndex.year < 0) return [];
-    const set = new Set(
-      baseProgramRows.map((r) => (r[colIndex.year] ?? '').trim()).filter(Boolean)
-    );
-    return Array.from(set).sort().reverse();
-  }, [baseProgramRows, colIndex.year]);
-
-  const provinces = useMemo(() => {
-    if (colIndex.province < 0) return [];
-    const set = new Set(
-      baseProgramRows.map((r) => (r[colIndex.province] ?? '').trim()).filter(Boolean)
-    );
+  const provinceOptions = useMemo(() => {
+    const idx = colIndex['province'];
+    if (idx === undefined) return [];
+    const set = new Set<string>();
+    baseProgramRows.forEach((r) => {
+      if (r[idx]) set.add(r[idx].trim());
+    });
     return Array.from(set).sort();
-  }, [baseProgramRows, colIndex.province]);
+  }, [baseProgramRows, colIndex]);
 
-  const municipalities = useMemo(() => {
-    if (colIndex.municipality < 0) return [];
-    const source =
-      selectedProvince === 'ALL' || colIndex.province < 0
-        ? baseProgramRows
-        : baseProgramRows.filter(
-            (r) => (r[colIndex.province] ?? '').trim() === selectedProvince
-          );
-    const set = new Set(
-      source.map((r) => (r[colIndex.municipality] ?? '').trim()).filter(Boolean)
-    );
+  const cityOptions = useMemo(() => {
+    const pIdx = colIndex['province'];
+    const cIdx = colIndex['city/municipality'];
+    if (cIdx === undefined) return [];
+    const set = new Set<string>();
+    baseProgramRows.forEach((r) => {
+      const provMatch =
+        selectedProvince === 'All' ||
+        (pIdx !== undefined && (r[pIdx] ?? '').trim() === selectedProvince);
+      if (provMatch && r[cIdx]) {
+        set.add(r[cIdx].trim());
+      }
+    });
     return Array.from(set).sort();
-  }, [baseProgramRows, colIndex.municipality, colIndex.province, selectedProvince]);
+  }, [baseProgramRows, selectedProvince, colIndex]);
 
-  const statusCounts = useMemo(() => {
-    const counts: Record<string, number> = {
-      'ON-GOING': 0,
-      COMPLETED: 0,
-      TERMINATED: 0,
-      CANCELLED: 0,
-      'NOT-YET-STARTED': 0,
-    };
-    if (colIndex.status < 0) return counts;
-    for (const row of baseProgramRows) {
-      const key = normalizeStatusKey(row[colIndex.status] ?? '');
-      counts[key] = (counts[key] ?? 0) + 1;
-    }
-    return counts;
-  }, [baseProgramRows, colIndex.status]);
+  const yearOptions = useMemo(() => {
+    const idx = colIndex['year'];
+    if (idx === undefined) return [];
+    const set = new Set<string>();
+    baseProgramRows.forEach((r) => {
+      if (r[idx]) set.add(r[idx].trim());
+    });
+    return Array.from(set).sort();
+  }, [baseProgramRows, colIndex]);
+
+  const statusOptions = useMemo(() => {
+    const idx = colIndex['status'];
+    if (idx === undefined) return [];
+    const set = new Set<string>();
+    baseProgramRows.forEach((r) => {
+      if (r[idx]) set.add(r[idx].trim());
+    });
+    return Array.from(set).sort();
+  }, [baseProgramRows, colIndex]);
 
   const filteredRows = useMemo(() => {
+    const prIdx = colIndex['program'];
+    const sIdx = colIndex['status'];
+    const pIdx = colIndex['province'];
+    const cIdx = colIndex['city/municipality'];
+    const yIdx = colIndex['year'];
+    const q = search.toLowerCase().trim();
+
     return baseProgramRows.filter((row) => {
-      if (
-        colIndex.program >= 0 &&
-        selectedProgram !== 'ALL' &&
-        (row[colIndex.program] ?? '').trim() !== selectedProgram
-      ) {
+      if (selectedProgram !== 'All' && prIdx !== undefined && (row[prIdx] ?? '').trim() !== selectedProgram) {
         return false;
       }
-      if (
-        colIndex.year >= 0 &&
-        selectedYear !== 'ALL' &&
-        (row[colIndex.year] ?? '').trim() !== selectedYear
-      ) {
+      if (selectedStatus !== 'All' && sIdx !== undefined && (row[sIdx] ?? '').trim() !== selectedStatus) {
         return false;
       }
-      if (colIndex.status >= 0 && selectedStatus !== 'ALL') {
-        const key = normalizeStatusKey(row[colIndex.status] ?? '');
-        if (key !== selectedStatus) return false;
-      }
-      if (
-        colIndex.province >= 0 &&
-        selectedProvince !== 'ALL' &&
-        (row[colIndex.province] ?? '').trim() !== selectedProvince
-      ) {
+      if (selectedProvince !== 'All' && pIdx !== undefined && (row[pIdx] ?? '').trim() !== selectedProvince) {
         return false;
       }
-      if (
-        colIndex.municipality >= 0 &&
-        selectedMunicipality !== 'ALL' &&
-        (row[colIndex.municipality] ?? '').trim() !== selectedMunicipality
-      ) {
+      if (selectedCity !== 'All' && cIdx !== undefined && (row[cIdx] ?? '').trim() !== selectedCity) {
         return false;
       }
-      if (search.trim()) {
-        const q = search.toLowerCase();
-        return row.some((cell) => (cell ?? '').toLowerCase().includes(q));
+      if (selectedYear !== 'All' && yIdx !== undefined && (row[yIdx] ?? '').trim() !== selectedYear) {
+        return false;
+      }
+      if (q && !row.some((cell) => cell.toLowerCase().includes(q))) {
+        return false;
       }
       return true;
     });
   }, [
     baseProgramRows,
+    selectedProgram,
+    selectedStatus,
+    selectedProvince,
+    selectedCity,
+    selectedYear,
+    search,
     colIndex,
-    selectedProgram,
-    selectedYear,
-    selectedStatus,
-    selectedProvince,
-    selectedMunicipality,
-    search,
   ]);
 
-  useEffect(() => {
-    setCurrentPage(1);
-  }, [
-    search,
-    selectedProgram,
-    selectedYear,
-    selectedStatus,
-    selectedProvince,
-    selectedMunicipality,
-    pageSize,
-    programFilter,
-  ]);
-
-  const totalPages = useMemo(() => {
-    return Math.max(1, Math.ceil(filteredRows.length / pageSize));
-  }, [filteredRows.length, pageSize]);
-
-  const safePage = Math.min(currentPage, totalPages);
-
-  const paginatedRows = useMemo(() => {
-    const start = (safePage - 1) * pageSize;
-    return filteredRows.slice(start, start + pageSize);
-  }, [filteredRows, safePage, pageSize]);
-
-  const pageNumbers = useMemo(() => {
-    const pages: number[] = [];
-    const maxButtons = 5;
-    let start = Math.max(1, safePage - Math.floor(maxButtons / 2));
-    const end = Math.min(totalPages, start + maxButtons - 1);
-    start = Math.max(1, end - maxButtons + 1);
-    for (let p = start; p <= end; p++) {
-      pages.push(p);
-    }
-    return pages;
-  }, [safePage, totalPages]);
-
-  const kpis = useMemo(() => {
+  const metrics = useMemo(() => {
     const totalProjects = filteredRows.length;
-    let totalSubsidy = 0;
-    let totalFinAccomp = 0;
-    let completedCount = 0;
+    const subIdx = colIndex['national subsidy'];
+    const faIdx =
+      colIndex['financial accomplishment 2'] !== undefined
+        ? colIndex['financial accomplishment 2']
+        : colIndex['financial accomplishment'];
+    const physIdx = colIndex['actual physical accomplishment'];
+    const statusIdx = colIndex['status'];
+
+    let totalAllocation = 0;
+    let totalFinancialAccomplishment = 0;
     let physSum = 0;
     let physCount = 0;
+    let completedCount = 0;
+    let ongoingCount = 0;
+    let terminatedCount = 0;
+    let cancelledCount = 0;
+    let notStartedCount = 0;
 
-    for (const row of filteredRows) {
-      if (colIndex.subsidy >= 0) totalSubsidy += parseNumber(row[colIndex.subsidy]);
-      if (colIndex.finAccomplishment >= 0) {
-        totalFinAccomp += parseNumber(row[colIndex.finAccomplishment]);
+    filteredRows.forEach((row) => {
+      if (subIdx !== undefined) {
+        totalAllocation += parseAmount(row[subIdx]);
       }
-      if (colIndex.status >= 0) {
-        if (normalizeStatusKey(row[colIndex.status] ?? '') === 'COMPLETED') {
-          completedCount += 1;
+      if (faIdx !== undefined) {
+        totalFinancialAccomplishment += parseAmount(row[faIdx]);
+      }
+      if (physIdx !== undefined && row[physIdx] !== undefined && row[physIdx].trim() !== '') {
+        const val = parseAmount(row[physIdx]);
+        if (!Number.isNaN(val)) {
+          physSum += val > 1 ? val / 100 : val;
+          physCount++;
         }
       }
-      if (colIndex.physAccomplishment >= 0) {
-        const p = parseNumber(row[colIndex.physAccomplishment]);
-        if (p > 0) {
-          physSum += p;
-          physCount += 1;
+      if (statusIdx !== undefined && row[statusIdx]) {
+        const st = normalizeHeader(row[statusIdx]);
+        if (st.includes('completed')) {
+          completedCount++;
+        } else if (st.includes('on-going') || st.includes('ongoing')) {
+          ongoingCount++;
+        } else if (st.includes('terminated')) {
+          terminatedCount++;
+        } else if (st.includes('cancelled') || st.includes('canceled')) {
+          cancelledCount++;
+        } else if (st.includes('not-yet-started') || st.includes('not yet started')) {
+          notStartedCount++;
         }
       }
-    }
+    });
 
-    const completionRate =
-      totalProjects > 0 ? ((completedCount / totalProjects) * 100).toFixed(2) : '0.00';
-    const avgPhys = physCount > 0 ? (physSum / physCount).toFixed(1) : '0.0';
+    const avgPhysical = physCount > 0 ? (physSum / physCount) * 100 : 0;
+    const completionRate = totalProjects > 0 ? (completedCount / totalProjects) * 100 : 0;
 
     return {
       totalProjects,
+      totalAllocation,
+      totalFinancialAccomplishment,
+      avgPhysical,
       completionRate,
-      totalSubsidy,
-      totalFinAccomp,
-      avgPhys,
+      completedCount,
+      ongoingCount,
+      terminatedCount,
+      cancelledCount,
+      notStartedCount,
     };
   }, [filteredRows, colIndex]);
 
-  const programChartData = useMemo(() => {
-    if (colIndex.program < 0) return [];
-    const map = new Map<
-      string,
-      { name: string; projects: number; subsidy: number; financial: number; physSum: number; physCnt: number }
-    >();
-
-    for (const row of filteredRows) {
-      const prog = (row[colIndex.program] ?? '').trim() || 'Unspecified';
-      const entry = map.get(prog) ?? {
-        name: prog,
-        projects: 0,
-        subsidy: 0,
-        financial: 0,
-        physSum: 0,
-        physCnt: 0,
-      };
-      entry.projects += 1;
-      if (colIndex.subsidy >= 0) entry.subsidy += parseNumber(row[colIndex.subsidy]);
-      if (colIndex.finAccomplishment >= 0) {
-        entry.financial += parseNumber(row[colIndex.finAccomplishment]);
-      }
-      if (colIndex.physAccomplishment >= 0) {
-        const p = parseNumber(row[colIndex.physAccomplishment]);
-        if (p > 0) {
-          entry.physSum += p;
-          entry.physCnt += 1;
-        }
-      }
-      map.set(prog, entry);
-    }
-
-    return Array.from(map.values())
-      .map((item) => ({
-        name: item.name,
-        projects: item.projects,
-        subsidyMillions: Number((item.subsidy / 1_000_000).toFixed(2)),
-        financialMillions: Number((item.financial / 1_000_000).toFixed(2)),
-        avgPhysical:
-          item.physCnt > 0 ? Number((item.physSum / item.physCnt).toFixed(1)) : 0,
-      }))
-      .sort((a, b) => b.projects - a.projects);
-  }, [filteredRows, colIndex]);
-
-  const statusChartData = useMemo(() => {
-    const map = new Map<string, number>();
-    if (colIndex.status < 0) return [];
-    for (const row of filteredRows) {
-      const st = (row[colIndex.status] ?? '').trim() || 'Unspecified';
-      map.set(st, (map.get(st) ?? 0) + 1);
-    }
-    return Array.from(map.entries())
-      .map(([name, value]) => ({ name, value }))
-      .sort((a, b) => b.value - a.value);
-  }, [filteredRows, colIndex.status]);
-
-  const clearAllFilters = () => {
+  const clearFilters = () => {
     setSearch('');
-    setSelectedProgram('ALL');
-    setSelectedYear('ALL');
-    setSelectedStatus('ALL');
-    setSelectedProvince('ALL');
-    setSelectedMunicipality('ALL');
-    setCurrentPage(1);
+    setSelectedProgram('All');
+    setSelectedStatus('All');
+    setSelectedProvince('All');
+    setSelectedCity('All');
+    setSelectedYear('All');
   };
 
-  const headers = dataset?.headers ?? [];
-  const startRecord = filteredRows.length === 0 ? 0 : (safePage - 1) * pageSize + 1;
-  const endRecord = Math.min(filteredRows.length, safePage * pageSize);
+  const formatCurrency = (val: number) =>
+    '₱' +
+    val.toLocaleString('en-PH', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    });
 
   return (
-    <div className="min-h-screen bg-slate-100 text-slate-900 flex flex-col">
+    <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col">
       <div className="bg-blue-950 text-slate-200 text-[11px] py-1.5 text-center font-medium tracking-wide">
         PDMU Web portal V.1 • DILG Caraga Region XIII
       </div>
       <Navbar />
 
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
-        <div>
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
           <Link href="/" className="text-xs font-semibold text-blue-800 hover:underline">
             ← Back to Home
           </Link>
+          <span className="text-xs text-slate-500 font-medium">
+            Basis: National Subsidy &amp; Financial Accomplishment 2
+          </span>
         </div>
 
-        {/* Header Banner */}
-        <div className="bg-blue-950 text-white rounded-2xl p-6 border-b-4 border-amber-500 shadow-md flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-          <div>
-            <span className="inline-block bg-amber-500 text-slate-950 text-[11px] font-black uppercase tracking-wider px-3 py-1 rounded-full mb-2">
-              {badge}
-            </span>
-            <h1 className="text-2xl sm:text-3xl font-black tracking-tight">{title}</h1>
-            <p className="text-sm text-slate-200 mt-1">{subtitle}</p>
-          </div>
-          <div className="text-xs text-slate-300 bg-blue-900/70 px-4 py-2.5 rounded-xl border border-blue-800">
-            <p className="font-semibold text-amber-300">Data Source</p>
-            <p>Data Studio for PULSE (PULSE)</p>
-          </div>
+        {/* Header Card */}
+        <div className="bg-blue-950 text-white rounded-2xl p-6 sm:p-8 border-b-4 border-amber-500 shadow-md mb-6">
+          <span className="inline-block bg-amber-500 text-slate-950 text-[11px] font-black uppercase tracking-wider px-3 py-1 rounded-full mb-3">
+            {badge}
+          </span>
+          <h1 className="text-2xl sm:text-4xl font-black tracking-tight">{title}</h1>
+          <p className="text-sm text-slate-200 mt-1.5">{subtitle}</p>
         </div>
 
-        {/* Filter Bar */}
-        <div className="bg-blue-950 text-white rounded-2xl p-4 shadow-sm space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-xs font-bold uppercase tracking-wider text-amber-300">
+        {/* Filter Controls Bar */}
+        <div className="bg-blue-950 text-white rounded-2xl p-5 mb-6 shadow-md border border-blue-900">
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <span className="text-xs font-bold uppercase tracking-wider text-amber-400">
               Interactive Dashboard Filters
             </span>
             <button
               type="button"
-              onClick={clearAllFilters}
-              className="text-xs font-bold bg-rose-600 hover:bg-rose-500 text-white px-3 py-1.5 rounded-lg transition cursor-pointer"
+              onClick={clearFilters}
+              className="bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold px-3 py-1.5 rounded-lg transition"
             >
               Clear Selection
             </button>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search code, title, LGU..."
-              className="lg:col-span-2 bg-white text-slate-900 rounded-xl px-3 py-2 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-amber-400"
+              className="border border-slate-300 text-slate-900 rounded-xl px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-amber-500 bg-white"
             />
-
-            {!programFilter && (
-              <select
-                value={selectedProgram}
-                onChange={(e) => setSelectedProgram(e.target.value)}
-                className="bg-white text-slate-900 rounded-xl px-3 py-2 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-amber-400"
-              >
-                <option value="ALL">All Programs</option>
-                {programs.map((p) => (
-                  <option key={p} value={p}>
-                    {p}
-                  </option>
-                ))}
-              </select>
-            )}
-
             <select
-              value={selectedStatus}
-              onChange={(e) => setSelectedStatus(e.target.value)}
-              className="bg-white text-slate-900 rounded-xl px-3 py-2 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-amber-400"
+              value={selectedProgram}
+              onChange={(e) => setSelectedProgram(e.target.value)}
+              className="border border-slate-300 text-slate-900 rounded-xl px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-amber-500 bg-white"
             >
-              <option value="ALL">All Status</option>
-              {STATUS_CARDS.map((st) => (
-                <option key={st.key} value={st.key}>
-                  {st.label}
+              <option value="All">All Programs</option>
+              {programOptions.map((opt) => (
+                <option key={opt} value={opt}>
+                  {opt}
                 </option>
               ))}
             </select>
-
+            <select
+              value={selectedStatus}
+              onChange={(e) => setSelectedStatus(e.target.value)}
+              className="border border-slate-300 text-slate-900 rounded-xl px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-amber-500 bg-white"
+            >
+              <option value="All">All Status</option>
+              {statusOptions.map((opt) => (
+                <option key={opt} value={opt}>
+                  {opt}
+                </option>
+              ))}
+            </select>
             <select
               value={selectedProvince}
               onChange={(e) => {
                 setSelectedProvince(e.target.value);
-                setSelectedMunicipality('ALL');
+                setSelectedCity('All');
               }}
-              className="bg-white text-slate-900 rounded-xl px-3 py-2 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-amber-400"
+              className="border border-slate-300 text-slate-900 rounded-xl px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-amber-500 bg-white"
             >
-              <option value="ALL">All Provinces</option>
-              {provinces.map((prov) => (
-                <option key={prov} value={prov}>
-                  {prov}
+              <option value="All">All Provinces</option>
+              {provinceOptions.map((opt) => (
+                <option key={opt} value={opt}>
+                  {opt}
                 </option>
               ))}
             </select>
-
             <select
-              value={selectedMunicipality}
-              onChange={(e) => setSelectedMunicipality(e.target.value)}
-              className="bg-white text-slate-900 rounded-xl px-3 py-2 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-amber-400"
+              value={selectedCity}
+              onChange={(e) => setSelectedCity(e.target.value)}
+              className="border border-slate-300 text-slate-900 rounded-xl px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-amber-500 bg-white"
             >
-              <option value="ALL">All City/Municipality</option>
-              {municipalities.map((muni) => (
-                <option key={muni} value={muni}>
-                  {muni}
+              <option value="All">All City/Municipality</option>
+              {cityOptions.map((opt) => (
+                <option key={opt} value={opt}>
+                  {opt}
                 </option>
               ))}
             </select>
-
             <select
               value={selectedYear}
               onChange={(e) => setSelectedYear(e.target.value)}
-              className="bg-white text-slate-900 rounded-xl px-3 py-2 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-amber-400"
+              className="border border-slate-300 text-slate-900 rounded-xl px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-amber-500 bg-white"
             >
-              <option value="ALL">All Years</option>
-              {years.map((yr) => (
-                <option key={yr} value={yr}>
-                  {yr}
+              <option value="All">All Years</option>
+              {yearOptions.map((opt) => (
+                <option key={opt} value={opt}>
+                  {opt}
                 </option>
               ))}
             </select>
           </div>
 
-          {/* Clickable Status Cards */}
-          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 pt-1">
-            {STATUS_CARDS.map((card) => {
-              const isActive = selectedStatus === card.key;
-              return (
-                <button
-                  key={card.key}
-                  type="button"
-                  onClick={() =>
-                    setSelectedStatus((prev) => (prev === card.key ? 'ALL' : card.key))
-                  }
-                  className={`${card.bg} text-white rounded-xl p-3 text-center transition cursor-pointer shadow ${
-                    isActive ? 'ring-4 ring-amber-300 scale-[1.01]' : 'opacity-95 hover:opacity-100'
-                  }`}
-                >
-                  <div className="text-xl sm:text-2xl font-black">
-                    {statusCounts[card.key] ?? 0}
-                  </div>
-                  <div className="text-[10px] sm:text-xs font-extrabold uppercase tracking-wider mt-0.5">
-                    {card.label}
-                  </div>
-                </button>
-              );
-            })}
+          {/* Status Breakdown KPI Cards */}
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 mt-5">
+            <div className="bg-sky-600 rounded-xl p-3 text-center text-white shadow">
+              <p className="text-xl font-black">{metrics.ongoingCount}</p>
+              <p className="text-[10px] font-bold uppercase tracking-wider">ON-GOING</p>
+            </div>
+            <div className="bg-emerald-600 rounded-xl p-3 text-center text-white shadow">
+              <p className="text-xl font-black">{metrics.completedCount}</p>
+              <p className="text-[10px] font-bold uppercase tracking-wider">COMPLETED</p>
+            </div>
+            <div className="bg-red-700 rounded-xl p-3 text-center text-white shadow">
+              <p className="text-xl font-black">{metrics.terminatedCount}</p>
+              <p className="text-[10px] font-bold uppercase tracking-wider">TERMINATED</p>
+            </div>
+            <div className="bg-pink-600 rounded-xl p-3 text-center text-white shadow">
+              <p className="text-xl font-black">{metrics.cancelledCount}</p>
+              <p className="text-[10px] font-bold uppercase tracking-wider">CANCELLED</p>
+            </div>
+            <div className="bg-teal-600 rounded-xl p-3 text-center text-white shadow col-span-2 sm:col-span-1">
+              <p className="text-xl font-black">{metrics.notStartedCount}</p>
+              <p className="text-[10px] font-bold uppercase tracking-wider">NOT-YET-STARTED</p>
+            </div>
           </div>
         </div>
 
-        {/* KPI Cards Row */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-          <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
-            <p className="text-xs font-bold uppercase text-slate-500">Number of Projects</p>
-            <p className="text-2xl sm:text-3xl font-black text-blue-950 mt-1">
-              {kpis.totalProjects.toLocaleString()}
+        {/* Financial & Progress KPI Cards */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+          <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
+            <p className="text-[11px] font-bold uppercase text-slate-500">NUMBER OF PROJECTS</p>
+            <p className="text-3xl font-black text-slate-900 mt-1">
+              {metrics.totalProjects.toLocaleString('en-PH')}
             </p>
-            <p className="text-xs text-slate-500 mt-1">
-              Filtered records ({baseProgramRows.length.toLocaleString()} total in program)
-            </p>
-          </div>
-
-          <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
-            <p className="text-xs font-bold uppercase text-slate-500">Project Completion Rate</p>
-            <p className="text-2xl sm:text-3xl font-black text-emerald-700 mt-1">
-              {kpis.completionRate}%
-            </p>
-            <p className="text-xs text-slate-500 mt-1">
-              Avg. Physical Accomplishment: {kpis.avgPhys}%
+            <p className="text-[11px] text-slate-400 mt-1">
+              Filtered records ({baseProgramRows.length.toLocaleString('en-PH')} total in program)
             </p>
           </div>
 
-          <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
-            <p className="text-xs font-bold uppercase text-slate-500">Total Allocation / Subsidy</p>
-            <p className="text-xl sm:text-2xl font-black text-blue-900 mt-1">
-              {formatPeso(kpis.totalSubsidy)}
+          <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
+            <p className="text-[11px] font-bold uppercase text-slate-500">PROJECT COMPLETION RATE</p>
+            <p className="text-3xl font-black text-emerald-600 mt-1">
+              {metrics.completionRate.toFixed(2)}%
             </p>
-            <p className="text-xs text-slate-500 mt-1">National Subsidy / Obligation</p>
+            <p className="text-[11px] text-slate-400 mt-1">
+              Avg. Physical Accomplishment: {metrics.avgPhysical.toFixed(1)}%
+            </p>
           </div>
 
-          <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
-            <p className="text-xs font-bold uppercase text-slate-500">Financial Accomplishment</p>
-            <p className="text-xl sm:text-2xl font-black text-indigo-900 mt-1">
-              {formatPeso(kpis.totalFinAccomp)}
+          <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
+            <p className="text-[11px] font-bold uppercase text-slate-500">TOTAL ALLOCATION / SUBSIDY</p>
+            <p className="text-2xl font-black text-blue-950 mt-1">
+              {formatCurrency(metrics.totalAllocation)}
             </p>
-            <p className="text-xs text-slate-500 mt-1">Disbursed / Reported Accomplishment</p>
+            <p className="text-[11px] text-slate-400 mt-1">National Subsidy / Obligation</p>
+          </div>
+
+          <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
+            <p className="text-[11px] font-bold uppercase text-slate-500">FINANCIAL ACCOMPLISHMENT</p>
+            <p className="text-2xl font-black text-blue-900 mt-1">
+              {formatCurrency(metrics.totalFinancialAccomplishment)}
+            </p>
+            <p className="text-[11px] text-slate-400 mt-1">
+              Disbursed / Reported Accomplishment (FA2)
+            </p>
           </div>
         </div>
 
-        {/* Loading / Error States */}
-        {loading && (
-          <div className="bg-white border border-slate-200 rounded-2xl p-8 text-center text-sm text-slate-600 shadow-sm">
-            Nag-fetch og data gikan sa PULSE sheet...
+        {/* Table View */}
+        <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-6 shadow-sm">
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="text-base font-extrabold text-slate-900">Project Records</h2>
+            <span className="text-xs text-slate-500">
+              Showing {filteredRows.length.toLocaleString('en-PH')} of{' '}
+              {baseProgramRows.length.toLocaleString('en-PH')} entries
+            </span>
           </div>
-        )}
 
-        {error && (
-          <div className="rounded-2xl bg-red-50 border border-red-200 p-4 text-sm text-red-800">
-            {error}
-          </div>
-        )}
+          {loading && (
+            <p className="text-sm text-slate-600 py-6 text-center">
+              Nag-load og data gikan sa PULSE sheet...
+            </p>
+          )}
 
-        {/* Charts Grid */}
-        {!loading && !error && filteredRows.length > 0 && (
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-            <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
-              <h2 className="text-sm font-black uppercase tracking-wide text-blue-950 mb-3">
-                Projects by Status
-              </h2>
-              <div className="h-72">
-                <ResponsiveContainer width="100%" height="100%">
-                  <PieChart>
-                    <Pie
-                      data={statusChartData}
-                      dataKey="value"
-                      nameKey="name"
-                      cx="50%"
-                      cy="45%"
-                      innerRadius={52}
-                      outerRadius={82}
-                      paddingAngle={2}
-                    >
-                      {statusChartData.map((_, idx) => (
-                        <Cell
-                          key={idx}
-                          fill={CHART_COLORS[idx % CHART_COLORS.length]}
-                        />
-                      ))}
-                    </Pie>
-                    <Tooltip />
-                    <Legend wrapperStyle={{ fontSize: '11px' }} />
-                  </PieChart>
-                </ResponsiveContainer>
-              </div>
+          {error && (
+            <div className="rounded-xl bg-red-50 border border-red-200 p-4 text-sm text-red-800">
+              {error}
             </div>
+          )}
 
-            <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
-              <h2 className="text-sm font-black uppercase tracking-wide text-blue-950 mb-3">
-                Allocation vs. Financial Accomplishment (₱M)
-              </h2>
-              <div className="h-72">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={programChartData}>
-                    <CartesianGrid strokeDasharray="3 3" />
-                    <XAxis dataKey="name" tick={{ fontSize: 10 }} />
-                    <YAxis tick={{ fontSize: 10 }} />
-                    <Tooltip />
-                    <Legend wrapperStyle={{ fontSize: '11px' }} />
-                    <Bar
-                      dataKey="subsidyMillions"
-                      name="Allocation (₱M)"
-                      fill="#1d4ed8"
-                      radius={[4, 4, 0, 0]}
-                    />
-                    <Bar
-                      dataKey="financialMillions"
-                      name="Financial Accomp. (₱M)"
-                      fill="#10b981"
-                      radius={[4, 4, 0, 0]}
-                    />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-            </div>
-
-            <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
-              <h2 className="text-sm font-black uppercase tracking-wide text-blue-950 mb-3">
-                Projects by Program
-              </h2>
-              <div className="h-72">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={programChartData}>
-                    <CartesianGrid strokeDasharray="3 3" />
-                    <XAxis dataKey="name" tick={{ fontSize: 10 }} />
-                    <YAxis tick={{ fontSize: 10 }} />
-                    <Tooltip />
-                    <Legend wrapperStyle={{ fontSize: '11px' }} />
-                    <Bar
-                      dataKey="projects"
-                      name="Projects"
-                      fill="#f59e0b"
-                      radius={[4, 4, 0, 0]}
-                    />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* Detailed Records Table with Pagination */}
-        {!loading && !error && headers.length > 0 && (
-          <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-6 shadow-sm space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-              <div>
-                <h2 className="text-sm font-black uppercase tracking-wide text-blue-950">
-                  Project Records ({filteredRows.length.toLocaleString()})
-                </h2>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Showing {startRecord.toLocaleString()}–{endRecord.toLocaleString()} of{' '}
-                  {filteredRows.length.toLocaleString()} records (Page {safePage} of {totalPages})
-                </p>
-              </div>
-
-              <div className="flex items-center gap-2 text-xs">
-                <label htmlFor="pageSizeSelect" className="text-slate-600 font-semibold">
-                  Rows per page:
-                </label>
-                <select
-                  id="pageSizeSelect"
-                  value={pageSize}
-                  onChange={(e) => setPageSize(Number(e.target.value))}
-                  className="border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white text-slate-800 font-semibold focus:outline-none focus:ring-2 focus:ring-blue-900"
-                >
-                  <option value={10}>10</option>
-                  <option value={15}>15</option>
-                  <option value={25}>25</option>
-                  <option value={50}>50</option>
-                  <option value={100}>100</option>
-                </select>
-              </div>
-            </div>
-
-            <div className="overflow-x-auto">
-              <table className="min-w-full text-left border-collapse text-xs sm:text-sm">
-                <thead>
-                  <tr className="bg-slate-100 text-slate-800 border-b border-slate-200">
+          {!loading && !error && headers.length > 0 && (
+            <div className="overflow-x-auto max-h-[600px]">
+              <table className="min-w-full text-left border-collapse text-xs">
+                <thead className="sticky top-0 bg-slate-100 z-10 border-b border-slate-200">
+                  <tr className="text-slate-800">
                     {headers.map((col, idx) => (
-                      <th key={idx} className="py-3 px-3.5 font-bold whitespace-nowrap">
+                      <th key={idx} className="py-3 px-3 font-bold whitespace-nowrap">
                         {col}
                       </th>
                     ))}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {paginatedRows.length === 0 ? (
-                    <tr>
-                      <td
-                        colSpan={headers.length}
-                        className="py-8 px-4 text-center text-slate-500"
-                      >
-                        Walay matching records sa current filter.
-                      </td>
+                  {filteredRows.map((row, rIdx) => (
+                    <tr key={rIdx} className="hover:bg-slate-50">
+                      {headers.map((_, cIdx) => (
+                        <td key={cIdx} className="py-2 px-3 text-slate-700 whitespace-nowrap">
+                          {row[cIdx] ?? ''}
+                        </td>
+                      ))}
                     </tr>
-                  ) : (
-                    paginatedRows.map((row, rIdx) => (
-                      <tr key={rIdx} className="hover:bg-slate-50">
-                        {headers.map((_, cIdx) => (
-                          <td key={cIdx} className="py-2.5 px-3.5 text-slate-700 whitespace-nowrap">
-                            {row[cIdx] ?? ''}
-                          </td>
-                        ))}
-                      </tr>
-                    ))
-                  )}
+                  ))}
                 </tbody>
               </table>
             </div>
-
-            {/* Pagination Controls */}
-            {filteredRows.length > 0 && (
-              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pt-2 border-t border-slate-100">
-                <p className="text-xs text-slate-500">
-                  Page <span className="font-bold text-slate-800">{safePage}</span> of{' '}
-                  <span className="font-bold text-slate-800">{totalPages}</span>
-                </p>
-
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <button
-                    type="button"
-                    disabled={safePage <= 1}
-                    onClick={() => setCurrentPage(1)}
-                    className="px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
-                  >
-                    First
-                  </button>
-
-                  <button
-                    type="button"
-                    disabled={safePage <= 1}
-                    onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                    className="px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
-                  >
-                    ← Prev
-                  </button>
-
-                  {pageNumbers.map((num) => (
-                    <button
-                      key={num}
-                      type="button"
-                      onClick={() => setCurrentPage(num)}
-                      className={`px-3 py-1.5 text-xs font-bold rounded-lg border transition cursor-pointer ${
-                        num === safePage
-                          ? 'bg-blue-950 text-white border-blue-950'
-                          : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
-                      }`}
-                    >
-                      {num}
-                    </button>
-                  ))}
-
-                  <button
-                    type="button"
-                    disabled={safePage >= totalPages}
-                    onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                    className="px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
-                  >
-                    Next →
-                  </button>
-
-                  <button
-                    type="button"
-                    disabled={safePage >= totalPages}
-                    onClick={() => setCurrentPage(totalPages)}
-                    className="px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
-                  >
-                    Last
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
-        )}
+          )}
+        </div>
       </main>
     </div>
   );
