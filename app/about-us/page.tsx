@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import React, { useState } from 'react';
 import PortalPageShell from '@/components/PortalPageShell';
@@ -6,6 +6,7 @@ import PortalPageShell from '@/components/PortalPageShell';
 export default function Page() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [zoom, setZoom] = useState(1);
+  const [chiefImgError, setChiefImgError] = useState(false);
 
   const handleZoomIn = () => {
     setZoom((prev) => Math.min(2.5, Number((prev + 0.25).toFixed(2))));
@@ -30,6 +31,76 @@ export default function Page() {
       title="About Us"
       subtitle="Mandate, functions, and regional team of the Project Development and Management Unit in Caraga."
     >
+      {/* Leadership Message from the PDMU Head */}
+      <section className="mt-8 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-lg">
+        <div className="grid grid-cols-1 lg:grid-cols-12">
+          {/* Left Column: Chief Portrait & Designation */}
+          <div className="flex flex-col items-center justify-center border-b border-slate-200 bg-[#061534] p-6 text-center text-white lg:col-span-4 lg:border-b-0 lg:border-r lg:p-8">
+            <div className="mb-4 flex h-56 w-44 items-center justify-center overflow-hidden rounded-xl border-2 border-amber-400/80 bg-[#0d2558] shadow-md sm:h-64 sm:w-52">
+              {!chiefImgError ? (
+                <img
+                  src="/images/pdmu-chief.png"
+                  alt="Jojo A. Serenado — LGOO VI, Project Development and Management Unit - Head"
+                  onError={() => setChiefImgError(true)}
+                  className="h-full w-full object-cover object-top"
+                />
+              ) : (
+                <div className="px-3 text-xs font-bold text-amber-300">
+                  Upload photo to public/images/pdmu-chief.png
+                </div>
+              )}
+            </div>
+
+            <h3 className="text-lg font-black tracking-wide text-white uppercase">
+              JOJO A. SERENADO
+            </h3>
+            <p className="mt-1 text-xs font-semibold leading-snug text-amber-300">
+              LGOO VI – Project Development and Management Unit - Head
+            </p>
+            <span className="mt-3 inline-block rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-200">
+              DILG Region XIII (Caraga)
+            </span>
+          </div>
+
+          {/* Right Column: Official Leadership Message */}
+          <div className="p-6 text-slate-800 sm:p-8 lg:col-span-8 lg:p-10">
+            <div className="mb-4 flex items-center gap-2.5 border-b border-slate-200 pb-3">
+              <span className="h-3 w-1 rounded-full bg-amber-500" />
+              <h2 className="text-2xl font-black tracking-wide text-[#061534] uppercase">
+                LEADERSHIP
+              </h2>
+            </div>
+
+            <div className="space-y-4 text-sm leading-relaxed text-slate-700">
+              <p className="font-semibold text-slate-900">
+                Welcome to the official web portal of the Project Development and Management Unit (PDMU) of DILG Region XIII (Caraga).
+              </p>
+
+              <p>
+                In an era defined by rapid technological transformation, digital innovation has reshaped how we track, analyze, and report public infrastructure. Tools like SubayBAYAN, geotagging platforms, and data-driven dashboards have elevated transparency and efficiency in local governance. Yet, as technology continues to evolve, one fundamental truth remains unchanged: systems are only as strong as the people behind them.
+              </p>
+
+              <p>
+                At the heart of DILG Caraga’s infrastructure governance is a dedicated team of engineers, project evaluators, and technical personnel who serve as the frontline stewards of public trust. Through rigorous monitoring and evaluation of Local Government Unit (LGU) infrastructure—most notably projects funded under the Local Government Support Fund (LGSF)—our personnel ensure that every peso of government investment translates into safe, resilient, and high-impact facilities for Caraganon communities.
+              </p>
+
+              <p>
+                Safeguarding public investments requires more than digital tools; it demands sharp technical judgment, integrity on the ground, and a relentless commitment to continuous learning. That is why we place equal value on upskilling our people as we do on adopting emerging technologies. By equipping our personnel with advanced technical competencies, regulatory mastery, and adaptive problem-solving skills, we ensure that innovation and human expertise move forward hand in hand.
+              </p>
+
+              <p>
+                This PDMU web portal stands as both a window into our operations and a testament to our enduring commitment. It reflects our resolve to uphold transparency, strengthen LGU capacities, and champion excellence in infrastructure governance across every province, city, and municipality in Caraga.
+              </p>
+
+              <p className="border-t border-slate-100 pt-3 font-semibold text-[#061534]">
+                Together—powered by technology, driven by competent people, and anchored on public service—we remain steadfast in building resilient and progressive communities across the region.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Meet the Core Team */}
       <section className="mt-8 rounded-2xl bg-[#061534] p-6 text-white shadow-lg">
         <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
           <div>
