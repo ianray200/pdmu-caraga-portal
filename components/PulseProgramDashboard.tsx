@@ -64,6 +64,31 @@ function parseAmount(raw?: string): number {
   return Number.isNaN(num) ? 0 : num;
 }
 
+function getPageNumbers(currentPage: number, totalPages: number): (number | 'ellipsis')[] {
+  if (totalPages <= 7) {
+    return Array.from({ length: totalPages }, (_, idx) => idx + 1);
+  }
+
+  const pages: (number | 'ellipsis')[] = [1];
+  const windowStart = Math.max(2, currentPage - 1);
+  const windowEnd = Math.min(totalPages - 1, currentPage + 1);
+
+  if (windowStart > 2) {
+    pages.push('ellipsis');
+  }
+
+  for (let p = windowStart; p <= windowEnd; p++) {
+    pages.push(p);
+  }
+
+  if (windowEnd < totalPages - 1) {
+    pages.push('ellipsis');
+  }
+
+  pages.push(totalPages);
+  return pages;
+}
+
 export default function PulseProgramDashboard({
   badge,
   title,
@@ -245,7 +270,6 @@ export default function PulseProgramDashboard({
     colIndex,
   ]);
 
-  // Reset to page 1 whenever filters or page size change
   useEffect(() => {
     setCurrentPage(1);
   }, [search, selectedProgram, selectedStatus, selectedProvince, selectedCity, selectedYear, pageSize]);
@@ -258,6 +282,8 @@ export default function PulseProgramDashboard({
     () => filteredRows.slice(pageStartIdx, pageEndIdx),
     [filteredRows, pageStartIdx, pageEndIdx]
   );
+
+  const pageItems = useMemo(() => getPageNumbers(safePage, totalPages), [safePage, totalPages]);
 
   const metrics = useMemo(() => {
     const totalProjects = filteredRows.length;
@@ -523,7 +549,7 @@ export default function PulseProgramDashboard({
           </div>
         </div>
 
-        {/* Full-Width Table View with Pagination */}
+        {/* Full-Width Table View with Numbered Pagination */}
         <div className="w-full bg-white border border-slate-200 rounded-2xl p-4 sm:p-6 shadow-sm">
           <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
             <div>
@@ -600,29 +626,52 @@ export default function PulseProgramDashboard({
                 </table>
               </div>
 
-              {/* Pagination Footer Controls */}
+              {/* Numbered Pagination Footer Controls */}
               <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-xs">
                 <span className="text-slate-600 font-medium">
                   Page <strong className="text-slate-900">{safePage}</strong> of{' '}
                   <strong className="text-slate-900">{totalPages}</strong>
                 </span>
 
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-1.5">
                   <button
                     type="button"
                     onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
                     disabled={safePage <= 1}
-                    className="px-3.5 py-1.5 rounded-lg border border-slate-300 bg-white font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition"
+                    className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition"
                   >
-                    ← Previous Page
+                    ← Prev
                   </button>
+
+                  {pageItems.map((item, idx) =>
+                    item === 'ellipsis' ? (
+                      <span key={`ellipsis-${idx}`} className="px-2 py-1 text-slate-400 select-none">
+                        ...
+                      </span>
+                    ) : (
+                      <button
+                        key={item}
+                        type="button"
+                        onClick={() => setCurrentPage(item)}
+                        aria-current={safePage === item ? 'page' : undefined}
+                        className={`min-w-[32px] px-2.5 py-1.5 rounded-lg font-bold transition ${
+                          safePage === item
+                            ? 'bg-blue-950 text-white shadow-sm'
+                            : 'border border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+                        }`}
+                      >
+                        {item}
+                      </button>
+                    )
+                  )}
+
                   <button
                     type="button"
                     onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
                     disabled={safePage >= totalPages}
-                    className="px-3.5 py-1.5 rounded-lg bg-blue-950 font-semibold text-white hover:bg-blue-900 disabled:opacity-40 disabled:cursor-not-allowed transition"
+                    className="px-3 py-1.5 rounded-lg bg-blue-950 font-semibold text-white hover:bg-blue-900 disabled:opacity-40 disabled:cursor-not-allowed transition"
                   >
-                    Next Page →
+                    Next →
                   </button>
                 </div>
               </div>
