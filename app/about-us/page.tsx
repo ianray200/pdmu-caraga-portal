@@ -39,7 +39,7 @@ export default function Page() {
             <div className="mb-4 flex h-56 w-44 items-center justify-center overflow-hidden rounded-xl border-2 border-amber-400/80 bg-[#0d2558] shadow-md sm:h-64 sm:w-52">
               {!chiefImgError ? (
                 <img
-                  src="/images/pdmu-chief.png"
+                  src="/logo/pdmu-chief.png"
                   alt="Jojo A. Serenado — LGOO VI, Project Development and Management Unit - Head"
                   onError={() => setChiefImgError(true)}
                   className="h-full w-full object-cover object-top"
