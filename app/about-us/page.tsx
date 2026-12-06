@@ -31,13 +31,16 @@ export default function Page() {
       title="About Us"
       subtitle="Mandate, functions, and regional team of the Project Development and Management Unit in Caraga."
     >
-      <div className="w-full max-w-none">
+      {/* Full Width Layout Wrapper */}
+      <div className="-mx-4 -my-2 w-[calc(100%+2rem)] max-w-none sm:-mx-6 sm:w-[calc(100%+3rem)] lg:-mx-10 lg:w-[calc(100%+5rem)] px-4 sm:px-6 lg:px-10">
+        
         {/* Leadership Message from the PDMU Head */}
-        <section className="mt-8 w-full max-w-none overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-lg">
+        <section className="mt-6 w-full overflow-hidden rounded-3xl border border-slate-200/90 bg-white shadow-lg">
           <div className="grid w-full grid-cols-1 lg:grid-cols-12">
+            
             {/* Left Column: Chief Portrait & Designation */}
-            <div className="flex flex-col items-center justify-center border-b border-slate-200 bg-[#061534] p-6 text-center text-white lg:col-span-4 lg:border-b-0 lg:border-r lg:p-8">
-              <div className="mb-4 flex h-56 w-44 items-center justify-center overflow-hidden rounded-xl border-2 border-amber-400/80 bg-[#0d2558] shadow-md sm:h-64 sm:w-52">
+            <div className="flex flex-col items-center justify-center border-b border-slate-200 bg-[#061534] p-6 text-center text-white lg:col-span-4 lg:border-b-0 lg:border-r lg:p-10">
+              <div className="mb-5 flex h-60 w-48 items-center justify-center overflow-hidden rounded-2xl border-2 border-amber-400/80 bg-[#0d2558] shadow-md sm:h-72 sm:w-56">
                 {!chiefImgError ? (
                   <img
                     src="/logo/pdmu-chief.png"
@@ -52,28 +55,28 @@ export default function Page() {
                 )}
               </div>
 
-              <h3 className="text-lg font-black tracking-wide text-white uppercase">
+              <h3 className="text-xl font-black tracking-wide text-white uppercase">
                 JOJO A. SERENADO
               </h3>
-              <p className="mt-1 text-xs font-semibold leading-snug text-amber-300">
+              <p className="mt-1.5 text-xs font-semibold leading-snug text-amber-300">
                 LGOO VI – Project Development and Management Unit - Head
               </p>
-              <span className="mt-3 inline-block rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-200">
+              <span className="mt-4 inline-block rounded-full border border-white/15 bg-white/10 px-3.5 py-1 text-[11px] font-bold uppercase tracking-wider text-slate-200">
                 DILG Region XIII (Caraga)
               </span>
             </div>
 
             {/* Right Column: Official Leadership Message */}
-            <div className="w-full p-6 text-slate-800 sm:p-8 lg:col-span-8 lg:p-10">
-              <div className="mb-4 flex items-center gap-2.5 border-b border-slate-200 pb-3">
-                <span className="h-3 w-1 rounded-full bg-amber-500" />
-                <h2 className="text-2xl font-black tracking-wide text-[#061534] uppercase">
+            <div className="w-full p-6 text-slate-800 sm:p-10 lg:col-span-8 lg:p-12">
+              <div className="mb-6 flex items-center gap-3 border-b border-slate-200 pb-4">
+                <span className="h-4 w-1.5 rounded-full bg-amber-500" />
+                <h2 className="text-2xl sm:text-3xl font-black tracking-wide text-[#061534] uppercase">
                   LEADERSHIP
                 </h2>
               </div>
 
-              <div className="w-full max-w-none space-y-4 text-sm leading-relaxed text-slate-700">
-                <p className="font-semibold text-slate-900">
+              <div className="w-full space-y-4 text-xs sm:text-sm leading-relaxed text-slate-700">
+                <p className="text-sm font-bold text-slate-900">
                   Welcome to the official web portal of the Project Development and Management Unit (PDMU) of DILG Region XIII (Caraga).
                 </p>
 
@@ -93,7 +96,7 @@ export default function Page() {
                   This PDMU web portal stands as both a window into our operations and a testament to our enduring commitment. It reflects our resolve to uphold transparency, strengthen LGU capacities, and champion excellence in infrastructure governance across every province, city, and municipality in Caraga.
                 </p>
 
-                <p className="border-t border-slate-100 pt-3 font-semibold text-[#061534]">
+                <p className="border-t border-slate-100 pt-4 font-bold text-[#061534]">
                   Together—powered by technology, driven by competent people, and anchored on public service—we remain steadfast in building resilient and progressive communities across the region.
                 </p>
               </div>
@@ -102,11 +105,11 @@ export default function Page() {
         </section>
 
         {/* Meet the Core Team */}
-        <section className="mt-8 w-full max-w-none rounded-2xl bg-[#061534] p-6 text-white shadow-lg sm:p-8">
-          <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
+        <section className="mt-8 w-full overflow-hidden rounded-3xl bg-[#061534] p-6 text-white shadow-lg sm:p-8 lg:p-10">
+          <div className="mb-6 flex flex-wrap items-center justify-between gap-4 border-b border-white/10 pb-4">
             <div>
-              <h2 className="text-2xl font-bold tracking-wide">MEET THE CORE TEAM</h2>
-              <p className="mt-1 text-sm text-slate-300">
+              <h2 className="text-2xl sm:text-3xl font-black tracking-wide">MEET THE CORE TEAM</h2>
+              <p className="mt-1 text-xs sm:text-sm text-slate-300">
                 DILG Caraga • Region XIII — Project Development and Management Unit
               </p>
             </div>
@@ -114,23 +117,25 @@ export default function Page() {
             <button
               type="button"
               onClick={handleOpenModal}
-              className="rounded-lg border border-white/20 bg-[#0d2558] px-4 py-2 text-sm font-medium text-white transition hover:border-amber-400 hover:bg-amber-400 hover:font-semibold hover:text-[#061534]"
+              className="rounded-xl border border-white/20 bg-[#0d2558] px-5 py-2.5 text-xs font-bold text-white transition hover:border-amber-400 hover:bg-amber-400 hover:text-[#061534]"
             >
               View Fullscreen &amp; Zoom
             </button>
           </div>
 
-          <div className="w-full rounded-2xl bg-white p-4 text-center shadow-md sm:p-6">
+          <div className="w-full rounded-2xl bg-white p-4 text-center shadow-md sm:p-8">
             <img
               src="/org-chart-pdmu.jpg"
               alt="PDMU Caraga Organizational Chart"
               onClick={handleOpenModal}
-              className="mx-auto h-auto max-h-[950px] w-full max-w-none cursor-zoom-in rounded-lg object-contain"
+              className="mx-auto h-auto max-h-[1100px] w-full cursor-zoom-in rounded-xl object-contain"
             />
           </div>
         </section>
+
       </div>
 
+      {/* Fullscreen & Zoom Modal */}
       {isModalOpen && (
         <div
           onClick={() => setIsModalOpen(false)}
@@ -138,40 +143,40 @@ export default function Page() {
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="flex max-h-[92vh] w-full max-w-6xl flex-col overflow-hidden rounded-xl border border-white/15 bg-[#0b1936] text-white shadow-2xl"
+            className="flex max-h-[92vh] w-full max-w-7xl flex-col overflow-hidden rounded-2xl border border-white/15 bg-[#0b1936] text-white shadow-2xl"
           >
-            <div className="flex flex-wrap items-center justify-between gap-3 bg-[#07132b] px-4 py-3">
-              <span className="text-sm font-semibold">PDMU Organizational Chart</span>
+            <div className="flex flex-wrap items-center justify-between gap-3 bg-[#07132b] px-5 py-3.5">
+              <span className="text-sm font-bold">PDMU Organizational Chart</span>
 
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={handleZoomOut}
-                  className="rounded-md bg-[#0d2558] px-3 py-1 text-sm hover:bg-amber-400 hover:text-[#061534]"
+                  className="rounded-lg bg-[#0d2558] px-3 py-1.5 text-xs font-bold hover:bg-amber-400 hover:text-[#061534]"
                 >
                   -
                 </button>
-                <span className="min-w-[52px] text-center text-xs font-medium">
+                <span className="min-w-[52px] text-center text-xs font-semibold">
                   {Math.round(zoom * 100)}%
                 </span>
                 <button
                   type="button"
                   onClick={handleZoomIn}
-                  className="rounded-md bg-[#0d2558] px-3 py-1 text-sm hover:bg-amber-400 hover:text-[#061534]"
+                  className="rounded-lg bg-[#0d2558] px-3 py-1.5 text-xs font-bold hover:bg-amber-400 hover:text-[#061534]"
                 >
                   +
                 </button>
                 <button
                   type="button"
                   onClick={handleZoomReset}
-                  className="rounded-md bg-white/10 px-3 py-1 text-xs hover:bg-white/20"
+                  className="rounded-lg bg-white/10 px-3 py-1.5 text-xs font-semibold hover:bg-white/20"
                 >
                   Reset
                 </button>
                 <button
                   type="button"
                   onClick={() => setIsModalOpen(false)}
-                  className="rounded-md bg-rose-600/80 px-3 py-1 text-xs font-semibold hover:bg-rose-600"
+                  className="rounded-lg bg-rose-600/80 px-3.5 py-1.5 text-xs font-bold hover:bg-rose-600"
                 >
                   ✕ Close
                 </button>
