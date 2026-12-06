@@ -444,61 +444,47 @@ export default function TeamAccessWorkspacePage() {
         ? colIndex['financial accomplishment 2']
         : colIndex['financial accomplishment'];
 
-    const map = new Map<
-      string,
-      {
-        municipality: string;
-        province: string;
-        total: number;
-        completed: number;
-        ongoing: number;
-        issues: number;
-        subsidy: number;
-        finAccomplishment: number;
-      }
-    >();
+    const groupedRows = new Map<string, { municipality: string; province: string; rows: string[][] }>();
 
     filteredRows.forEach((row) => {
       const muni = mIdx !== undefined && row[mIdx] ? row[mIdx].trim() : 'Unspecified LGU';
       const prov = pIdx !== undefined && row[pIdx] ? row[pIdx].trim() : 'Unspecified Province';
-      const st = sIdx !== undefined ? (row[sIdx] ?? '').toLowerCase() : '';
-      const sub = subIdx !== undefined ? parseAmount(row[subIdx]) : 0;
-      const fa = faIdx !== undefined ? parseAmount(row[faIdx]) : 0;
-
-      const current = map.get(muni) ?? {
-        municipality: muni,
-        province: prov,
-        total: 0,
-        completed: 0,
-        ongoing: 0,
-        issues: 0,
-        subsidy: 0,
-        finAccomplishment: 0,
-      };
-
-      current.total += 1;
-      current.subsidy += sub;
-      current.finAccomplishment += fa;
-
-      if (st.includes('completed')) current.completed += 1;
-      else if (st.includes('on-going') || st.includes('ongoing')) current.ongoing += 1;
-
-      if (
-        st.includes('terminated') ||
-        st.includes('cancelled') ||
-        st.includes('preparation') ||
-        st.includes('ntp') ||
-        st.includes('noa') ||
-        !fa
-      ) {
-        current.issues += 1;
-      }
-
-      map.set(muni, current);
+      const existing = groupedRows.get(muni) ?? { municipality: muni, province: prov, rows: [] };
+      existing.rows.push(row);
+      groupedRows.set(muni, existing);
     });
 
-    return Array.from(map.values()).sort((a, b) => a.municipality.localeCompare(b.municipality));
-  }, [filteredRows, colIndex]);
+    return Array.from(groupedRows.values())
+      .map(({ municipality, province, rows: muniRows }) => {
+        let completed = 0;
+        let ongoing = 0;
+        let subsidy = 0;
+        let finAccomplishment = 0;
+
+        muniRows.forEach((row) => {
+          const st = sIdx !== undefined ? (row[sIdx] ?? '').toLowerCase() : '';
+          if (st.includes('completed')) completed += 1;
+          else if (st.includes('on-going') || st.includes('ongoing')) ongoing += 1;
+
+          if (subIdx !== undefined) subsidy += parseAmount(row[subIdx]);
+          if (faIdx !== undefined) finAccomplishment += parseAmount(row[faIdx]);
+        });
+
+        const muniGapCount = detectProjectGaps(headers, muniRows, normalizeHeader).length;
+
+        return {
+          municipality,
+          province,
+          total: muniRows.length,
+          completed,
+          ongoing,
+          issues: muniGapCount,
+          subsidy,
+          finAccomplishment,
+        };
+      })
+      .sort((a, b) => a.municipality.localeCompare(b.municipality));
+  }, [filteredRows, colIndex, headers]);
 
   const totalLguPages = Math.max(1, Math.ceil(municipalityBreakdown.length / LGUS_PER_PAGE));
   const safeLguPage = Math.min(lguPage, totalLguPages);
