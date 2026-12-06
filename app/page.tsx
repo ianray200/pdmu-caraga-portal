@@ -7,9 +7,11 @@ import Navbar from '@/components/Navbar';
 interface ActivityPost {
   id: string;
   caption: string;
-  imageUrl: string;
+  photos?: string[];
+  imageUrl?: string;
   author: string;
   createdAt: string;
+  updatedAt?: string;
 }
 
 const STORAGE_KEY = 'pdmu_recent_activities_v1';
@@ -47,6 +49,131 @@ const moreFunding = [
   { name: 'RLIP', href: '/funding-programs/rlip' },
   { name: 'RAPID', href: '/funding-programs/rapid' },
 ];
+
+function getPostPhotos(post: ActivityPost): string[] {
+  if (Array.isArray(post.photos) && post.photos.length > 0) {
+    return post.photos.filter(Boolean);
+  }
+  return post.imageUrl ? [post.imageUrl] : [];
+}
+
+function FacebookPhotoCollage({
+  photos,
+  altText,
+}: {
+  photos: string[];
+  altText: string;
+}) {
+  if (!photos || photos.length === 0) return null;
+
+  const count = photos.length;
+
+  // 1 PHOTO: Full aspect-video cover
+  if (count === 1) {
+    return (
+      <div className="aspect-video w-full bg-slate-100 overflow-hidden border-b border-slate-200">
+        <img
+          src={photos[0]}
+          alt={`${altText} - Photo 1`}
+          className="w-full h-full object-cover"
+        />
+      </div>
+    );
+  }
+
+  // 2 PHOTOS: 50% / 50% side-by-side
+  if (count === 2) {
+    return (
+      <div className="aspect-video w-full grid grid-cols-2 gap-0.5 bg-slate-200 overflow-hidden border-b border-slate-200">
+        <div className="w-full h-full overflow-hidden bg-slate-100">
+          <img
+            src={photos[0]}
+            alt={`${altText} - Photo 1`}
+            className="w-full h-full object-cover"
+          />
+        </div>
+        <div className="w-full h-full overflow-hidden bg-slate-100">
+          <img
+            src={photos[1]}
+            alt={`${altText} - Photo 2`}
+            className="w-full h-full object-cover"
+          />
+        </div>
+      </div>
+    );
+  }
+
+  // 3 PHOTOS: 1 large left (2 cols) + 2 stacked right
+  if (count === 3) {
+    return (
+      <div className="aspect-video w-full grid grid-cols-3 gap-0.5 bg-slate-200 overflow-hidden border-b border-slate-200">
+        <div className="col-span-2 h-full overflow-hidden bg-slate-100">
+          <img
+            src={photos[0]}
+            alt={`${altText} - Photo 1`}
+            className="w-full h-full object-cover"
+          />
+        </div>
+        <div className="grid grid-rows-2 gap-0.5 h-full">
+          <div className="w-full h-full overflow-hidden bg-slate-100">
+            <img
+              src={photos[1]}
+              alt={`${altText} - Photo 2`}
+              className="w-full h-full object-cover"
+            />
+          </div>
+          <div className="w-full h-full overflow-hidden bg-slate-100">
+            <img
+              src={photos[2]}
+              alt={`${altText} - Photo 3`}
+              className="w-full h-full object-cover"
+            />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // 4 OR MORE PHOTOS: 1 large left + 2 stacked right, with "+X" badge on the 3rd slot
+  const remainingCount = count - 3;
+
+  return (
+    <div className="aspect-video w-full grid grid-cols-3 gap-0.5 bg-slate-200 overflow-hidden border-b border-slate-200">
+      <div className="col-span-2 h-full overflow-hidden bg-slate-100">
+        <img
+          src={photos[0]}
+          alt={`${altText} - Photo 1`}
+          className="w-full h-full object-cover"
+        />
+      </div>
+
+      <div className="grid grid-rows-2 gap-0.5 h-full">
+        <div className="w-full h-full overflow-hidden bg-slate-100">
+          <img
+            src={photos[1]}
+            alt={`${altText} - Photo 2`}
+            className="w-full h-full object-cover"
+          />
+        </div>
+
+        <div className="relative w-full h-full overflow-hidden bg-slate-100">
+          <img
+            src={photos[2]}
+            alt={`${altText} - Photo 3`}
+            className="w-full h-full object-cover"
+          />
+          {remainingCount > 0 && (
+            <div className="absolute inset-0 bg-slate-950/65 flex items-center justify-center">
+              <span className="text-white text-xl font-black tracking-tight">
+                +{remainingCount}
+              </span>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export default function Home() {
   const [posts, setPosts] = useState<ActivityPost[]>([]);
@@ -193,31 +320,33 @@ export default function Home() {
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-              {posts.map((post) => (
-                <article
-                  key={post.id}
-                  className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-sm hover:shadow-md transition flex flex-col"
-                >
-                  <div className="aspect-video w-full bg-slate-100 overflow-hidden border-b border-slate-200">
-                    <img
-                      src={post.imageUrl}
-                      alt={post.caption || 'PDMU Recent Activity'}
-                      className="w-full h-full object-cover"
+              {posts.map((post) => {
+                const postPhotos = getPostPhotos(post);
+
+                return (
+                  <article
+                    key={post.id}
+                    className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-sm hover:shadow-md transition flex flex-col"
+                  >
+                    <FacebookPhotoCollage
+                      photos={postPhotos}
+                      altText={post.caption || 'PDMU Recent Activity'}
                     />
-                  </div>
-                  <div className="p-4 flex-1 flex flex-col justify-between">
-                    <p className="text-sm text-slate-800 leading-relaxed whitespace-pre-line">
-                      {post.caption}
-                    </p>
-                    <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between gap-2 text-[11px] text-slate-500">
-                      <span className="font-bold text-blue-950">
-                        {post.author || 'PDMU Admin'}
-                      </span>
-                      <span>{post.createdAt}</span>
+
+                    <div className="p-4 flex-1 flex flex-col justify-between">
+                      <p className="text-sm text-slate-800 leading-relaxed whitespace-pre-line">
+                        {post.caption}
+                      </p>
+                      <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between gap-2 text-[11px] text-slate-500">
+                        <span className="font-bold text-blue-950">
+                          {post.author || 'PDMU Admin'}
+                        </span>
+                        <span>{post.updatedAt ? `Updated ${post.updatedAt}` : post.createdAt}</span>
+                      </div>
                     </div>
-                  </div>
-                </article>
-              ))}
+                  </article>
+                );
+              })}
             </div>
           )}
         </section>
