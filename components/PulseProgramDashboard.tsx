@@ -78,6 +78,8 @@ export default function PulseProgramDashboard({
   const [selectedProvince, setSelectedProvince] = useState('All');
   const [selectedCity, setSelectedCity] = useState('All');
   const [selectedYear, setSelectedYear] = useState('All');
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(25);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -243,6 +245,20 @@ export default function PulseProgramDashboard({
     colIndex,
   ]);
 
+  // Reset to page 1 whenever filters or page size change
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [search, selectedProgram, selectedStatus, selectedProvince, selectedCity, selectedYear, pageSize]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredRows.length / pageSize));
+  const safePage = Math.min(currentPage, totalPages);
+  const pageStartIdx = (safePage - 1) * pageSize;
+  const pageEndIdx = Math.min(pageStartIdx + pageSize, filteredRows.length);
+  const paginatedRows = useMemo(
+    () => filteredRows.slice(pageStartIdx, pageEndIdx),
+    [filteredRows, pageStartIdx, pageEndIdx]
+  );
+
   const metrics = useMemo(() => {
     const totalProjects = filteredRows.length;
     const subIdx = colIndex['national subsidy'];
@@ -317,6 +333,7 @@ export default function PulseProgramDashboard({
     setSelectedProvince('All');
     setSelectedCity('All');
     setSelectedYear('All');
+    setCurrentPage(1);
   };
 
   const formatCurrency = (val: number) =>
@@ -506,14 +523,34 @@ export default function PulseProgramDashboard({
           </div>
         </div>
 
-        {/* Full-Width Table View */}
+        {/* Full-Width Table View with Pagination */}
         <div className="w-full bg-white border border-slate-200 rounded-2xl p-4 sm:p-6 shadow-sm">
-          <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-            <h2 className="text-base font-extrabold text-slate-900">Project Records</h2>
-            <span className="text-xs text-slate-500">
-              Showing {filteredRows.length.toLocaleString('en-PH')} of{' '}
-              {baseProgramRows.length.toLocaleString('en-PH')} entries
-            </span>
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <div>
+              <h2 className="text-base font-extrabold text-slate-900">Project Records</h2>
+              <p className="text-xs text-slate-500">
+                {filteredRows.length === 0
+                  ? 'Showing 0 entries'
+                  : `Showing ${pageStartIdx + 1}–${pageEndIdx} of ${filteredRows.length.toLocaleString('en-PH')} filtered entries (${baseProgramRows.length.toLocaleString('en-PH')} total)`}
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <label htmlFor="pageSizeSelect" className="text-slate-600 font-medium">
+                Rows per page:
+              </label>
+              <select
+                id="pageSizeSelect"
+                value={pageSize}
+                onChange={(e) => setPageSize(Number(e.target.value))}
+                className="border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-900"
+              >
+                <option value={10}>10</option>
+                <option value={25}>25</option>
+                <option value={50}>50</option>
+                <option value={100}>100</option>
+              </select>
+            </div>
           </div>
 
           {loading && (
@@ -529,30 +566,67 @@ export default function PulseProgramDashboard({
           )}
 
           {!loading && !error && headers.length > 0 && (
-            <div className="w-full overflow-x-auto max-h-[650px] border border-slate-200 rounded-xl">
-              <table className="w-full min-w-full text-left border-collapse text-xs">
-                <thead className="sticky top-0 bg-slate-100 z-10 border-b border-slate-200">
-                  <tr className="text-slate-800">
-                    {headers.map((col, idx) => (
-                      <th key={idx} className="py-2.5 px-3 font-bold whitespace-nowrap">
-                        {col}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {filteredRows.map((row, rIdx) => (
-                    <tr key={rIdx} className="hover:bg-slate-50">
-                      {headers.map((_, cIdx) => (
-                        <td key={cIdx} className="py-2 px-3 text-slate-700 whitespace-nowrap">
-                          {row[cIdx] ?? ''}
-                        </td>
+            <>
+              <div className="w-full overflow-x-auto border border-slate-200 rounded-xl">
+                <table className="w-full min-w-full text-left border-collapse text-xs">
+                  <thead className="bg-slate-100 border-b border-slate-200">
+                    <tr className="text-slate-800">
+                      {headers.map((col, idx) => (
+                        <th key={idx} className="py-2.5 px-3 font-bold whitespace-nowrap">
+                          {col}
+                        </th>
                       ))}
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {paginatedRows.length > 0 ? (
+                      paginatedRows.map((row, rIdx) => (
+                        <tr key={pageStartIdx + rIdx} className="hover:bg-slate-50">
+                          {headers.map((_, cIdx) => (
+                            <td key={cIdx} className="py-2 px-3 text-slate-700 whitespace-nowrap">
+                              {row[cIdx] ?? ''}
+                            </td>
+                          ))}
+                        </tr>
+                      ))
+                    ) : (
+                      <tr>
+                        <td colSpan={headers.length} className="py-6 px-3 text-center text-slate-500">
+                          Walay project records nga ni-match sa imong filter.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Pagination Footer Controls */}
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-xs">
+                <span className="text-slate-600 font-medium">
+                  Page <strong className="text-slate-900">{safePage}</strong> of{' '}
+                  <strong className="text-slate-900">{totalPages}</strong>
+                </span>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                    disabled={safePage <= 1}
+                    className="px-3.5 py-1.5 rounded-lg border border-slate-300 bg-white font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition"
+                  >
+                    ← Previous Page
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                    disabled={safePage >= totalPages}
+                    className="px-3.5 py-1.5 rounded-lg bg-blue-950 font-semibold text-white hover:bg-blue-900 disabled:opacity-40 disabled:cursor-not-allowed transition"
+                  >
+                    Next Page →
+                  </button>
+                </div>
+              </div>
+            </>
           )}
         </div>
       </main>
