@@ -78,10 +78,10 @@ function FacebookPhotoCollage({
 
   const count = photos.length;
 
-  // 1 PHOTO: Full aspect-video cover
+  // 1 PHOTO: Square / balanced frame without harsh crop
   if (count === 1) {
     return (
-      <div className="aspect-video w-full bg-slate-100 overflow-hidden border-b border-slate-200">
+      <div className="aspect-square w-full bg-slate-900/5 overflow-hidden border-b border-slate-200 flex items-center justify-center">
         <button
           type="button"
           onClick={() => onPhotoClick(0)}
@@ -90,7 +90,7 @@ function FacebookPhotoCollage({
           <img
             src={photos[0]}
             alt={`${altText} - Photo 1`}
-            className="w-full h-full object-cover hover:scale-[1.01] transition"
+            className="w-full h-full object-contain bg-slate-900 hover:scale-[1.01] transition"
           />
         </button>
       </div>
@@ -100,27 +100,27 @@ function FacebookPhotoCollage({
   // 2 PHOTOS: 50% / 50% side-by-side
   if (count === 2) {
     return (
-      <div className="aspect-video w-full grid grid-cols-2 gap-0.5 bg-slate-200 overflow-hidden border-b border-slate-200">
+      <div className="aspect-square w-full grid grid-cols-2 gap-0.5 bg-slate-200 overflow-hidden border-b border-slate-200">
         <button
           type="button"
           onClick={() => onPhotoClick(0)}
-          className="w-full h-full overflow-hidden bg-slate-100 block cursor-pointer focus:outline-none"
+          className="w-full h-full overflow-hidden bg-slate-900 block cursor-pointer focus:outline-none"
         >
           <img
             src={photos[0]}
             alt={`${altText} - Photo 1`}
-            className="w-full h-full object-cover hover:scale-[1.02] transition"
+            className="w-full h-full object-contain hover:scale-[1.02] transition"
           />
         </button>
         <button
           type="button"
           onClick={() => onPhotoClick(1)}
-          className="w-full h-full overflow-hidden bg-slate-100 block cursor-pointer focus:outline-none"
+          className="w-full h-full overflow-hidden bg-slate-900 block cursor-pointer focus:outline-none"
         >
           <img
             src={photos[1]}
             alt={`${altText} - Photo 2`}
-            className="w-full h-full object-cover hover:scale-[1.02] transition"
+            className="w-full h-full object-contain hover:scale-[1.02] transition"
           />
         </button>
       </div>
@@ -130,39 +130,39 @@ function FacebookPhotoCollage({
   // 3 PHOTOS: 1 large left (2 cols) + 2 stacked right
   if (count === 3) {
     return (
-      <div className="aspect-video w-full grid grid-cols-3 gap-0.5 bg-slate-200 overflow-hidden border-b border-slate-200">
+      <div className="aspect-square w-full grid grid-cols-3 gap-0.5 bg-slate-200 overflow-hidden border-b border-slate-200">
         <button
           type="button"
           onClick={() => onPhotoClick(0)}
-          className="col-span-2 h-full overflow-hidden bg-slate-100 block cursor-pointer focus:outline-none"
+          className="col-span-2 h-full overflow-hidden bg-slate-900 block cursor-pointer focus:outline-none"
         >
           <img
             src={photos[0]}
             alt={`${altText} - Photo 1`}
-            className="w-full h-full object-cover hover:scale-[1.02] transition"
+            className="w-full h-full object-contain hover:scale-[1.02] transition"
           />
         </button>
         <div className="grid grid-rows-2 gap-0.5 h-full">
           <button
             type="button"
             onClick={() => onPhotoClick(1)}
-            className="w-full h-full overflow-hidden bg-slate-100 block cursor-pointer focus:outline-none"
+            className="w-full h-full overflow-hidden bg-slate-900 block cursor-pointer focus:outline-none"
           >
             <img
               src={photos[1]}
               alt={`${altText} - Photo 2`}
-              className="w-full h-full object-cover hover:scale-[1.02] transition"
+              className="w-full h-full object-contain hover:scale-[1.02] transition"
             />
           </button>
           <button
             type="button"
             onClick={() => onPhotoClick(2)}
-            className="w-full h-full overflow-hidden bg-slate-100 block cursor-pointer focus:outline-none"
+            className="w-full h-full overflow-hidden bg-slate-900 block cursor-pointer focus:outline-none"
           >
             <img
               src={photos[2]}
               alt={`${altText} - Photo 3`}
-              className="w-full h-full object-cover hover:scale-[1.02] transition"
+              className="w-full h-full object-contain hover:scale-[1.02] transition"
             />
           </button>
         </div>
@@ -174,16 +174,16 @@ function FacebookPhotoCollage({
   const remainingCount = count - 3;
 
   return (
-    <div className="aspect-video w-full grid grid-cols-3 gap-0.5 bg-slate-200 overflow-hidden border-b border-slate-200">
+    <div className="aspect-square w-full grid grid-cols-3 gap-0.5 bg-slate-200 overflow-hidden border-b border-slate-200">
       <button
         type="button"
         onClick={() => onPhotoClick(0)}
-        className="col-span-2 h-full overflow-hidden bg-slate-100 block cursor-pointer focus:outline-none"
+        className="col-span-2 h-full overflow-hidden bg-slate-900 block cursor-pointer focus:outline-none"
       >
         <img
           src={photos[0]}
           alt={`${altText} - Photo 1`}
-          className="w-full h-full object-cover hover:scale-[1.02] transition"
+          className="w-full h-full object-contain hover:scale-[1.02] transition"
         />
       </button>
 
@@ -191,27 +191,27 @@ function FacebookPhotoCollage({
         <button
           type="button"
           onClick={() => onPhotoClick(1)}
-          className="w-full h-full overflow-hidden bg-slate-100 block cursor-pointer focus:outline-none"
+          className="w-full h-full overflow-hidden bg-slate-900 block cursor-pointer focus:outline-none"
         >
           <img
             src={photos[1]}
             alt={`${altText} - Photo 2`}
-            className="w-full h-full object-cover hover:scale-[1.02] transition"
+            className="w-full h-full object-contain hover:scale-[1.02] transition"
           />
         </button>
 
         <button
           type="button"
           onClick={() => onPhotoClick(2)}
-          className="relative w-full h-full overflow-hidden bg-slate-100 block cursor-pointer focus:outline-none"
+          className="relative w-full h-full overflow-hidden bg-slate-900 block cursor-pointer focus:outline-none"
         >
           <img
             src={photos[2]}
             alt={`${altText} - Photo 3`}
-            className="w-full h-full object-cover hover:scale-[1.02] transition"
+            className="w-full h-full object-contain hover:scale-[1.02] transition"
           />
           {remainingCount > 0 && (
-            <div className="absolute inset-0 bg-slate-950/65 flex items-center justify-center">
+            <div className="absolute inset-0 bg-slate-950/70 flex items-center justify-center">
               <span className="text-white text-xl font-black tracking-tight">
                 +{remainingCount}
               </span>
@@ -464,7 +464,7 @@ export default function Home() {
         </section>
       </main>
 
-      {/* Facebook-style Lightbox Viewer */}
+      {/* Facebook-style Square / Uncropped Lightbox Viewer */}
       {lightbox && (
         <div
           onClick={() => setLightbox(null)}
@@ -488,7 +488,7 @@ export default function Home() {
             </button>
           </div>
 
-          {/* Middle: Active Photo + Prev / Next Buttons */}
+          {/* Middle: Square Frame with Full Uncropped Photo (object-contain) + Prev / Next */}
           <div className="relative flex-1 flex items-center justify-center my-3 min-h-0">
             {lightbox.photos.length > 1 && (
               <button
@@ -497,7 +497,7 @@ export default function Home() {
                 aria-label="Previous photo"
                 className="
                   z-10 w-10 h-10 sm:w-12 sm:h-12 rounded-full
-                  bg-slate-900/80 hover:bg-slate-800 text-white border border-white/20
+                  bg-slate-900/85 hover:bg-slate-800 text-white border border-white/20
                   flex items-center justify-center text-xl font-black
                   mr-2 sm:mr-4 shrink-0 cursor-pointer transition
                 "
@@ -508,12 +508,12 @@ export default function Home() {
 
             <div
               onClick={(e) => e.stopPropagation()}
-              className="max-w-5xl max-h-full flex items-center justify-center overflow-hidden rounded-xl"
+              className="w-[min(82vw,68vh)] aspect-square bg-slate-900 border border-white/15 rounded-2xl flex items-center justify-center overflow-hidden shadow-2xl p-1.5"
             >
               <img
                 src={lightbox.photos[lightbox.index]}
                 alt={`${lightbox.caption || 'Activity'} photo ${lightbox.index + 1}`}
-                className="max-h-[72vh] w-auto max-w-full object-contain rounded-xl shadow-2xl"
+                className="w-full h-full object-contain rounded-xl"
               />
             </div>
 
@@ -524,7 +524,7 @@ export default function Home() {
                 aria-label="Next photo"
                 className="
                   z-10 w-10 h-10 sm:w-12 sm:h-12 rounded-full
-                  bg-slate-900/80 hover:bg-slate-800 text-white border border-white/20
+                  bg-slate-900/85 hover:bg-slate-800 text-white border border-white/20
                   flex items-center justify-center text-xl font-black
                   ml-2 sm:ml-4 shrink-0 cursor-pointer transition
                 "
@@ -534,10 +534,10 @@ export default function Home() {
             )}
           </div>
 
-          {/* Bottom: Caption, Author & Thumbnails */}
+          {/* Bottom: Caption, Author & Square Thumbnails */}
           <div
             onClick={(e) => e.stopPropagation()}
-            className="max-w-3xl w-full mx-auto bg-slate-900/85 border border-white/10 rounded-2xl p-3 sm:p-4 text-white space-y-2.5"
+            className="max-w-3xl w-full mx-auto bg-slate-900/90 border border-white/10 rounded-2xl p-3 sm:p-4 text-white space-y-2.5"
           >
             {lightbox.caption && (
               <p className="text-xs sm:text-sm text-slate-100 whitespace-pre-line">
@@ -558,16 +558,16 @@ export default function Home() {
                     onClick={() =>
                       setLightbox((prev) => (prev ? { ...prev, index: idx } : null))
                     }
-                    className={`w-12 h-12 rounded-lg overflow-hidden shrink-0 border-2 cursor-pointer transition ${
+                    className={`w-12 h-12 rounded-lg overflow-hidden shrink-0 border-2 bg-slate-950 cursor-pointer transition ${
                       idx === lightbox.index
                         ? 'border-amber-400 opacity-100'
-                        : 'border-transparent opacity-50 hover:opacity-85'
+                        : 'border-transparent opacity-55 hover:opacity-90'
                     }`}
                   >
                     <img
                       src={src}
                       alt={`Thumbnail ${idx + 1}`}
-                      className="w-full h-full object-cover"
+                      className="w-full h-full object-contain"
                     />
                   </button>
                 ))}
