@@ -283,7 +283,7 @@ export default function TeamAccessWorkspacePage() {
 
     const expectedCred = getCredentialForUser(matched);
     if (accessCode.trim() !== expectedCred.password) {
-      setLoginError('Invalid password for this account.');
+      setLoginError('Invalid temporary password for this account.');
       return;
     }
 
@@ -596,7 +596,7 @@ export default function TeamAccessWorkspacePage() {
         ? ['   No critical reporting gaps or pending bottlenecks identified within the selected scope.']
         : gaps.map(
             (g, i) =>
-              `   ${i + 1}. [${g.code || 'No Code'}] ${g.title} (${g.municipality}, ${g.province})\n      Status: ${g.status} | Action Required: ${g.issues.join('; ')}`
+              `   ${i + 1}. [${g.code || '—'}] ${g.title} (${g.municipality}, ${g.province})\n      Status: ${g.status} | Action Required: ${g.issues.join('; ')}`
           )),
     ];
     return lines.join('\n');
@@ -653,7 +653,7 @@ export default function TeamAccessWorkspacePage() {
         }
       `}</style>
 
-      <div className="no-print bg-blue-950 text-slate-200 text-[11px] py-1.5 text-center font-medium tracking-wide">
+      <div className="no-print bg-[#061534] text-slate-200 text-[11px] py-1.5 text-center font-medium tracking-wide">
         PDMU Web portal V.1 • DILG Caraga Region XIII
       </div>
       <div className="no-print">
@@ -680,7 +680,7 @@ export default function TeamAccessWorkspacePage() {
                   setProjectsPage(1);
                   setShowExecSummary(false);
                 }}
-                className="text-xs font-bold text-blue-900 hover:underline"
+                className="text-xs font-bold text-[#061534] hover:underline"
               >
                 Switch Province / Focal
               </button>
@@ -699,7 +699,7 @@ export default function TeamAccessWorkspacePage() {
           )}
         </div>
 
-        <div className="no-print w-full bg-blue-950 text-white rounded-2xl p-6 sm:p-8 border-b-4 border-amber-500 shadow-md mb-6">
+        <div className="no-print w-full bg-[#061534] text-white rounded-2xl p-6 sm:p-8 border-b-4 border-amber-500 shadow-md mb-6">
           <span className="inline-block bg-amber-500 text-slate-950 text-[11px] font-black uppercase tracking-wider px-3 py-1 rounded-full mb-3">
             PDMU Focal Workspace • Restricted Access
           </span>
@@ -725,7 +725,7 @@ export default function TeamAccessWorkspacePage() {
 
         {!loading && !error && !activeUser && (
           <div className="no-print w-full bg-white border border-slate-200/90 rounded-3xl shadow-lg overflow-hidden grid grid-cols-1 lg:grid-cols-12">
-            <div className="lg:col-span-5 bg-gradient-to-br from-blue-950 via-blue-900 to-indigo-950 text-white p-7 sm:p-10 flex flex-col justify-between relative">
+            <div className="lg:col-span-5 bg-gradient-to-br from-[#061534] via-[#091f4a] to-indigo-950 text-white p-7 sm:p-10 flex flex-col justify-between relative">
               <div>
                 <div className="inline-flex items-center gap-3 bg-white/10 backdrop-blur-sm border border-white/15 rounded-2xl p-2.5 pr-4 mb-6">
                   {!logoError ? (
@@ -774,14 +774,14 @@ export default function TeamAccessWorkspacePage() {
 
             <div className="lg:col-span-7 p-7 sm:p-10 flex flex-col justify-center bg-white">
               <div className="max-w-xl w-full mx-auto">
-                <span className="inline-block text-[10px] font-black uppercase tracking-widest text-blue-900 bg-blue-50 border border-blue-200 px-3 py-1 rounded-full mb-2">
+                <span className="inline-block text-[10px] font-black uppercase tracking-widest text-[#061534] bg-blue-50 border border-blue-200 px-3 py-1 rounded-full mb-2">
                   Authorized Focal Sign-In
                 </span>
                 <h3 className="text-2xl font-black text-slate-900 tracking-tight">
                   Welcome Back, Focal Lead
                 </h3>
                 <p className="text-xs sm:text-sm text-slate-500 mt-1">
-                  Enter your assigned PDMU username and password to access your workspace.
+                  Enter your assigned PDMU username and temporary password to access your workspace.
                 </p>
 
                 <form onSubmit={handleLoginSubmit} className="mt-6 space-y-4">
@@ -795,27 +795,27 @@ export default function TeamAccessWorkspacePage() {
                       onChange={(e) => setLoginUsername(e.target.value)}
                       placeholder="e.g. pdmu.adn or pdmu.regional"
                       required
-                      className="w-full bg-slate-50/70 border border-slate-300 rounded-2xl px-4 py-3 text-sm text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-900 transition"
+                      className="w-full bg-slate-50/70 border border-slate-300 rounded-2xl px-4 py-3 text-sm text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#061534] transition"
                     />
                   </div>
 
                   <div>
                     <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                      Password
+                      Temporary Password
                     </label>
                     <div className="relative">
                       <input
                         type={showPassword ? 'text' : 'password'}
                         value={accessCode}
                         onChange={(e) => setAccessCode(e.target.value)}
-                        placeholder="Enter password"
+                        placeholder="Enter temporary password"
                         required
-                        className="w-full bg-slate-50/70 border border-slate-300 rounded-2xl px-4 py-3 pr-12 text-sm text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-900 transition"
+                        className="w-full bg-slate-50/70 border border-slate-300 rounded-2xl px-4 py-3 pr-12 text-sm text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#061534] transition"
                       />
                       <button
                         type="button"
                         onClick={() => setShowPassword((prev) => !prev)}
-                        className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-500 hover:text-blue-950"
+                        className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-500 hover:text-[#061534]"
                       >
                         {showPassword ? 'Hide' : 'Show'}
                       </button>
@@ -831,7 +831,7 @@ export default function TeamAccessWorkspacePage() {
                   <div className="pt-2">
                     <button
                       type="submit"
-                      className="w-full sm:w-auto bg-blue-950 hover:bg-blue-900 text-white text-xs sm:text-sm font-extrabold px-7 py-3 rounded-2xl shadow-sm transition cursor-pointer"
+                      className="w-full sm:w-auto bg-[#061534] hover:bg-[#0d2558] text-white text-xs sm:text-sm font-extrabold px-7 py-3 rounded-2xl shadow-sm transition cursor-pointer"
                     >
                       Unlock Area Dashboard →
                     </button>
@@ -847,7 +847,7 @@ export default function TeamAccessWorkspacePage() {
             <div className="no-print w-full bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 mb-6 shadow-sm flex flex-wrap items-center justify-between gap-4">
               <div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="inline-block text-[10px] font-black uppercase tracking-wider bg-blue-100 text-blue-950 px-2.5 py-0.5 rounded-full">
+                  <span className="inline-block text-[10px] font-black uppercase tracking-wider bg-blue-100 text-[#061534] px-2.5 py-0.5 rounded-full">
                     {activeUser.role}
                   </span>
                   {isRegionalLevel && (
@@ -857,7 +857,7 @@ export default function TeamAccessWorkspacePage() {
                   )}
                 </div>
                 <h2 className="text-base sm:text-lg font-extrabold text-slate-900 mt-1">
-                  {activeUser.name} — <span className="text-blue-900">{scopeLabel}</span>
+                  {activeUser.name} — <span className="text-[#061534]">{scopeLabel}</span>
                 </h2>
               </div>
 
@@ -886,7 +886,7 @@ export default function TeamAccessWorkspacePage() {
 
             {showExecSummary && (
               <section className="print-brief-sheet w-full bg-white border border-slate-300 rounded-2xl p-6 sm:p-8 mb-6 shadow-md">
-                <div className="border-b-2 border-blue-950 pb-4 mb-5 flex items-start gap-4">
+                <div className="border-b-2 border-[#061534] pb-4 mb-5 flex items-start gap-4">
                   <div className="shrink-0 flex flex-col items-center pt-0.5">
                     {!logoError ? (
                       <img
@@ -896,8 +896,8 @@ export default function TeamAccessWorkspacePage() {
                         className="h-16 w-16 sm:h-20 sm:w-20 object-contain"
                       />
                     ) : (
-                      <div className="h-16 w-16 sm:h-20 sm:w-20 rounded-full border-2 border-blue-950 bg-slate-50 flex flex-col items-center justify-center text-center p-1">
-                        <span className="text-[10px] font-black text-blue-950 leading-tight">
+                      <div className="h-16 w-16 sm:h-20 sm:w-20 rounded-full border-2 border-[#061534] bg-slate-50 flex flex-col items-center justify-center text-center p-1">
+                        <span className="text-[10px] font-black text-[#061534] leading-tight">
                           DILG XIII
                         </span>
                         <span className="text-[9px] font-bold text-slate-600 leading-tight">
@@ -908,13 +908,13 @@ export default function TeamAccessWorkspacePage() {
                   </div>
 
                   <div className="min-w-0 flex-1">
-                    <p className="text-[11px] font-bold uppercase tracking-widest text-blue-900">
+                    <p className="text-[11px] font-bold uppercase tracking-widest text-[#061534]">
                       Department of the Interior and Local Government • Region XIII (Caraga)
                     </p>
                     <p className="text-xs font-semibold text-slate-600">
                       Project Development and Management Unit (PDMU)
                     </p>
-                    <h3 className="text-xl sm:text-2xl font-black text-blue-950 mt-2">
+                    <h3 className="text-xl sm:text-2xl font-black text-[#061534] mt-2">
                       Executive Summary Brief for MLGOO / Local Chief Executive
                     </h3>
 
@@ -922,7 +922,7 @@ export default function TeamAccessWorkspacePage() {
                       <button
                         type="button"
                         onClick={handleCopySummary}
-                        className="bg-blue-950 hover:bg-blue-900 text-white text-xs font-bold px-3.5 py-2 rounded-xl transition"
+                        className="bg-[#061534] hover:bg-[#0d2558] text-white text-xs font-bold px-3.5 py-2 rounded-xl transition"
                       >
                         {copiedSummary ? '✓ Copied Brief' : 'Copy Summary'}
                       </button>
@@ -961,7 +961,7 @@ export default function TeamAccessWorkspacePage() {
                 </div>
 
                 <div className="mb-6">
-                  <h4 className="text-xs font-black uppercase tracking-wider text-blue-950 mb-2.5">
+                  <h4 className="text-xs font-black uppercase tracking-wider text-[#061534] mb-2.5">
                     1. Portfolio &amp; Financial Accomplishment Summary
                   </h4>
                   <div className="overflow-x-auto border border-slate-200 rounded-xl">
@@ -986,7 +986,7 @@ export default function TeamAccessWorkspacePage() {
                             {summaryStats.ongoing}
                           </td>
                           <td className="py-3 px-3">{formatPeso(summaryStats.totalSubsidy)}</td>
-                          <td className="py-3 px-3 text-blue-950 font-bold">
+                          <td className="py-3 px-3 text-[#061534] font-bold">
                             {formatPeso(summaryStats.totalFa)} ({summaryStats.utilizationRate}%)
                           </td>
                           <td className="py-3 px-3 text-rose-700 font-extrabold">
@@ -1000,7 +1000,7 @@ export default function TeamAccessWorkspacePage() {
 
                 <div>
                   <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
-                    <h4 className="text-xs font-black uppercase tracking-wider text-blue-950">
+                    <h4 className="text-xs font-black uppercase tracking-wider text-[#061534]">
                       2. Identified Gaps, Pending Requirements &amp; Action Items ({gaps.length})
                     </h4>
                     {gaps.length > GAPS_PER_PAGE && (
@@ -1037,7 +1037,7 @@ export default function TeamAccessWorkspacePage() {
                                 <td className="py-2.5 px-2.5 font-semibold text-slate-500">
                                   {g.overallIndex + 1}
                                 </td>
-                                <td className="py-2.5 px-2.5 font-bold text-blue-950 break-words">
+                                <td className="py-2.5 px-2.5 font-bold text-[#061534] break-words">
                                   {g.code || '—'}
                                 </td>
                                 <td className="py-2.5 px-2.5 text-slate-800 break-words">
@@ -1086,7 +1086,7 @@ export default function TeamAccessWorkspacePage() {
                                   onClick={() => setGapsPage(page)}
                                   className={`min-w-[30px] px-2.5 py-1 rounded-lg border font-bold transition ${
                                     safeGapPage === page
-                                      ? 'bg-blue-950 text-white border-blue-950'
+                                      ? 'bg-[#061534] text-white border-[#061534]'
                                       : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
                                   }`}
                                 >
@@ -1150,8 +1150,8 @@ export default function TeamAccessWorkspacePage() {
                       }}
                       className={`px-3.5 py-1.5 rounded-xl text-xs font-extrabold border transition ${
                         selectedProvince === 'All'
-                          ? 'bg-blue-950 text-white border-blue-950'
-                          : 'bg-slate-50 text-slate-700 border-slate-300 hover:border-blue-900'
+                          ? 'bg-[#061534] text-white border-[#061534]'
+                          : 'bg-slate-50 text-slate-700 border-slate-300 hover:border-[#061534]'
                       }`}
                     >
                       All Provinces ({provinceOptions.length})
@@ -1173,7 +1173,7 @@ export default function TeamAccessWorkspacePage() {
                           className={`px-3.5 py-1.5 rounded-xl text-xs font-bold border transition ${
                             active
                               ? 'bg-amber-500 text-slate-950 border-amber-500 font-black'
-                              : 'bg-white text-slate-800 border-slate-300 hover:border-blue-900 hover:bg-blue-50/40'
+                              : 'bg-white text-slate-800 border-slate-300 hover:border-[#061534] hover:bg-blue-50/40'
                           }`}
                         >
                           {prov}
@@ -1257,14 +1257,19 @@ export default function TeamAccessWorkspacePage() {
             </div>
 
             {/* 1. Municipality Boxes / Cards on Top */}
-            <div className="no-print w-full bg-white border border-slate-200 rounded-2xl p-4 sm:p-6 mb-6 shadow-sm">
-              <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-                <h3 className="text-base font-extrabold text-slate-900">
-                  Project Updates per Municipality ({municipalityBreakdown.length} LGUs)
-                </h3>
+            <div className="no-print w-full bg-white border-2 border-slate-200 rounded-2xl p-4 sm:p-6 mb-6 shadow-md">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-5 pb-3 border-b border-slate-200">
+                <div>
+                  <h3 className="text-base sm:text-lg font-black text-[#061534]">
+                    Project Updates per Municipality ({municipalityBreakdown.length} LGUs)
+                  </h3>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Click any municipality box to view its projects directly below.
+                  </p>
+                </div>
                 <div className="flex items-center gap-3">
                   {totalLguPages > 1 && (
-                    <span className="text-[11px] font-semibold text-slate-500">
+                    <span className="text-xs font-bold text-slate-600 bg-slate-100 px-3 py-1 rounded-lg border border-slate-200">
                       Page {safeLguPage} of {totalLguPages}
                     </span>
                   )}
@@ -1272,7 +1277,7 @@ export default function TeamAccessWorkspacePage() {
                     <button
                       type="button"
                       onClick={handleResetProvinceSelection}
-                      className="text-xs font-bold text-blue-800 hover:underline"
+                      className="text-xs font-extrabold text-blue-900 hover:underline"
                     >
                       Back to All Provinces
                     </button>
@@ -1293,50 +1298,50 @@ export default function TeamAccessWorkspacePage() {
                         setLguPage(1);
                         setProjectsPage(1);
                       }}
-                      className={`text-left rounded-xl border p-4 transition ${
+                      className={`text-left rounded-2xl border-2 p-4 shadow-sm transition-all cursor-pointer ${
                         isSelected
-                          ? 'border-blue-950 bg-blue-50/70 ring-2 ring-blue-950/20'
-                          : 'border-slate-200 bg-white hover:border-slate-300'
+                          ? 'border-[#061534] border-t-4 border-t-amber-500 bg-blue-50/80 ring-2 ring-[#061534]/20 shadow-md'
+                          : 'border-slate-300 border-t-4 border-t-[#061534]/75 bg-white hover:border-[#061534] hover:shadow-md hover:-translate-y-0.5'
                       }`}
                     >
-                      <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-start justify-between gap-2 pb-2.5 border-b border-slate-100">
                         <div>
-                          <p className="text-sm font-extrabold text-blue-950">
+                          <p className="text-sm sm:text-[15px] font-black text-[#061534]">
                             {item.municipality}
                           </p>
-                          <p className="text-[11px] text-slate-500">{item.province}</p>
+                          <p className="text-[11px] font-semibold text-slate-500">{item.province}</p>
                         </div>
-                        <span className="text-xs font-black bg-slate-100 text-slate-800 px-2.5 py-1 rounded-lg">
+                        <span className="text-xs font-black bg-[#061534] text-amber-300 px-2.5 py-1 rounded-lg shrink-0">
                           {item.total} proj
                         </span>
                       </div>
 
                       <div className="mt-3 grid grid-cols-3 gap-1.5 text-center text-[11px]">
-                        <div className="bg-emerald-50 text-emerald-800 rounded-lg py-1 font-bold">
+                        <div className="bg-emerald-50 text-emerald-800 border border-emerald-200/80 rounded-lg py-1.5 font-extrabold">
                           {item.completed} Done
                         </div>
-                        <div className="bg-sky-50 text-sky-800 rounded-lg py-1 font-bold">
+                        <div className="bg-sky-50 text-sky-800 border border-sky-200/80 rounded-lg py-1.5 font-extrabold">
                           {item.ongoing} On-Going
                         </div>
-                        <div className="bg-amber-50 text-amber-800 rounded-lg py-1 font-bold">
+                        <div className="bg-amber-50 text-amber-900 border border-amber-200/80 rounded-lg py-1.5 font-extrabold">
                           {item.issues} Gaps
                         </div>
                       </div>
 
-                      <p className="text-[11px] text-slate-600 mt-3">
-                        FA2:{' '}
-                        <strong className="text-slate-900">
+                      <div className="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between text-[11px]">
+                        <span className="font-semibold text-slate-500">FA2 Accomplishment:</span>
+                        <strong className="text-slate-900 font-black">
                           {formatPeso(item.finAccomplishment)}
                         </strong>
-                      </p>
+                      </div>
                     </button>
                   );
                 })}
               </div>
 
               {totalLguPages > 1 && (
-                <div className="mt-5 pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs">
-                  <span className="text-slate-500">
+                <div className="mt-5 pt-4 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <span className="text-slate-600 font-medium">
                     Showing {(safeLguPage - 1) * LGUS_PER_PAGE + 1}–
                     {Math.min(safeLguPage * LGUS_PER_PAGE, municipalityBreakdown.length)} of{' '}
                     {municipalityBreakdown.length} LGUs
@@ -1362,7 +1367,7 @@ export default function TeamAccessWorkspacePage() {
                           onClick={() => setLguPage(page)}
                           className={`min-w-[30px] px-2.5 py-1 rounded-lg border font-bold transition ${
                             safeLguPage === page
-                              ? 'bg-blue-950 text-white border-blue-950'
+                              ? 'bg-[#061534] text-white border-[#061534]'
                               : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
                           }`}
                         >
@@ -1385,10 +1390,10 @@ export default function TeamAccessWorkspacePage() {
 
             {/* 2. Project List Below When a Municipality or Filter Is Active */}
             {(selectedMunicipality !== 'All' || selectedProvince !== 'All' || searchQuery.trim() !== '') && (
-              <div className="no-print w-full bg-white border border-slate-200 rounded-2xl p-4 sm:p-6 shadow-sm">
+              <div className="no-print w-full bg-white border-2 border-slate-200 rounded-2xl p-4 sm:p-6 shadow-md">
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
                   <div>
-                    <h3 className="text-base font-extrabold text-slate-900">
+                    <h3 className="text-base sm:text-lg font-black text-[#061534]">
                       Project List — {scopeLabel} ({projectItems.length} Projects)
                     </h3>
                     <p className="text-xs text-slate-500">
@@ -1402,7 +1407,7 @@ export default function TeamAccessWorkspacePage() {
                         setSelectedMunicipality('All');
                         setProjectsPage(1);
                       }}
-                      className="text-xs font-bold text-blue-800 hover:underline"
+                      className="text-xs font-extrabold text-blue-900 hover:underline"
                     >
                       Show All Municipalities in Scope
                     </button>
@@ -1432,11 +1437,14 @@ export default function TeamAccessWorkspacePage() {
                           {paginatedProjects.map((proj, i) => {
                             const rowNum = (safeProjectPage - 1) * PROJECTS_PER_PAGE + i + 1;
                             return (
-                              <tr key={`${proj.code || 'no-code'}-${proj.index}`} className="align-top hover:bg-slate-50">
+                              <tr
+                                key={`${proj.code || 'no-code'}-${proj.index}`}
+                                className="align-top hover:bg-slate-50"
+                              >
                                 <td className="py-2.5 px-2.5 font-semibold text-slate-500">
                                   {rowNum}
                                 </td>
-                                <td className="py-2.5 px-2.5 font-bold text-blue-950 break-words">
+                                <td className="py-2.5 px-2.5 font-bold text-[#061534] break-words">
                                   {proj.code || '—'}
                                 </td>
                                 <td className="py-2.5 px-2.5 text-slate-800 break-words">
@@ -1452,7 +1460,7 @@ export default function TeamAccessWorkspacePage() {
                                 <td className="py-2.5 px-2.5 font-medium text-slate-800">
                                   {formatPeso(proj.subsidy)}
                                 </td>
-                                <td className="py-2.5 px-2.5 font-bold text-blue-950">
+                                <td className="py-2.5 px-2.5 font-bold text-[#061534]">
                                   {formatPeso(proj.fa2)}
                                 </td>
                               </tr>
@@ -1490,7 +1498,7 @@ export default function TeamAccessWorkspacePage() {
                                 onClick={() => setProjectsPage(page)}
                                 className={`min-w-[30px] px-2.5 py-1 rounded-lg border font-bold transition ${
                                   safeProjectPage === page
-                                    ? 'bg-blue-950 text-white border-blue-950'
+                                    ? 'bg-[#061534] text-white border-[#061534]'
                                     : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
                                 }`}
                               >
