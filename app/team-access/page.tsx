@@ -195,6 +195,15 @@ export default function TeamAccessWorkspacePage() {
     return map;
   }, [headers]);
 
+  const isRegionalLevel = useMemo(() => {
+    if (!activeUser) return false;
+    const cred = getCredentialForUser(activeUser);
+    return (
+      cred.username.toLowerCase() === 'pdmu.regional' ||
+      activeUser.assignedProvinces.length === 0
+    );
+  }, [activeUser]);
+
   const handleLoginSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const cleanUsername = loginUsername.trim().toLowerCase();
@@ -610,9 +619,16 @@ export default function TeamAccessWorkspacePage() {
           <>
             <div className="no-print w-full bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 mb-6 shadow-sm flex flex-wrap items-center justify-between gap-4">
               <div>
-                <span className="inline-block text-[10px] font-black uppercase tracking-wider bg-blue-100 text-blue-950 px-2.5 py-0.5 rounded-full">
-                  {activeUser.role}
-                </span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-block text-[10px] font-black uppercase tracking-wider bg-blue-100 text-blue-950 px-2.5 py-0.5 rounded-full">
+                    {activeUser.role}
+                  </span>
+                  {isRegionalLevel && (
+                    <span className="inline-block text-[10px] font-black uppercase tracking-wider bg-amber-100 text-amber-900 px-2.5 py-0.5 rounded-full">
+                      Regional Full Access (All Provinces)
+                    </span>
+                  )}
+                </div>
                 <h2 className="text-base sm:text-lg font-extrabold text-slate-900 mt-1">
                   {activeUser.name} — <span className="text-blue-900">{scopeLabel}</span>
                 </h2>
@@ -636,7 +652,7 @@ export default function TeamAccessWorkspacePage() {
                 >
                   {showExecSummary
                     ? 'Hide Executive Summary'
-                    : '⚡ 1-Click Executive Summary (MLGOO / Mayor)'}
+                    : `⚡ 1-Click Executive Summary (${selectedProvince !== 'All' ? selectedProvince : 'MLGOO / Mayor'})`}
                 </button>
               </div>
             </div>
@@ -688,7 +704,7 @@ export default function TeamAccessWorkspacePage() {
                         onClick={() => window.print()}
                         className="bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold px-3.5 py-2 rounded-xl transition"
                       >
-                        🖨 Print Formal Brief
+                        🖨 Print Formal Brief ({scopeLabel})
                       </button>
                     </div>
                   </div>
@@ -826,6 +842,52 @@ export default function TeamAccessWorkspacePage() {
             )}
 
             <div className="no-print w-full bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 mb-6 shadow-sm">
+              {/* Province Selector Buttons for Viewing & Printing Specific Province */}
+              {provinceOptions.length > 0 && (
+                <div className="mb-4 pb-3 border-b border-slate-100">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-2">
+                    Select Province to View &amp; Print Summary / Report:
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedProvince('All');
+                        setSelectedMunicipality('All');
+                      }}
+                      className={`px-3.5 py-1.5 rounded-xl text-xs font-extrabold border transition ${
+                        selectedProvince === 'All'
+                          ? 'bg-blue-950 text-white border-blue-950'
+                          : 'bg-slate-50 text-slate-700 border-slate-300 hover:border-blue-900'
+                      }`}
+                    >
+                      All Provinces ({provinceOptions.length})
+                    </button>
+
+                    {provinceOptions.map((prov) => {
+                      const active = selectedProvince === prov;
+                      return (
+                        <button
+                          key={prov}
+                          type="button"
+                          onClick={() => {
+                            setSelectedProvince(prov);
+                            setSelectedMunicipality('All');
+                          }}
+                          className={`px-3.5 py-1.5 rounded-xl text-xs font-bold border transition ${
+                            active
+                              ? 'bg-amber-500 text-slate-950 border-amber-500 font-black'
+                              : 'bg-white text-slate-800 border-slate-300 hover:border-blue-900 hover:bg-blue-50/40'
+                          }`}
+                        >
+                          {prov}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                 <select
                   value={selectedProvince}
