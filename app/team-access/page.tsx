@@ -403,6 +403,11 @@ export default function TeamAccessWorkspacePage() {
     }
   };
 
+  const handleResetProvinceSelection = () => {
+    setSelectedProvince('All');
+    setSelectedMunicipality('All');
+  };
+
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col print:bg-white">
       <style jsx global>{`
@@ -449,16 +454,30 @@ export default function TeamAccessWorkspacePage() {
             ← Back to Home
           </Link>
           {activeUser && (
-            <button
-              type="button"
-              onClick={() => {
-                setActiveUser(null);
-                setShowExecSummary(false);
-              }}
-              className="text-xs font-bold text-rose-700 hover:underline"
-            >
-              Sign Out ({activeUser.name})
-            </button>
+            <div className="flex items-center gap-4">
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveUser(null);
+                  setSelectedProvince('All');
+                  setSelectedMunicipality('All');
+                  setShowExecSummary(false);
+                }}
+                className="text-xs font-bold text-blue-900 hover:underline"
+              >
+                Switch Province / Focal
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveUser(null);
+                  setShowExecSummary(false);
+                }}
+                className="text-xs font-bold text-rose-700 hover:underline"
+              >
+                Sign Out ({activeUser.name})
+              </button>
+            </div>
           )}
         </div>
 
@@ -572,20 +591,31 @@ export default function TeamAccessWorkspacePage() {
                 </h2>
               </div>
 
-              <button
-                type="button"
-                onClick={() => setShowExecSummary((prev) => !prev)}
-                className="bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black uppercase tracking-wider px-4 py-2.5 rounded-xl shadow transition"
-              >
-                {showExecSummary
-                  ? 'Hide Executive Summary'
-                  : '⚡ 1-Click Executive Summary (MLGOO / Mayor)'}
-              </button>
+              <div className="flex flex-wrap items-center gap-2.5">
+                {(selectedProvince !== 'All' || selectedMunicipality !== 'All') && (
+                  <button
+                    type="button"
+                    onClick={handleResetProvinceSelection}
+                    className="bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 text-xs font-bold px-3.5 py-2.5 rounded-xl transition"
+                  >
+                    ↺ All Provinces
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => setShowExecSummary((prev) => !prev)}
+                  className="bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black uppercase tracking-wider px-4 py-2.5 rounded-xl shadow transition"
+                >
+                  {showExecSummary
+                    ? 'Hide Executive Summary'
+                    : '⚡ 1-Click Executive Summary (MLGOO / Mayor)'}
+                </button>
+              </div>
             </div>
 
             {showExecSummary && (
               <section className="print-brief-sheet w-full bg-white border border-slate-300 rounded-2xl p-6 sm:p-8 mb-6 shadow-md">
-                {/* Formal Header with Left-Aligned Logo */}
                 <div className="border-b-2 border-blue-950 pb-4 mb-5 flex items-start gap-4">
                   <div className="shrink-0 flex flex-col items-center pt-0.5">
                     {!logoError ? (
@@ -807,6 +837,25 @@ export default function TeamAccessWorkspacePage() {
                   className="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs bg-white text-slate-900 lg:col-span-2"
                 />
               </div>
+
+              {(selectedProvince !== 'All' || selectedMunicipality !== 'All' || searchQuery) && (
+                <div className="mt-3 pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <span className="text-slate-600">
+                    Active Filter: <strong className="text-slate-900">{scopeLabel}</strong>
+                    {searchQuery ? ` • Search: "${searchQuery}"` : ''}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleResetProvinceSelection();
+                      setSearchQuery('');
+                    }}
+                    className="font-bold text-blue-800 hover:underline"
+                  >
+                    Back to All Provinces &amp; Reset Filters
+                  </button>
+                </div>
+              )}
             </div>
 
             <div className="no-print w-full bg-white border border-slate-200 rounded-2xl p-4 sm:p-6 shadow-sm">
@@ -814,13 +863,13 @@ export default function TeamAccessWorkspacePage() {
                 <h3 className="text-base font-extrabold text-slate-900">
                   Project Updates per Municipality ({municipalityBreakdown.length} LGUs)
                 </h3>
-                {selectedMunicipality !== 'All' && (
+                {(selectedProvince !== 'All' || selectedMunicipality !== 'All') && (
                   <button
                     type="button"
-                    onClick={() => setSelectedMunicipality('All')}
+                    onClick={handleResetProvinceSelection}
                     className="text-xs font-bold text-blue-800 hover:underline"
                   >
-                    Show All Municipalities
+                    Back to All Provinces
                   </button>
                 )}
               </div>
