@@ -16,7 +16,7 @@ export interface ActivityPost {
 
 const STORAGE_KEY = 'pdmu_recent_activities_v1';
 const ADMIN_TEMP_PASSCODE = 'PDMU-ADMIN-2026';
-const MAX_PHOTO_SIZE = 5 * 1024 * 1024; // 5 MB per photo (R2 supports larger files easily)
+const MAX_PHOTO_SIZE = 5 * 1024 * 1024; // 5 MB per photo
 
 function validateImageFiles(
   files: FileList | null,
@@ -44,6 +44,16 @@ function getPostPhotos(post: ActivityPost): string[] {
     return post.photos;
   }
   return post.imageUrl ? [post.imageUrl] : [];
+}
+
+function formatDisplayDate(rawDate?: string): string {
+  if (!rawDate) return '';
+  const parsed = new Date(rawDate);
+  if (Number.isNaN(parsed.getTime())) return rawDate;
+  return parsed.toLocaleString('en-PH', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  });
 }
 
 async function uploadFilesToR2(files: File[]): Promise<string[]> {
@@ -129,7 +139,11 @@ export default function AdminActivitiesPage() {
         throw new Error('Failed to load activities from server');
       }
       const data = await res.json();
-      const list = Array.isArray(data) ? data : Array.isArray(data.activities) ? data.activities : [];
+      const list = Array.isArray(data)
+        ? data
+        : Array.isArray(data.activities)
+          ? data.activities
+          : [];
       const normalized: ActivityPost[] = list.map((item: ActivityPost) => ({
         ...item,
         photos: getPostPhotos(item),
@@ -137,7 +151,6 @@ export default function AdminActivitiesPage() {
       setPosts(normalized);
       saveLocalCache(normalized);
     } catch {
-      // Fallback to localStorage if /api/activities is not yet deployed
       setPosts(loadLocalCache());
     } finally {
       setLoadingPosts(false);
@@ -203,10 +216,7 @@ export default function AdminActivitiesPage() {
       photos: newPhotoUrls,
       imageUrl: newPhotoUrls[0],
       author: author.trim() || 'PDMU Caraga Admin',
-      createdAt: new Date().toLocaleString('en-PH', {
-        dateStyle: 'medium',
-        timeStyle: 'short',
-      }),
+      createdAt: new Date().toISOString(),
     };
 
     try {
@@ -221,7 +231,11 @@ export default function AdminActivitiesPage() {
         throw new Error(data?.error || 'Failed to publish activity to backend.');
       }
 
-      const savedPost: ActivityPost = data.activity || data.post || newPost;
+      const savedPost: ActivityPost = {
+        ...(data.activity || data.post || newPost),
+        photos: getPostPhotos(data.activity || data.post || newPost),
+      };
+
       const updated = [savedPost, ...posts];
       setPosts(updated);
       saveLocalCache(updated);
@@ -229,7 +243,7 @@ export default function AdminActivitiesPage() {
       setCaption('');
       setNewPhotoUrls([]);
       setFileNames([]);
-      setStatusMsg('Activity published! Now synced for Home Page and other devices.');
+      setStatusMsg('Activity published! Now synced across Home Page and all devices.');
     } catch (err) {
       setStatusMsg(
         err instanceof Error
@@ -291,18 +305,13 @@ export default function AdminActivitiesPage() {
     setSavingEdit(true);
     setEditError(null);
 
-    const updatedTime = new Date().toLocaleString('en-PH', {
-      dateStyle: 'medium',
-      timeStyle: 'short',
-    });
-
     const payload: Partial<ActivityPost> = {
       id: postId,
       author: editAuthor.trim() || 'PDMU Caraga Admin',
       caption: editCaption.trim(),
       photos: editPhotos,
       imageUrl: editPhotos[0],
-      updatedAt: updatedTime,
+      updatedAt: new Date().toISOString(),
     };
 
     try {
@@ -312,12 +321,17 @@ export default function AdminActivitiesPage() {
         body: JSON.stringify(payload),
       });
 
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        const errData = await res.json().catch(() => ({}));
-        throw new Error(errData?.error || 'Failed to update activity post.');
+        throw new Error(data?.error || 'Failed to update activity post.');
       }
 
-      const updated = posts.map((p) => (p.id === postId ? { ...p, ...payload } : p));
+      const updated = posts.map((p) => {
+        if (p.id !== postId) return p;
+        const merged = data.activity ? { ...p, ...data.activity } : { ...p, ...payload };
+        return { ...merged, photos: getPostPhotos(merged) };
+      });
+
       setPosts(updated);
       saveLocalCache(updated);
       setStatusMsg('Activity post updated!');
@@ -344,10 +358,7 @@ export default function AdminActivitiesPage() {
       const updatedFields = {
         photos: mergedPhotos,
         imageUrl: mergedPhotos[0],
-        updatedAt: new Date().toLocaleString('en-PH', {
-          dateStyle: 'medium',
-          timeStyle: 'short',
-        }),
+        updatedAt: new Date().toISOString(),
       };
 
       const res = await fetch(`/api/activities/${encodeURIComponent(postId)}`, {
@@ -356,12 +367,17 @@ export default function AdminActivitiesPage() {
         body: JSON.stringify(updatedFields),
       });
 
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        const errData = await res.json().catch(() => ({}));
-        throw new Error(errData?.error || 'Failed to add photo(s) to post.');
+        throw new Error(data?.error || 'Failed to add photo(s) to post.');
       }
 
-      const updated = posts.map((p) => (p.id === postId ? { ...p, ...updatedFields } : p));
+      const updated = posts.map((p) => {
+        if (p.id !== postId) return p;
+        const merged = data.activity ? { ...p, ...data.activity } : { ...p, ...updatedFields };
+        return { ...merged, photos: getPostPhotos(merged) };
+      });
+
       setPosts(updated);
       saveLocalCache(updated);
       setStatusMsg(`Added ${uploadedUrls.length} photo(s) to the post.`);
@@ -711,8 +727,10 @@ export default function AdminActivitiesPage() {
                                 </p>
                                 <p className="text-[11px] text-slate-500">
                                   <strong className="text-[#061534]">{post.author}</strong> •{' '}
-                                  {post.createdAt}
-                                  {post.updatedAt ? ` • Updated: ${post.updatedAt}` : ''}
+                                  {formatDisplayDate(post.createdAt)}
+                                  {post.updatedAt
+                                    ? ` • Updated: ${formatDisplayDate(post.updatedAt)}`
+                                    : ''}
                                 </p>
                               </div>
 
