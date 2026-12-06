@@ -23,10 +23,11 @@ const fundingLinks = [
 ];
 
 const otherLinks = [
-  { label: 'Field Stories', href: '/others/field-stories' },
-  { label: 'User Guide', href: '/others/user-guide' },
-  { label: 'Project Spotlight', href: '/others/project-spotlight' },
-  { label: 'Issuances & Guidelines', href: '/others/issuances-and-guidelines' },
+  { label: 'FIELD STORIES', href: '/others/field-stories' },
+  { label: 'USER GUIDE', href: '/others/user-guide' },
+  { label: 'PROJECT SPOTLIGHT', href: '/others/project-spotlight' },
+  { label: 'ISSUANCES AND GUIDELINES', href: '/others/issuances-and-guidelines' },
+  { label: 'ADMIN', href: '/admin' },
 ];
 
 export default function Navbar() {
@@ -199,7 +200,7 @@ export default function Navbar() {
               type="button"
               onClick={() => toggleMenu('others')}
               className={`px-3 py-2 rounded-lg transition flex items-center gap-1 ${
-                isGroupActive('/others')
+                isGroupActive('/others') || pathname === '/admin'
                   ? 'bg-blue-950 text-amber-400'
                   : 'hover:bg-slate-100 hover:text-blue-900'
               }`}
