@@ -16,54 +16,27 @@ export interface ActivityPost {
 
 const STORAGE_KEY = 'pdmu_recent_activities_v1';
 const ADMIN_TEMP_PASSCODE = 'PDMU-ADMIN-2026';
-const MAX_PHOTO_SIZE = 3 * 1024 * 1024; // 3 MB per photo
+const MAX_PHOTO_SIZE = 5 * 1024 * 1024; // 5 MB per photo (R2 supports larger files easily)
 
-function readImageFiles(
+function validateImageFiles(
   files: FileList | null,
-  onError: (msg: string) => void,
-  onSuccess: (dataUrls: string[], names: string[]) => void
-) {
-  if (!files || files.length === 0) return;
+  onError: (msg: string) => void
+): File[] {
+  if (!files || files.length === 0) return [];
 
   const validFiles: File[] = [];
   for (const file of Array.from(files)) {
     if (!file.type.startsWith('image/')) {
       onError(`"${file.name}" is not a valid image file (JPG, PNG, WEBP).`);
-      return;
+      return [];
     }
     if (file.size > MAX_PHOTO_SIZE) {
-      onError(`"${file.name}" exceeds 3 MB. Please choose a smaller image.`);
-      return;
+      onError(`"${file.name}" exceeds 5 MB. Please choose a smaller image.`);
+      return [];
     }
     validFiles.push(file);
   }
-
-  Promise.all(
-    validFiles.map(
-      (file) =>
-        new Promise<string>((resolve, reject) => {
-          const reader = new FileReader();
-          reader.onload = () => {
-            if (typeof reader.result === 'string') {
-              resolve(reader.result);
-            } else {
-              reject(new Error('Failed to read image'));
-            }
-          };
-          reader.onerror = () => reject(new Error('Failed to read image'));
-          reader.readAsDataURL(file);
-        })
-    )
-  )
-    .then((urls) => {
-      onSuccess(
-        urls,
-        validFiles.map((f) => f.name)
-      );
-    })
-    .catch(() => {
-      onError('Unable to process selected image(s).');
-    });
+  return validFiles;
 }
 
 function getPostPhotos(post: ActivityPost): string[] {
@@ -71,6 +44,31 @@ function getPostPhotos(post: ActivityPost): string[] {
     return post.photos;
   }
   return post.imageUrl ? [post.imageUrl] : [];
+}
+
+async function uploadFilesToR2(files: File[]): Promise<string[]> {
+  const formData = new FormData();
+  for (const file of files) {
+    formData.append('files', file);
+  }
+
+  const res = await fetch('/api/upload', {
+    method: 'POST',
+    body: formData,
+  });
+
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data?.error || 'Failed to upload photo(s) to R2.');
+  }
+
+  if (Array.isArray(data.urls) && data.urls.length > 0) {
+    return data.urls;
+  }
+  if (typeof data.url === 'string' && data.url.length > 0) {
+    return [data.url];
+  }
+  throw new Error('Upload succeeded but no public photo URLs were returned.');
 }
 
 export default function AdminActivitiesPage() {
@@ -82,8 +80,9 @@ export default function AdminActivitiesPage() {
   // New Post State
   const [author, setAuthor] = useState('PDMU Caraga Admin');
   const [caption, setCaption] = useState('');
-  const [newPhotos, setNewPhotos] = useState<string[]>([]);
+  const [newPhotoUrls, setNewPhotoUrls] = useState<string[]>([]);
   const [fileNames, setFileNames] = useState<string[]>([]);
+  const [uploadingNew, setUploadingNew] = useState(false);
   const [posting, setPosting] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
 
@@ -93,39 +92,60 @@ export default function AdminActivitiesPage() {
   const [editCaption, setEditCaption] = useState('');
   const [editPhotos, setEditPhotos] = useState<string[]>([]);
   const [editError, setEditError] = useState<string | null>(null);
+  const [uploadingEdit, setUploadingEdit] = useState(false);
+  const [savingEdit, setSavingEdit] = useState(false);
 
   const [posts, setPosts] = useState<ActivityPost[]>([]);
+  const [loadingPosts, setLoadingPosts] = useState(true);
 
-  const savePostsToStorage = (updated: ActivityPost[]): boolean => {
+  const saveLocalCache = (updated: ActivityPost[]) => {
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
-      setPosts(updated);
-      return true;
     } catch {
-      return false;
+      // Ignore storage quota errors
     }
   };
 
-  useEffect(() => {
+  const loadLocalCache = (): ActivityPost[] => {
     try {
       const raw = window.localStorage.getItem(STORAGE_KEY);
-      if (!raw) {
-        setPosts([]);
-        return;
-      }
+      if (!raw) return [];
       const parsed = JSON.parse(raw);
-      if (!Array.isArray(parsed)) {
-        setPosts([]);
-        return;
+      if (!Array.isArray(parsed)) return [];
+      return parsed.map((item) => ({
+        ...item,
+        photos: getPostPhotos(item),
+      }));
+    } catch {
+      return [];
+    }
+  };
+
+  const fetchActivities = async () => {
+    setLoadingPosts(true);
+    try {
+      const res = await fetch('/api/activities', { cache: 'no-store' });
+      if (!res.ok) {
+        throw new Error('Failed to load activities from server');
       }
-      const normalized: ActivityPost[] = parsed.map((item) => ({
+      const data = await res.json();
+      const list = Array.isArray(data) ? data : Array.isArray(data.activities) ? data.activities : [];
+      const normalized: ActivityPost[] = list.map((item: ActivityPost) => ({
         ...item,
         photos: getPostPhotos(item),
       }));
       setPosts(normalized);
+      saveLocalCache(normalized);
     } catch {
-      setPosts([]);
+      // Fallback to localStorage if /api/activities is not yet deployed
+      setPosts(loadLocalCache());
+    } finally {
+      setLoadingPosts(false);
     }
+  };
+
+  useEffect(() => {
+    fetchActivities();
   }, []);
 
   const handleLogin = (e: React.FormEvent) => {
@@ -139,27 +159,37 @@ export default function AdminActivitiesPage() {
     setPasscode('');
   };
 
-  const handleNewPhotosSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleNewPhotosSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     setStatusMsg(null);
-    readImageFiles(
-      e.target.files,
-      (errMsg) => setStatusMsg(errMsg),
-      (urls, names) => {
-        setNewPhotos((prev) => [...prev, ...urls]);
-        setFileNames((prev) => [...prev, ...names]);
-      }
-    );
+    const validFiles = validateImageFiles(e.target.files, (errMsg) => setStatusMsg(errMsg));
     e.target.value = '';
+    if (validFiles.length === 0) return;
+
+    setUploadingNew(true);
+    try {
+      const uploadedUrls = await uploadFilesToR2(validFiles);
+      setNewPhotoUrls((prev) => [...prev, ...uploadedUrls]);
+      setFileNames((prev) => [...prev, ...validFiles.map((f) => f.name)]);
+      setStatusMsg(`Uploaded ${uploadedUrls.length} photo(s) to cloud storage.`);
+    } catch (err) {
+      setStatusMsg(err instanceof Error ? err.message : 'Photo upload failed.');
+    } finally {
+      setUploadingNew(false);
+    }
   };
 
   const removeNewPhoto = (indexToRemove: number) => {
-    setNewPhotos((prev) => prev.filter((_, idx) => idx !== indexToRemove));
+    setNewPhotoUrls((prev) => prev.filter((_, idx) => idx !== indexToRemove));
     setFileNames((prev) => prev.filter((_, idx) => idx !== indexToRemove));
   };
 
-  const handlePublish = (e: React.FormEvent) => {
+  const handlePublish = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (newPhotos.length === 0) {
+    if (uploadingNew) {
+      setStatusMsg('Please wait for photo upload to finish.');
+      return;
+    }
+    if (newPhotoUrls.length === 0) {
       setStatusMsg('Please upload at least one photo before publishing.');
       return;
     }
@@ -170,8 +200,8 @@ export default function AdminActivitiesPage() {
     const newPost: ActivityPost = {
       id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
       caption: caption.trim(),
-      photos: newPhotos,
-      imageUrl: newPhotos[0],
+      photos: newPhotoUrls,
+      imageUrl: newPhotoUrls[0],
       author: author.trim() || 'PDMU Caraga Admin',
       createdAt: new Date().toLocaleString('en-PH', {
         dateStyle: 'medium',
@@ -179,19 +209,36 @@ export default function AdminActivitiesPage() {
       }),
     };
 
-    const updated = [newPost, ...posts];
-    const saved = savePostsToStorage(updated);
+    try {
+      const res = await fetch('/api/activities', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(newPost),
+      });
 
-    if (saved) {
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data?.error || 'Failed to publish activity to backend.');
+      }
+
+      const savedPost: ActivityPost = data.activity || data.post || newPost;
+      const updated = [savedPost, ...posts];
+      setPosts(updated);
+      saveLocalCache(updated);
+
       setCaption('');
-      setNewPhotos([]);
+      setNewPhotoUrls([]);
       setFileNames([]);
-      setStatusMsg('Activity posted! Ready to display on the Home Page Recent Activities feed.');
-    } else {
-      setStatusMsg('Unable to save post in browser storage (photos may be too large).');
+      setStatusMsg('Activity published! Now synced for Home Page and other devices.');
+    } catch (err) {
+      setStatusMsg(
+        err instanceof Error
+          ? err.message
+          : 'Unable to publish post. Ensure /api/activities backend is configured.'
+      );
+    } finally {
+      setPosting(false);
     }
-
-    setPosting(false);
   };
 
   const startEditing = (post: ActivityPost) => {
@@ -210,94 +257,145 @@ export default function AdminActivitiesPage() {
     setEditError(null);
   };
 
-  const handleEditPhotosAdd = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleEditPhotosAdd = async (e: React.ChangeEvent<HTMLInputElement>) => {
     setEditError(null);
-    readImageFiles(
-      e.target.files,
-      (errMsg) => setEditError(errMsg),
-      (urls) => {
-        setEditPhotos((prev) => [...prev, ...urls]);
-      }
-    );
+    const validFiles = validateImageFiles(e.target.files, (errMsg) => setEditError(errMsg));
     e.target.value = '';
+    if (validFiles.length === 0) return;
+
+    setUploadingEdit(true);
+    try {
+      const uploadedUrls = await uploadFilesToR2(validFiles);
+      setEditPhotos((prev) => [...prev, ...uploadedUrls]);
+    } catch (err) {
+      setEditError(err instanceof Error ? err.message : 'Unable to upload additional photo(s).');
+    } finally {
+      setUploadingEdit(false);
+    }
   };
 
   const removeEditPhoto = (indexToRemove: number) => {
     setEditPhotos((prev) => prev.filter((_, idx) => idx !== indexToRemove));
   };
 
-  const handleSaveEdit = (postId: string) => {
+  const handleSaveEdit = async (postId: string) => {
+    if (uploadingEdit) {
+      setEditError('Please wait for photo upload to finish.');
+      return;
+    }
     if (editPhotos.length === 0) {
       setEditError('A post must have at least one photo.');
       return;
     }
+
+    setSavingEdit(true);
+    setEditError(null);
 
     const updatedTime = new Date().toLocaleString('en-PH', {
       dateStyle: 'medium',
       timeStyle: 'short',
     });
 
-    const updated = posts.map((p) =>
-      p.id === postId
-        ? {
-            ...p,
-            author: editAuthor.trim() || 'PDMU Caraga Admin',
-            caption: editCaption.trim(),
-            photos: editPhotos,
-            imageUrl: editPhotos[0],
-            updatedAt: updatedTime,
-          }
-        : p
-    );
+    const payload: Partial<ActivityPost> = {
+      id: postId,
+      author: editAuthor.trim() || 'PDMU Caraga Admin',
+      caption: editCaption.trim(),
+      photos: editPhotos,
+      imageUrl: editPhotos[0],
+      updatedAt: updatedTime,
+    };
 
-    const saved = savePostsToStorage(updated);
-    if (saved) {
+    try {
+      const res = await fetch(`/api/activities/${encodeURIComponent(postId)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData?.error || 'Failed to update activity post.');
+      }
+
+      const updated = posts.map((p) => (p.id === postId ? { ...p, ...payload } : p));
+      setPosts(updated);
+      saveLocalCache(updated);
       setStatusMsg('Activity post updated!');
       cancelEditing();
-    } else {
-      setEditError('Unable to save changes (storage limit reached).');
+    } catch (err) {
+      setEditError(err instanceof Error ? err.message : 'Unable to save changes.');
+    } finally {
+      setSavingEdit(false);
     }
   };
 
-  const handleQuickAddPhotos = (postId: string, files: FileList | null) => {
+  const handleQuickAddPhotos = async (postId: string, files: FileList | null) => {
     setStatusMsg(null);
-    readImageFiles(
-      files,
-      (errMsg) => setStatusMsg(errMsg),
-      (urls) => {
-        const updated = posts.map((p) => {
-          if (p.id !== postId) return p;
-          const mergedPhotos = [...getPostPhotos(p), ...urls];
-          return {
-            ...p,
-            photos: mergedPhotos,
-            imageUrl: mergedPhotos[0],
-            updatedAt: new Date().toLocaleString('en-PH', {
-              dateStyle: 'medium',
-              timeStyle: 'short',
-            }),
-          };
-        });
+    const validFiles = validateImageFiles(files, (errMsg) => setStatusMsg(errMsg));
+    if (validFiles.length === 0) return;
 
-        const saved = savePostsToStorage(updated);
-        if (saved) {
-          setStatusMsg(`Added ${urls.length} photo(s) to the post.`);
-          if (editingId === postId) {
-            const target = updated.find((item) => item.id === postId);
-            if (target) setEditPhotos(getPostPhotos(target));
-          }
-        } else {
-          setStatusMsg('Unable to add photo(s) due to browser storage limit.');
-        }
+    setUploadingEdit(true);
+    try {
+      const uploadedUrls = await uploadFilesToR2(validFiles);
+      const targetPost = posts.find((p) => p.id === postId);
+      if (!targetPost) return;
+
+      const mergedPhotos = [...getPostPhotos(targetPost), ...uploadedUrls];
+      const updatedFields = {
+        photos: mergedPhotos,
+        imageUrl: mergedPhotos[0],
+        updatedAt: new Date().toLocaleString('en-PH', {
+          dateStyle: 'medium',
+          timeStyle: 'short',
+        }),
+      };
+
+      const res = await fetch(`/api/activities/${encodeURIComponent(postId)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(updatedFields),
+      });
+
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData?.error || 'Failed to add photo(s) to post.');
       }
-    );
+
+      const updated = posts.map((p) => (p.id === postId ? { ...p, ...updatedFields } : p));
+      setPosts(updated);
+      saveLocalCache(updated);
+      setStatusMsg(`Added ${uploadedUrls.length} photo(s) to the post.`);
+
+      if (editingId === postId) {
+        setEditPhotos(mergedPhotos);
+      }
+    } catch (err) {
+      setStatusMsg(err instanceof Error ? err.message : 'Unable to add photo(s).');
+    } finally {
+      setUploadingEdit(false);
+    }
   };
 
-  const handleDelete = (id: string) => {
-    const updated = posts.filter((p) => p.id !== id);
-    savePostsToStorage(updated);
-    if (editingId === id) {
-      cancelEditing();
+  const handleDelete = async (id: string) => {
+    setStatusMsg(null);
+    try {
+      const res = await fetch(`/api/activities/${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+      });
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData?.error || 'Failed to delete post.');
+      }
+
+      const updated = posts.filter((p) => p.id !== id);
+      setPosts(updated);
+      saveLocalCache(updated);
+      setStatusMsg('Activity post deleted.');
+      if (editingId === id) {
+        cancelEditing();
+      }
+    } catch (err) {
+      setStatusMsg(err instanceof Error ? err.message : 'Unable to delete post.');
     }
   };
 
@@ -332,7 +430,7 @@ export default function AdminActivitiesPage() {
             PDMU Recent Activities Publisher
           </h1>
           <p className="text-xs sm:text-sm text-slate-200 mt-1">
-            Upload activity photos, write captions, edit posts, or add more photos to an existing post.
+            Upload activity photos to cloud storage, write captions, edit posts, or add more photos to an existing post.
           </p>
         </div>
 
@@ -424,20 +522,26 @@ export default function AdminActivitiesPage() {
                     type="file"
                     accept="image/*"
                     multiple
+                    disabled={uploadingNew}
                     onChange={handleNewPhotosSelect}
-                    required={newPhotos.length === 0}
+                    required={newPhotoUrls.length === 0}
                     className="block w-full text-xs text-slate-600 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-[#061534] file:text-white hover:file:bg-[#0d2558]"
                   />
+                  {uploadingNew && (
+                    <p className="text-[11px] font-semibold text-blue-800 mt-1">
+                      Uploading photo(s) to cloud storage...
+                    </p>
+                  )}
                   {fileNames.length > 0 && (
                     <p className="text-[11px] text-slate-500 mt-1">
-                      Selected ({fileNames.length}): {fileNames.join(', ')}
+                      Uploaded ({fileNames.length}): {fileNames.join(', ')}
                     </p>
                   )}
                 </div>
 
-                {newPhotos.length > 0 && (
+                {newPhotoUrls.length > 0 && (
                   <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
-                    {newPhotos.map((src, idx) => (
+                    {newPhotoUrls.map((src, idx) => (
                       <div
                         key={idx}
                         className="relative rounded-xl overflow-hidden border-2 border-slate-200 bg-slate-100 group"
@@ -467,7 +571,7 @@ export default function AdminActivitiesPage() {
 
                 <button
                   type="submit"
-                  disabled={posting}
+                  disabled={posting || uploadingNew}
                   className="bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black uppercase tracking-wider px-6 py-3 rounded-xl shadow transition disabled:opacity-50 cursor-pointer"
                 >
                   {posting ? 'Publishing...' : 'Publish Activity Post'}
@@ -481,7 +585,9 @@ export default function AdminActivitiesPage() {
                 Posted Activities ({posts.length})
               </h2>
 
-              {posts.length === 0 ? (
+              {loadingPosts ? (
+                <p className="text-xs text-slate-500">Loading activities...</p>
+              ) : posts.length === 0 ? (
                 <p className="text-xs text-slate-500">No activity posts yet.</p>
               ) : (
                 <div className="space-y-5">
@@ -560,11 +666,12 @@ export default function AdminActivitiesPage() {
                               </div>
 
                               <label className="inline-block bg-[#061534] hover:bg-[#0d2558] text-white text-xs font-bold px-4 py-2 rounded-xl cursor-pointer">
-                                + Add More Photos
+                                {uploadingEdit ? 'Uploading...' : '+ Add More Photos'}
                                 <input
                                   type="file"
                                   accept="image/*"
                                   multiple
+                                  disabled={uploadingEdit}
                                   onChange={handleEditPhotosAdd}
                                   className="hidden"
                                 />
@@ -580,10 +687,11 @@ export default function AdminActivitiesPage() {
                             <div className="flex items-center gap-2 pt-1">
                               <button
                                 type="button"
+                                disabled={savingEdit || uploadingEdit}
                                 onClick={() => handleSaveEdit(post.id)}
-                                className="bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black uppercase tracking-wider px-5 py-2.5 rounded-xl shadow cursor-pointer"
+                                className="bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black uppercase tracking-wider px-5 py-2.5 rounded-xl shadow cursor-pointer disabled:opacity-50"
                               >
-                                Save Changes
+                                {savingEdit ? 'Saving...' : 'Save Changes'}
                               </button>
                               <button
                                 type="button"
@@ -615,6 +723,7 @@ export default function AdminActivitiesPage() {
                                     type="file"
                                     accept="image/*"
                                     multiple
+                                    disabled={uploadingEdit}
                                     onChange={(e) => {
                                       handleQuickAddPhotos(post.id, e.target.files);
                                       e.target.value = '';
