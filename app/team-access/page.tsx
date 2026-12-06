@@ -5,26 +5,42 @@ import Link from 'next/link';
 import Navbar from '@/components/Navbar';
 import { detectProjectGaps, PDMU_FOCAL_USERS, type FocalUser } from '@/lib/pdmuFocal';
 
-const TEMPORARY_PASSWORDS: Record<string, string> = {
-  'regional.pdmu@dilgcaraga.gov.ph': 'PDMU-REG-2026',
-  'adn.pdmu@dilgcaraga.gov.ph': 'PDMU-ADN-2026',
-  'ads.pdmu@dilgcaraga.gov.ph': 'PDMU-ADS-2026',
-  'sdn.pdmu@dilgcaraga.gov.ph': 'PDMU-SDN-2026',
-  'sds.pdmu@dilgcaraga.gov.ph': 'PDMU-SDS-2026',
-  'pdi.pdmu@dilgcaraga.gov.ph': 'PDMU-PDI-2026',
+interface FocalCredential {
+  username: string;
+  password: string;
+}
+
+const FOCAL_CREDENTIALS_BY_ID: Record<string, FocalCredential> = {
+  regional: { username: 'pdmu.regional', password: 'PDMU-REG-2026' },
+  adn: { username: 'pdmu.adn', password: 'PDMU-ADN-2026' },
+  ads: { username: 'pdmu.ads', password: 'PDMU-ADS-2026' },
+  sdn: { username: 'pdmu.sdn', password: 'PDMU-SDN-2026' },
+  sds: { username: 'pdmu.sds', password: 'PDMU-SDS-2026' },
+  pdi: { username: 'pdmu.pdi', password: 'PDMU-PDI-2026' },
 };
 
-function getTempPasswordForUser(user: FocalUser): string {
-  const byEmail = TEMPORARY_PASSWORDS[user.email.toLowerCase()];
-  if (byEmail) return byEmail;
+function getCredentialForUser(user: FocalUser): FocalCredential {
+  if (FOCAL_CREDENTIALS_BY_ID[user.id.toLowerCase()]) {
+    return FOCAL_CREDENTIALS_BY_ID[user.id.toLowerCase()];
+  }
 
   const joined = user.assignedProvinces.join(' ').toLowerCase();
-  if (joined.includes('agusan del norte')) return 'PDMU-ADN-2026';
-  if (joined.includes('agusan del sur')) return 'PDMU-ADS-2026';
-  if (joined.includes('surigao del norte')) return 'PDMU-SDN-2026';
-  if (joined.includes('surigao del sur')) return 'PDMU-SDS-2026';
-  if (joined.includes('dinagat')) return 'PDMU-PDI-2026';
-  return 'PDMU-REG-2026';
+  if (joined.includes('agusan del norte')) {
+    return { username: 'pdmu.adn', password: 'PDMU-ADN-2026' };
+  }
+  if (joined.includes('agusan del sur')) {
+    return { username: 'pdmu.ads', password: 'PDMU-ADS-2026' };
+  }
+  if (joined.includes('surigao del norte')) {
+    return { username: 'pdmu.sdn', password: 'PDMU-SDN-2026' };
+  }
+  if (joined.includes('surigao del sur')) {
+    return { username: 'pdmu.sds', password: 'PDMU-SDS-2026' };
+  }
+  if (joined.includes('dinagat')) {
+    return { username: 'pdmu.pdi', password: 'PDMU-PDI-2026' };
+  }
+  return { username: 'pdmu.regional', password: 'PDMU-REG-2026' };
 }
 
 function parseCsv(csvText: string): string[][] {
@@ -107,7 +123,7 @@ export default function TeamAccessWorkspacePage() {
   const [error, setError] = useState<string | null>(null);
 
   const [activeUser, setActiveUser] = useState<FocalUser | null>(null);
-  const [loginEmail, setLoginEmail] = useState('');
+  const [loginUsername, setLoginUsername] = useState('');
   const [accessCode, setAccessCode] = useState('');
   const [loginError, setLoginError] = useState<string | null>(null);
 
@@ -181,21 +197,25 @@ export default function TeamAccessWorkspacePage() {
 
   const handleLoginSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const cleanEmail = loginEmail.trim().toLowerCase();
-    const matched = PDMU_FOCAL_USERS.find((u) => u.email.toLowerCase() === cleanEmail);
+    const cleanUsername = loginUsername.trim().toLowerCase();
+
+    const matched = PDMU_FOCAL_USERS.find((u) => {
+      const cred = getCredentialForUser(u);
+      return (
+        cred.username.toLowerCase() === cleanUsername ||
+        u.id.toLowerCase() === cleanUsername ||
+        u.name.toLowerCase() === cleanUsername
+      );
+    });
 
     if (!matched) {
-      setLoginError(
-        'Email not found in PDMU Focal accounts. Enter a valid focal email or select a focal account below.'
-      );
+      setLoginError('Username not found. Enter a valid PDMU focal username.');
       return;
     }
 
-    const expectedPassword = getTempPasswordForUser(matched);
-    if (accessCode.trim() !== expectedPassword) {
-      setLoginError(
-        `Invalid temporary password for ${matched.name}. Check the temporary password list for your assigned area.`
-      );
+    const expectedCred = getCredentialForUser(matched);
+    if (accessCode.trim() !== expectedCred.password) {
+      setLoginError('Invalid temporary password for this account.');
       return;
     }
 
@@ -537,7 +557,7 @@ export default function TeamAccessWorkspacePage() {
           <div className="no-print w-full bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 shadow-sm">
             <h2 className="text-lg font-extrabold text-blue-950">PDMU Focal Sign-In</h2>
             <p className="text-xs text-slate-600 mt-1">
-              Enter your PDMU focal email and temporary access password to unlock your provincial or regional workspace.
+              Enter your PDMU focal username and temporary password to unlock your provincial or regional workspace.
             </p>
 
             <form
@@ -545,12 +565,12 @@ export default function TeamAccessWorkspacePage() {
               className="mt-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-end"
             >
               <div className="lg:col-span-1">
-                <label className="block text-xs font-bold text-slate-700 mb-1">PDMU Email</label>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Username</label>
                 <input
-                  type="email"
-                  value={loginEmail}
-                  onChange={(e) => setLoginEmail(e.target.value)}
-                  placeholder="adn.pdmu@dilgcaraga.gov.ph"
+                  type="text"
+                  value={loginUsername}
+                  onChange={(e) => setLoginUsername(e.target.value)}
+                  placeholder="e.g. pdmu.adn or pdmu.regional"
                   required
                   className="w-full border border-slate-300 rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-900"
                 />
@@ -583,39 +603,6 @@ export default function TeamAccessWorkspacePage() {
                 </div>
               )}
             </form>
-
-            <div className="mt-7 pt-6 border-t border-slate-200">
-              <p className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-3">
-                Temporary Passwords by Province &amp; Regional Level (Click to Prefill Credentials)
-              </p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-2.5">
-                {PDMU_FOCAL_USERS.map((user) => {
-                  const tempPw = getTempPasswordForUser(user);
-                  return (
-                    <button
-                      key={user.id}
-                      type="button"
-                      onClick={() => {
-                        setLoginEmail(user.email);
-                        setAccessCode(tempPw);
-                        setLoginError(null);
-                      }}
-                      className="text-left border border-slate-200 hover:border-blue-900 hover:bg-blue-50/40 rounded-xl p-3 transition"
-                    >
-                      <p className="text-xs font-extrabold text-blue-950">{user.name}</p>
-                      <p className="text-[11px] text-slate-500 mt-0.5">
-                        {user.assignedProvinces.length
-                          ? user.assignedProvinces.join(', ')
-                          : 'Regional (All Provinces)'}
-                      </p>
-                      <p className="text-[11px] font-mono font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded px-2 py-0.5 mt-2 inline-block">
-                        {tempPw}
-                      </p>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
           </div>
         )}
 
