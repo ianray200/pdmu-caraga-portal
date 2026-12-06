@@ -19,6 +19,9 @@ const FOCAL_CREDENTIALS_BY_ID: Record<string, FocalCredential> = {
   pdi: { username: 'pdmu.pdi', password: 'PDMU-PDI-2026' },
 };
 
+const GAPS_PER_PAGE = 15;
+const LGUS_PER_PAGE = 16;
+
 function getCredentialForUser(user: FocalUser): FocalCredential {
   if (FOCAL_CREDENTIALS_BY_ID[user.id.toLowerCase()]) {
     return FOCAL_CREDENTIALS_BY_ID[user.id.toLowerCase()];
@@ -41,6 +44,25 @@ function getCredentialForUser(user: FocalUser): FocalCredential {
     return { username: 'pdmu.pdi', password: 'PDMU-PDI-2026' };
   }
   return { username: 'pdmu.regional', password: 'PDMU-REG-2026' };
+}
+
+function getPageNumbers(currentPage: number, totalPages: number): (number | '...')[] {
+  if (totalPages <= 7) {
+    return Array.from({ length: totalPages }, (_, i) => i + 1);
+  }
+
+  const pages: (number | '...')[] = [1];
+  const start = Math.max(2, currentPage - 1);
+  const end = Math.min(totalPages - 1, currentPage + 1);
+
+  if (start > 2) pages.push('...');
+  for (let p = start; p <= end; p++) {
+    pages.push(p);
+  }
+  if (end < totalPages - 1) pages.push('...');
+  pages.push(totalPages);
+
+  return pages;
 }
 
 function parseCsv(csvText: string): string[][] {
@@ -131,6 +153,9 @@ export default function TeamAccessWorkspacePage() {
   const [selectedProvince, setSelectedProvince] = useState('All');
   const [selectedMunicipality, setSelectedMunicipality] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
+
+  const [gapsPage, setGapsPage] = useState(1);
+  const [lguPage, setLguPage] = useState(1);
 
   const [showExecSummary, setShowExecSummary] = useState(false);
   const [copiedSummary, setCopiedSummary] = useState(false);
@@ -233,6 +258,8 @@ export default function TeamAccessWorkspacePage() {
     setActiveUser(matched);
     setSelectedProvince('All');
     setSelectedMunicipality('All');
+    setGapsPage(1);
+    setLguPage(1);
   };
 
   const focalScopedRows = useMemo(() => {
@@ -363,6 +390,13 @@ export default function TeamAccessWorkspacePage() {
     return Array.from(map.values()).sort((a, b) => a.municipality.localeCompare(b.municipality));
   }, [filteredRows, colIndex]);
 
+  const totalLguPages = Math.max(1, Math.ceil(municipalityBreakdown.length / LGUS_PER_PAGE));
+  const safeLguPage = Math.min(lguPage, totalLguPages);
+  const paginatedMunicipalities = useMemo(() => {
+    const start = (safeLguPage - 1) * LGUS_PER_PAGE;
+    return municipalityBreakdown.slice(start, start + LGUS_PER_PAGE);
+  }, [municipalityBreakdown, safeLguPage]);
+
   const gaps = useMemo(() => {
     const rawGaps = detectProjectGaps(headers, filteredRows, normalizeHeader);
     return rawGaps.map((g) => ({
@@ -371,6 +405,16 @@ export default function TeamAccessWorkspacePage() {
       issues: g.issues.map(formatEnglishIssue),
     }));
   }, [headers, filteredRows]);
+
+  const totalGapPages = Math.max(1, Math.ceil(gaps.length / GAPS_PER_PAGE));
+  const safeGapPage = Math.min(gapsPage, totalGapPages);
+  const paginatedGaps = useMemo(() => {
+    const start = (safeGapPage - 1) * GAPS_PER_PAGE;
+    return gaps.slice(start, start + GAPS_PER_PAGE).map((item, idx) => ({
+      ...item,
+      overallIndex: start + idx,
+    }));
+  }, [gaps, safeGapPage]);
 
   const summaryStats = useMemo(() => {
     const subIdx = colIndex['national subsidy'];
@@ -461,6 +505,8 @@ export default function TeamAccessWorkspacePage() {
   const handleResetProvinceSelection = () => {
     setSelectedProvince('All');
     setSelectedMunicipality('All');
+    setGapsPage(1);
+    setLguPage(1);
   };
 
   return (
@@ -518,6 +564,8 @@ export default function TeamAccessWorkspacePage() {
                   setLoginError(null);
                   setSelectedProvince('All');
                   setSelectedMunicipality('All');
+                  setGapsPage(1);
+                  setLguPage(1);
                   setShowExecSummary(false);
                 }}
                 className="text-xs font-bold text-blue-900 hover:underline"
@@ -563,10 +611,8 @@ export default function TeamAccessWorkspacePage() {
           </div>
         )}
 
-        {/* Modern Two-Column Login View */}
         {!loading && !error && !activeUser && (
           <div className="no-print w-full bg-white border border-slate-200/90 rounded-3xl shadow-lg overflow-hidden grid grid-cols-1 lg:grid-cols-12">
-            {/* Left Modern Brand Showcase Panel */}
             <div className="lg:col-span-5 bg-gradient-to-br from-blue-950 via-blue-900 to-indigo-950 text-white p-7 sm:p-10 flex flex-col justify-between relative">
               <div>
                 <div className="inline-flex items-center gap-3 bg-white/10 backdrop-blur-sm border border-white/15 rounded-2xl p-2.5 pr-4 mb-6">
@@ -586,9 +632,7 @@ export default function TeamAccessWorkspacePage() {
                     <p className="text-[10px] font-black uppercase tracking-widest text-amber-400">
                       DILG Caraga Region XIII
                     </p>
-                    <p className="text-xs font-bold text-white">
-                      PDMU Focal Portal
-                    </p>
+                    <p className="text-xs font-bold text-white">PDMU Focal Portal</p>
                   </div>
                 </div>
 
@@ -616,7 +660,6 @@ export default function TeamAccessWorkspacePage() {
               </div>
             </div>
 
-            {/* Right Modern Sign-In Form Panel */}
             <div className="lg:col-span-7 p-7 sm:p-10 flex flex-col justify-center bg-white">
               <div className="max-w-xl w-full mx-auto">
                 <span className="inline-block text-[10px] font-black uppercase tracking-widest text-blue-900 bg-blue-50 border border-blue-200 px-3 py-1 rounded-full mb-2">
@@ -844,49 +887,110 @@ export default function TeamAccessWorkspacePage() {
                 </div>
 
                 <div>
-                  <h4 className="text-xs font-black uppercase tracking-wider text-blue-950 mb-2.5">
-                    2. Identified Gaps, Pending Requirements &amp; Action Items ({gaps.length})
-                  </h4>
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+                    <h4 className="text-xs font-black uppercase tracking-wider text-blue-950">
+                      2. Identified Gaps, Pending Requirements &amp; Action Items ({gaps.length})
+                    </h4>
+                    {gaps.length > GAPS_PER_PAGE && (
+                      <span className="no-print text-[11px] font-semibold text-slate-500">
+                        Page {safeGapPage} of {totalGapPages} (Showing {paginatedGaps.length} per page)
+                      </span>
+                    )}
+                  </div>
 
                   {gaps.length === 0 ? (
                     <div className="border border-slate-200 rounded-xl p-4 text-xs text-slate-600 bg-slate-50">
                       No reporting gaps, missing accomplishments, or pending bottlenecks were detected for the selected scope.
                     </div>
                   ) : (
-                    <div className="overflow-x-auto border border-slate-200 rounded-xl">
-                      <table className="w-full text-left border-collapse text-xs">
-                        <thead className="bg-slate-100 text-slate-800 border-b border-slate-200">
-                          <tr>
-                            <th className="py-2.5 px-2.5 font-bold w-9">#</th>
-                            <th className="py-2.5 px-2.5 font-bold w-[30%]">Project Code &amp; Title</th>
-                            <th className="py-2.5 px-2.5 font-bold w-[18%]">LGU / Province</th>
-                            <th className="py-2.5 px-2.5 font-bold w-[14%]">Status</th>
-                            <th className="py-2.5 px-2.5 font-bold w-[32%]">Gaps / Action Required</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-200">
-                          {gaps.map((g, idx) => (
-                            <tr key={`${g.code}-${idx}`} className="print-gap-row align-top hover:bg-slate-50">
-                              <td className="py-2.5 px-2.5 font-semibold text-slate-500">{idx + 1}</td>
-                              <td className="py-2.5 px-2.5">
-                                <span className="block font-bold text-blue-950">{g.code}</span>
-                                <span className="text-slate-800 break-words">{g.title}</span>
-                              </td>
-                              <td className="py-2.5 px-2.5 text-slate-700">
-                                <span className="block font-semibold">{g.municipality}</span>
-                                <span className="text-[11px] text-slate-500">{g.province}</span>
-                              </td>
-                              <td className="py-2.5 px-2.5 font-semibold text-slate-800">
-                                {g.status}
-                              </td>
-                              <td className="py-2.5 px-2.5 text-rose-700 font-medium break-words">
-                                {g.issues.join(' • ')}
-                              </td>
+                    <>
+                      <div className="overflow-x-auto border border-slate-200 rounded-xl">
+                        <table className="w-full text-left border-collapse text-xs">
+                          <thead className="bg-slate-100 text-slate-800 border-b border-slate-200">
+                            <tr>
+                              <th className="py-2.5 px-2.5 font-bold w-9">#</th>
+                              <th className="py-2.5 px-2.5 font-bold w-[30%]">Project Code &amp; Title</th>
+                              <th className="py-2.5 px-2.5 font-bold w-[18%]">LGU / Province</th>
+                              <th className="py-2.5 px-2.5 font-bold w-[14%]">Status</th>
+                              <th className="py-2.5 px-2.5 font-bold w-[32%]">Gaps / Action Required</th>
                             </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
+                          </thead>
+                          <tbody className="divide-y divide-slate-200">
+                            {paginatedGaps.map((g) => (
+                              <tr
+                                key={`${g.code}-${g.overallIndex}`}
+                                className="print-gap-row align-top hover:bg-slate-50"
+                              >
+                                <td className="py-2.5 px-2.5 font-semibold text-slate-500">
+                                  {g.overallIndex + 1}
+                                </td>
+                                <td className="py-2.5 px-2.5">
+                                  <span className="block font-bold text-blue-950">{g.code}</span>
+                                  <span className="text-slate-800 break-words">{g.title}</span>
+                                </td>
+                                <td className="py-2.5 px-2.5 text-slate-700">
+                                  <span className="block font-semibold">{g.municipality}</span>
+                                  <span className="text-[11px] text-slate-500">{g.province}</span>
+                                </td>
+                                <td className="py-2.5 px-2.5 font-semibold text-slate-800">
+                                  {g.status}
+                                </td>
+                                <td className="py-2.5 px-2.5 text-rose-700 font-medium break-words">
+                                  {g.issues.join(' • ')}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+
+                      {totalGapPages > 1 && (
+                        <div className="no-print mt-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                          <span className="text-slate-500">
+                            Showing {(safeGapPage - 1) * GAPS_PER_PAGE + 1}–
+                            {Math.min(safeGapPage * GAPS_PER_PAGE, gaps.length)} of {gaps.length} gap items
+                          </span>
+                          <div className="flex flex-wrap items-center gap-1">
+                            <button
+                              type="button"
+                              disabled={safeGapPage <= 1}
+                              onClick={() => setGapsPage((p) => Math.max(1, p - 1))}
+                              className="px-2.5 py-1 rounded-lg border border-slate-300 bg-white text-slate-700 font-bold disabled:opacity-40 hover:bg-slate-50"
+                            >
+                              Prev
+                            </button>
+                            {getPageNumbers(safeGapPage, totalGapPages).map((page, idx) =>
+                              page === '...' ? (
+                                <span key={`gap-dots-${idx}`} className="px-2 text-slate-400">
+                                  ...
+                                </span>
+                              ) : (
+                                <button
+                                  key={`gap-page-${page}`}
+                                  type="button"
+                                  onClick={() => setGapsPage(page)}
+                                  className={`min-w-[30px] px-2.5 py-1 rounded-lg border font-bold transition ${
+                                    safeGapPage === page
+                                      ? 'bg-blue-950 text-white border-blue-950'
+                                      : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
+                                  }`}
+                                >
+                                  {page}
+                                </button>
+                              )
+                            )}
+                            <button
+                              type="button"
+                              disabled={safeGapPage >= totalGapPages}
+                              onClick={() => setGapsPage((p) => Math.min(totalGapPages, p + 1))}
+                              className="px-2.5 py-1 rounded-lg border border-slate-300 bg-white text-slate-700 font-bold disabled:opacity-40 hover:bg-slate-50"
+                            >
+                              Next
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </>
                   )}
                 </div>
 
@@ -925,6 +1029,8 @@ export default function TeamAccessWorkspacePage() {
                       onClick={() => {
                         setSelectedProvince('All');
                         setSelectedMunicipality('All');
+                        setGapsPage(1);
+                        setLguPage(1);
                       }}
                       className={`px-3.5 py-1.5 rounded-xl text-xs font-extrabold border transition ${
                         selectedProvince === 'All'
@@ -944,6 +1050,8 @@ export default function TeamAccessWorkspacePage() {
                           onClick={() => {
                             setSelectedProvince(prov);
                             setSelectedMunicipality('All');
+                            setGapsPage(1);
+                            setLguPage(1);
                           }}
                           className={`px-3.5 py-1.5 rounded-xl text-xs font-bold border transition ${
                             active
@@ -965,6 +1073,8 @@ export default function TeamAccessWorkspacePage() {
                   onChange={(e) => {
                     setSelectedProvince(e.target.value);
                     setSelectedMunicipality('All');
+                    setGapsPage(1);
+                    setLguPage(1);
                   }}
                   className="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs bg-white text-slate-900"
                 >
@@ -978,7 +1088,11 @@ export default function TeamAccessWorkspacePage() {
 
                 <select
                   value={selectedMunicipality}
-                  onChange={(e) => setSelectedMunicipality(e.target.value)}
+                  onChange={(e) => {
+                    setSelectedMunicipality(e.target.value);
+                    setGapsPage(1);
+                    setLguPage(1);
+                  }}
                   className="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs bg-white text-slate-900"
                 >
                   <option value="All">All City/Municipality</option>
@@ -992,7 +1106,11 @@ export default function TeamAccessWorkspacePage() {
                 <input
                   type="text"
                   value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
+                  onChange={(e) => {
+                    setSearchQuery(e.target.value);
+                    setGapsPage(1);
+                    setLguPage(1);
+                  }}
                   placeholder="Search project code, title, status..."
                   className="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs bg-white text-slate-900 lg:col-span-2"
                 />
@@ -1023,27 +1141,36 @@ export default function TeamAccessWorkspacePage() {
                 <h3 className="text-base font-extrabold text-slate-900">
                   Project Updates per Municipality ({municipalityBreakdown.length} LGUs)
                 </h3>
-                {(selectedProvince !== 'All' || selectedMunicipality !== 'All') && (
-                  <button
-                    type="button"
-                    onClick={handleResetProvinceSelection}
-                    className="text-xs font-bold text-blue-800 hover:underline"
-                  >
-                    Back to All Provinces
-                  </button>
-                )}
+                <div className="flex items-center gap-3">
+                  {totalLguPages > 1 && (
+                    <span className="text-[11px] font-semibold text-slate-500">
+                      Page {safeLguPage} of {totalLguPages}
+                    </span>
+                  )}
+                  {(selectedProvince !== 'All' || selectedMunicipality !== 'All') && (
+                    <button
+                      type="button"
+                      onClick={handleResetProvinceSelection}
+                      className="text-xs font-bold text-blue-800 hover:underline"
+                    >
+                      Back to All Provinces
+                    </button>
+                  )}
+                </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-                {municipalityBreakdown.map((item) => {
+                {paginatedMunicipalities.map((item) => {
                   const isSelected = selectedMunicipality === item.municipality;
                   return (
                     <button
                       key={item.municipality}
                       type="button"
-                      onClick={() =>
-                        setSelectedMunicipality(isSelected ? 'All' : item.municipality)
-                      }
+                      onClick={() => {
+                        setSelectedMunicipality(isSelected ? 'All' : item.municipality);
+                        setGapsPage(1);
+                        setLguPage(1);
+                      }}
                       className={`text-left rounded-xl border p-4 transition ${
                         isSelected
                           ? 'border-blue-950 bg-blue-50/70 ring-2 ring-blue-950/20'
@@ -1084,6 +1211,54 @@ export default function TeamAccessWorkspacePage() {
                   );
                 })}
               </div>
+
+              {totalLguPages > 1 && (
+                <div className="mt-5 pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <span className="text-slate-500">
+                    Showing {(safeLguPage - 1) * LGUS_PER_PAGE + 1}–
+                    {Math.min(safeLguPage * LGUS_PER_PAGE, municipalityBreakdown.length)} of{' '}
+                    {municipalityBreakdown.length} LGUs
+                  </span>
+                  <div className="flex flex-wrap items-center gap-1">
+                    <button
+                      type="button"
+                      disabled={safeLguPage <= 1}
+                      onClick={() => setLguPage((p) => Math.max(1, p - 1))}
+                      className="px-2.5 py-1 rounded-lg border border-slate-300 bg-white text-slate-700 font-bold disabled:opacity-40 hover:bg-slate-50"
+                    >
+                      Prev
+                    </button>
+                    {getPageNumbers(safeLguPage, totalLguPages).map((page, idx) =>
+                      page === '...' ? (
+                        <span key={`lgu-dots-${idx}`} className="px-2 text-slate-400">
+                          ...
+                        </span>
+                      ) : (
+                        <button
+                          key={`lgu-page-${page}`}
+                          type="button"
+                          onClick={() => setLguPage(page)}
+                          className={`min-w-[30px] px-2.5 py-1 rounded-lg border font-bold transition ${
+                            safeLguPage === page
+                              ? 'bg-blue-950 text-white border-blue-950'
+                              : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
+                          }`}
+                        >
+                          {page}
+                        </button>
+                      )
+                    )}
+                    <button
+                      type="button"
+                      disabled={safeLguPage >= totalLguPages}
+                      onClick={() => setLguPage((p) => Math.min(totalLguPages, p + 1))}
+                      className="px-2.5 py-1 rounded-lg border border-slate-300 bg-white text-slate-700 font-bold disabled:opacity-40 hover:bg-slate-50"
+                    >
+                      Next
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           </>
         )}
