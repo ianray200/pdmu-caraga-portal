@@ -5,6 +5,28 @@ import Link from 'next/link';
 import Navbar from '@/components/Navbar';
 import { detectProjectGaps, PDMU_FOCAL_USERS, type FocalUser } from '@/lib/pdmuFocal';
 
+const TEMPORARY_PASSWORDS: Record<string, string> = {
+  'regional.pdmu@dilgcaraga.gov.ph': 'PDMU-REG-2026',
+  'adn.pdmu@dilgcaraga.gov.ph': 'PDMU-ADN-2026',
+  'ads.pdmu@dilgcaraga.gov.ph': 'PDMU-ADS-2026',
+  'sdn.pdmu@dilgcaraga.gov.ph': 'PDMU-SDN-2026',
+  'sds.pdmu@dilgcaraga.gov.ph': 'PDMU-SDS-2026',
+  'pdi.pdmu@dilgcaraga.gov.ph': 'PDMU-PDI-2026',
+};
+
+function getTempPasswordForUser(user: FocalUser): string {
+  const byEmail = TEMPORARY_PASSWORDS[user.email.toLowerCase()];
+  if (byEmail) return byEmail;
+
+  const joined = user.assignedProvinces.join(' ').toLowerCase();
+  if (joined.includes('agusan del norte')) return 'PDMU-ADN-2026';
+  if (joined.includes('agusan del sur')) return 'PDMU-ADS-2026';
+  if (joined.includes('surigao del norte')) return 'PDMU-SDN-2026';
+  if (joined.includes('surigao del sur')) return 'PDMU-SDS-2026';
+  if (joined.includes('dinagat')) return 'PDMU-PDI-2026';
+  return 'PDMU-REG-2026';
+}
+
 function parseCsv(csvText: string): string[][] {
   const rows: string[][] = [];
   let currentRow: string[] = [];
@@ -164,13 +186,16 @@ export default function TeamAccessWorkspacePage() {
 
     if (!matched) {
       setLoginError(
-        'Email not found in PDMU Focal accounts. Select a focal account below or enter a valid focal email.'
+        'Email not found in PDMU Focal accounts. Enter a valid focal email or select a focal account below.'
       );
       return;
     }
 
-    if (!accessCode.trim()) {
-      setLoginError('Please enter your PDMU access code.');
+    const expectedPassword = getTempPasswordForUser(matched);
+    if (accessCode.trim() !== expectedPassword) {
+      setLoginError(
+        `Invalid temporary password for ${matched.name}. Check the temporary password list for your assigned area.`
+      );
       return;
     }
 
@@ -459,6 +484,8 @@ export default function TeamAccessWorkspacePage() {
                 type="button"
                 onClick={() => {
                   setActiveUser(null);
+                  setAccessCode('');
+                  setLoginError(null);
                   setSelectedProvince('All');
                   setSelectedMunicipality('All');
                   setShowExecSummary(false);
@@ -471,6 +498,7 @@ export default function TeamAccessWorkspacePage() {
                 type="button"
                 onClick={() => {
                   setActiveUser(null);
+                  setAccessCode('');
                   setShowExecSummary(false);
                 }}
                 className="text-xs font-bold text-rose-700 hover:underline"
@@ -483,13 +511,13 @@ export default function TeamAccessWorkspacePage() {
 
         <div className="no-print w-full bg-blue-950 text-white rounded-2xl p-6 sm:p-8 border-b-4 border-amber-500 shadow-md mb-6">
           <span className="inline-block bg-amber-500 text-slate-950 text-[11px] font-black uppercase tracking-wider px-3 py-1 rounded-full mb-3">
-            PDMU Focal Workspace
+            PDMU Focal Workspace • Restricted Access
           </span>
           <h1 className="text-2xl sm:text-4xl font-black tracking-tight">
             Provincial Focal Dashboard &amp; MLGOO/Mayor Brief
           </h1>
           <p className="text-sm text-slate-200 mt-1.5">
-            Area-of-responsibility tracking per municipality, project gap detection, and 1-click executive summary.
+            Restricted to authorized PDMU focal accounts. Area-of-responsibility tracking per municipality, project gap detection, and 1-click executive summary.
           </p>
         </div>
 
@@ -509,10 +537,13 @@ export default function TeamAccessWorkspacePage() {
           <div className="no-print w-full bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 shadow-sm">
             <h2 className="text-lg font-extrabold text-blue-950">PDMU Focal Sign-In</h2>
             <p className="text-xs text-slate-600 mt-1">
-              Sign in with your PDMU focal account to view municipal project updates and generate MLGOO/Mayor briefs for your assigned area.
+              Enter your PDMU focal email and temporary access password to unlock your provincial or regional workspace.
             </p>
 
-            <form onSubmit={handleLoginSubmit} className="mt-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-end">
+            <form
+              onSubmit={handleLoginSubmit}
+              className="mt-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-end"
+            >
               <div className="lg:col-span-1">
                 <label className="block text-xs font-bold text-slate-700 mb-1">PDMU Email</label>
                 <input
@@ -520,16 +551,20 @@ export default function TeamAccessWorkspacePage() {
                   value={loginEmail}
                   onChange={(e) => setLoginEmail(e.target.value)}
                   placeholder="adn.pdmu@dilgcaraga.gov.ph"
+                  required
                   className="w-full border border-slate-300 rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-900"
                 />
               </div>
               <div className="lg:col-span-1">
-                <label className="block text-xs font-bold text-slate-700 mb-1">Access Code</label>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Temporary Password
+                </label>
                 <input
                   type="password"
                   value={accessCode}
                   onChange={(e) => setAccessCode(e.target.value)}
-                  placeholder="Enter access code"
+                  placeholder="Enter temporary password"
+                  required
                   className="w-full border border-slate-300 rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-900"
                 />
               </div>
@@ -538,7 +573,7 @@ export default function TeamAccessWorkspacePage() {
                   type="submit"
                   className="bg-blue-950 hover:bg-blue-900 text-white text-xs font-bold px-5 py-2.5 rounded-xl transition"
                 >
-                  Login to My Area Dashboard →
+                  Unlock Area Dashboard →
                 </button>
               </div>
 
@@ -551,28 +586,34 @@ export default function TeamAccessWorkspacePage() {
 
             <div className="mt-7 pt-6 border-t border-slate-200">
               <p className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-3">
-                Quick Focal Account Switcher (Caraga Region XIII)
+                Temporary Passwords by Province &amp; Regional Level (Click to Prefill Credentials)
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-2.5">
-                {PDMU_FOCAL_USERS.map((user) => (
-                  <button
-                    key={user.id}
-                    type="button"
-                    onClick={() => {
-                      setActiveUser(user);
-                      setSelectedProvince('All');
-                      setSelectedMunicipality('All');
-                    }}
-                    className="text-left border border-slate-200 hover:border-blue-900 hover:bg-blue-50/40 rounded-xl p-3 transition"
-                  >
-                    <p className="text-xs font-extrabold text-blue-950">{user.name}</p>
-                    <p className="text-[11px] text-slate-500 mt-0.5">
-                      {user.assignedProvinces.length
-                        ? user.assignedProvinces.join(', ')
-                        : 'All Provinces (Region)'}
-                    </p>
-                  </button>
-                ))}
+                {PDMU_FOCAL_USERS.map((user) => {
+                  const tempPw = getTempPasswordForUser(user);
+                  return (
+                    <button
+                      key={user.id}
+                      type="button"
+                      onClick={() => {
+                        setLoginEmail(user.email);
+                        setAccessCode(tempPw);
+                        setLoginError(null);
+                      }}
+                      className="text-left border border-slate-200 hover:border-blue-900 hover:bg-blue-50/40 rounded-xl p-3 transition"
+                    >
+                      <p className="text-xs font-extrabold text-blue-950">{user.name}</p>
+                      <p className="text-[11px] text-slate-500 mt-0.5">
+                        {user.assignedProvinces.length
+                          ? user.assignedProvinces.join(', ')
+                          : 'Regional (All Provinces)'}
+                      </p>
+                      <p className="text-[11px] font-mono font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded px-2 py-0.5 mt-2 inline-block">
+                        {tempPw}
+                      </p>
+                    </button>
+                  );
+                })}
               </div>
             </div>
           </div>
