@@ -1,5 +1,5 @@
+import crypto from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
-import { S3Client, PutObjectCommand } from '@aws-sdk/client-s3';
 
 const ACCOUNT_ID =
   process.env.R2_ACCOUNT_ID || process.env.CLOUDFLARE_ACCOUNT_ID;
@@ -10,21 +10,28 @@ const PUBLIC_URL = (process.env.R2_PUBLIC_URL || '').replace(/\/$/, '');
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5 MB
 
-function getR2Client() {
-  if (!ACCOUNT_ID || !ACCESS_KEY_ID || !SECRET_ACCESS_KEY) {
-    throw new Error(
-      'Missing R2 credentials. Set R2_ACCOUNT_ID (or CLOUDFLARE_ACCOUNT_ID), R2_ACCESS_KEY_ID, and R2_SECRET_ACCESS_KEY in Vercel.'
-    );
-  }
+function sha256Hex(data: Buffer | string): string {
+  return crypto.createHash('sha256').update(data).digest('hex');
+}
 
-  return new S3Client({
-    region: 'auto',
-    endpoint: `https://${ACCOUNT_ID}.r2.cloudflarestorage.com`,
-    credentials: {
-      accessKeyId: ACCESS_KEY_ID,
-      secretAccessKey: SECRET_ACCESS_KEY,
-    },
-  });
+function hmacSha256(key: Buffer | string, data: string): Buffer {
+  return crypto.createHmac('sha256', key).update(data).digest();
+}
+
+function hmacSha256Hex(key: Buffer | string, data: string): string {
+  return crypto.createHmac('sha256', key).update(data).digest('hex');
+}
+
+function getSigningKey(
+  secretKey: string,
+  dateStamp: string,
+  region: string,
+  service: string
+): Buffer {
+  const kDate = hmacSha256(`AWS4${secretKey}`, dateStamp);
+  const kRegion = hmacSha256(kDate, region);
+  const kService = hmacSha256(kRegion, service);
+  return hmacSha256(kService, 'aws4_request');
 }
 
 function sanitizeFileName(name: string): string {
@@ -33,6 +40,81 @@ function sanitizeFileName(name: string): string {
     .replace(/[^a-z0-9._-]+/g, '-')
     .replace(/-+/g, '-')
     .replace(/^-|-$/g, '');
+}
+
+async function putObjectToR2(params: {
+  key: string;
+  body: Buffer;
+  contentType: string;
+}): Promise<void> {
+  if (!ACCOUNT_ID || !ACCESS_KEY_ID || !SECRET_ACCESS_KEY) {
+    throw new Error(
+      'Missing R2 credentials. Set CLOUDFLARE_ACCOUNT_ID (or R2_ACCOUNT_ID), R2_ACCESS_KEY_ID, and R2_SECRET_ACCESS_KEY in Vercel.'
+    );
+  }
+
+  const region = 'auto';
+  const service = 's3';
+  const host = `${ACCOUNT_ID}.r2.cloudflarestorage.com`;
+  const encodedKey = params.key
+    .split('/')
+    .map((segment) => encodeURIComponent(segment))
+    .join('/');
+  const canonicalUri = `/${encodeURIComponent(BUCKET_NAME)}/${encodedKey}`;
+  const url = `https://${host}${canonicalUri}`;
+
+  const now = new Date();
+  const amzDate = now.toISOString().replace(/[:-]|\.\d{3}/g, '');
+  const dateStamp = amzDate.slice(0, 8);
+  const payloadHash = sha256Hex(params.body);
+
+  const canonicalHeaders =
+    `content-type:${params.contentType}\n` +
+    `host:${host}\n` +
+    `x-amz-content-sha256:${payloadHash}\n` +
+    `x-amz-date:${amzDate}\n`;
+
+  const signedHeaders = 'content-type;host;x-amz-content-sha256;x-amz-date';
+
+  const canonicalRequest = [
+    'PUT',
+    canonicalUri,
+    '',
+    canonicalHeaders,
+    signedHeaders,
+    payloadHash,
+  ].join('\n');
+
+  const credentialScope = `${dateStamp}/${region}/${service}/aws4_request`;
+  const stringToSign = [
+    'AWS4-HMAC-SHA256',
+    amzDate,
+    credentialScope,
+    sha256Hex(canonicalRequest),
+  ].join('\n');
+
+  const signingKey = getSigningKey(SECRET_ACCESS_KEY, dateStamp, region, service);
+  const signature = hmacSha256Hex(signingKey, stringToSign);
+
+  const authorization =
+    `AWS4-HMAC-SHA256 Credential=${ACCESS_KEY_ID}/${credentialScope}, ` +
+    `SignedHeaders=${signedHeaders}, Signature=${signature}`;
+
+  const res = await fetch(url, {
+    method: 'PUT',
+    headers: {
+      Authorization: authorization,
+      'Content-Type': params.contentType,
+      'x-amz-content-sha256': payloadHash,
+      'x-amz-date': amzDate,
+    },
+    body: new Uint8Array(params.body),
+  });
+
+  if (!res.ok) {
+    const errText = await res.text();
+    throw new Error(`R2 upload failed (${res.status}): ${errText}`);
+  }
 }
 
 export async function POST(req: NextRequest) {
@@ -48,10 +130,9 @@ export async function POST(req: NextRequest) {
     const rawFiles = formData.getAll('files');
     const singleFile = formData.get('file');
 
-    const files = [
-      ...rawFiles,
-      ...(singleFile ? [singleFile] : []),
-    ].filter((item): item is File => item instanceof File && item.size > 0);
+    const files = [...rawFiles, ...(singleFile ? [singleFile] : [])].filter(
+      (item): item is File => item instanceof File && item.size > 0
+    );
 
     if (files.length === 0) {
       return NextResponse.json(
@@ -60,7 +141,6 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const client = getR2Client();
     const urls: string[] = [];
 
     for (const file of files) {
@@ -81,16 +161,15 @@ export async function POST(req: NextRequest) {
       const arrayBuffer = await file.arrayBuffer();
       const buffer = Buffer.from(arrayBuffer);
       const safeName = sanitizeFileName(file.name) || 'photo.jpg';
-      const key = `activities/${Date.now()}-${Math.random().toString(36).slice(2, 8)}-${safeName}`;
+      const key = `activities/${Date.now()}-${Math.random()
+        .toString(36)
+        .slice(2, 8)}-${safeName}`;
 
-      await client.send(
-        new PutObjectCommand({
-          Bucket: BUCKET_NAME,
-          Key: key,
-          Body: buffer,
-          ContentType: file.type || 'image/jpeg',
-        })
-      );
+      await putObjectToR2({
+        key,
+        body: buffer,
+        contentType: file.type || 'image/jpeg',
+      });
 
       urls.push(`${PUBLIC_URL}/${key}`);
     }
