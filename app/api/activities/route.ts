@@ -56,22 +56,21 @@ export async function GET() {
       cache: 'no-store',
     });
 
+    const rawText = await res.text();
     if (!res.ok) {
-      const errText = await res.text();
       return NextResponse.json(
-        { error: `Failed to fetch activities: ${errText}` },
+        { error: `Supabase GET error (${res.status}): ${rawText}` },
         { status: res.status }
       );
     }
 
-    const rows: SupabaseActivityRow[] = await res.json();
+    const rows: SupabaseActivityRow[] = rawText ? JSON.parse(rawText) : [];
     return NextResponse.json({ activities: rows.map(normalizeRow) }, { status: 200 });
   } catch (error) {
     console.error('GET /api/activities error:', error);
-    return NextResponse.json(
-      { error: 'Unexpected error loading activities.' },
-      { status: 500 }
-    );
+    const message =
+      error instanceof Error ? error.message : 'Unexpected error loading activities.';
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }
 
@@ -87,7 +86,9 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const caption = typeof body.caption === 'string' ? body.caption.trim() : '';
     const rawPhotos = Array.isArray(body.photos)
-      ? body.photos.filter((p: unknown): p is string => typeof p === 'string' && p.trim().length > 0)
+      ? body.photos.filter(
+          (p: unknown): p is string => typeof p === 'string' && p.trim().length > 0
+        )
       : typeof body.imageUrl === 'string' && body.imageUrl.trim().length > 0
         ? [body.imageUrl.trim()]
         : [];
@@ -133,23 +134,22 @@ export async function POST(req: NextRequest) {
       body: JSON.stringify(payload),
     });
 
+    const rawText = await res.text();
     if (!res.ok) {
-      const errText = await res.text();
       return NextResponse.json(
-        { error: `Failed to create activity: ${errText}` },
+        { error: `Supabase POST error (${res.status}): ${rawText}` },
         { status: res.status }
       );
     }
 
-    const inserted: SupabaseActivityRow[] = await res.json();
+    const inserted: SupabaseActivityRow[] = rawText ? JSON.parse(rawText) : [];
     const activity = inserted[0] ? normalizeRow(inserted[0]) : null;
 
     return NextResponse.json({ activity }, { status: 201 });
   } catch (error) {
     console.error('POST /api/activities error:', error);
-    return NextResponse.json(
-      { error: 'Unexpected error creating activity.' },
-      { status: 500 }
-    );
+    const message =
+      error instanceof Error ? error.message : 'Unexpected error creating activity.';
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }
