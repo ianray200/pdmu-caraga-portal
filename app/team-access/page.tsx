@@ -585,7 +585,28 @@ export default function TeamAccessWorkspacePage() {
 
             {showExecSummary && (
               <section className="print-brief-sheet w-full bg-white border border-slate-300 rounded-2xl p-6 sm:p-8 mb-6 shadow-md">
-                <div className="border-b-2 border-blue-950 pb-4 mb-5 flex items-start justify-between gap-4">
+                {/* Formal Header with Left-Aligned Logo */}
+                <div className="border-b-2 border-blue-950 pb-4 mb-5 flex items-start gap-4">
+                  <div className="shrink-0 flex flex-col items-center pt-0.5">
+                    {!logoError ? (
+                      <img
+                        src="/logo/dilg-logo.png"
+                        alt="DILG Official Logo"
+                        onError={() => setLogoError(true)}
+                        className="h-16 w-16 sm:h-20 sm:w-20 object-contain"
+                      />
+                    ) : (
+                      <div className="h-16 w-16 sm:h-20 sm:w-20 rounded-full border-2 border-blue-950 bg-slate-50 flex flex-col items-center justify-center text-center p-1">
+                        <span className="text-[10px] font-black text-blue-950 leading-tight">
+                          DILG XIII
+                        </span>
+                        <span className="text-[9px] font-bold text-slate-600 leading-tight">
+                          PDMU
+                        </span>
+                      </div>
+                    )}
+                  </div>
+
                   <div className="min-w-0 flex-1">
                     <p className="text-[11px] font-bold uppercase tracking-widest text-blue-900">
                       Department of the Interior and Local Government • Region XIII (Caraga)
@@ -613,26 +634,6 @@ export default function TeamAccessWorkspacePage() {
                         🖨 Print Formal Brief
                       </button>
                     </div>
-                  </div>
-
-                  <div className="shrink-0 flex flex-col items-center">
-                    {!logoError ? (
-                      <img
-                        src="/logo/dilg-logo.png"
-                        alt="DILG Official Logo"
-                        onError={() => setLogoError(true)}
-                        className="h-16 w-16 sm:h-20 sm:w-20 object-contain"
-                      />
-                    ) : (
-                      <div className="h-16 w-16 sm:h-20 sm:w-20 rounded-full border-2 border-blue-950 bg-slate-50 flex flex-col items-center justify-center text-center p-1">
-                        <span className="text-[10px] font-black text-blue-950 leading-tight">
-                          DILG XIII
-                        </span>
-                        <span className="text-[9px] font-bold text-slate-600 leading-tight">
-                          PDMU
-                        </span>
-                      </div>
-                    )}
                   </div>
                 </div>
 
