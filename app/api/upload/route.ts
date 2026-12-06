@@ -1,8 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import crypto from "crypto";
 
-export const runtime = "nodejs";
-
 function normalizePublicUrl(rawUrl?: string): string {
   if (!rawUrl) return "";
 
