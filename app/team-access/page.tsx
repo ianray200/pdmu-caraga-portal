@@ -283,7 +283,7 @@ export default function TeamAccessWorkspacePage() {
 
     const expectedCred = getCredentialForUser(matched);
     if (accessCode.trim() !== expectedCred.password) {
-      setLoginError('Invalid temporary password for this account.');
+      setLoginError('Invalid password for this account.');
       return;
     }
 
@@ -781,7 +781,7 @@ export default function TeamAccessWorkspacePage() {
                   Welcome Back, Focal Lead
                 </h3>
                 <p className="text-xs sm:text-sm text-slate-500 mt-1">
-                  Enter your assigned PDMU username and temporary password to access your workspace.
+                  Enter your assigned PDMU username and password to access your workspace.
                 </p>
 
                 <form onSubmit={handleLoginSubmit} className="mt-6 space-y-4">
@@ -801,14 +801,14 @@ export default function TeamAccessWorkspacePage() {
 
                   <div>
                     <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                      Temporary Password
+                      Password
                     </label>
                     <div className="relative">
                       <input
                         type={showPassword ? 'text' : 'password'}
                         value={accessCode}
                         onChange={(e) => setAccessCode(e.target.value)}
-                        placeholder="Enter temporary password"
+                        placeholder="Enter password"
                         required
                         className="w-full bg-slate-50/70 border border-slate-300 rounded-2xl px-4 py-3 pr-12 text-sm text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-900 transition"
                       />
