@@ -1,190 +1,197 @@
-import crypto from 'crypto';
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from "next/server";
+import crypto from "crypto";
 
-const ACCOUNT_ID =
-  process.env.R2_ACCOUNT_ID || process.env.CLOUDFLARE_ACCOUNT_ID;
-const ACCESS_KEY_ID = process.env.R2_ACCESS_KEY_ID;
-const SECRET_ACCESS_KEY = process.env.R2_SECRET_ACCESS_KEY;
-const BUCKET_NAME = process.env.R2_BUCKET_NAME || 'pdmu-caraga-files';
-const PUBLIC_URL = (process.env.R2_PUBLIC_URL || '').replace(/\/$/, '');
+export const runtime = "nodejs";
 
-const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5 MB
+function normalizePublicUrl(rawUrl?: string): string {
+  if (!rawUrl) return "";
+
+  const match = rawUrl.match(/https?:\/\/[^\s\]\)"'`]+/i);
+  return (match ? match[0] : rawUrl)
+    .trim()
+    .replace(/^["'`]+|["'`]+$/g, "")
+    .replace(/\/+$/, "");
+}
+
+function cleanEnvValue(rawValue?: string): string {
+  if (!rawValue) return "";
+  return rawValue.trim().replace(/^["'`]+|["'`]+$/g, "");
+}
 
 function sha256Hex(data: Buffer | string): string {
-  return crypto.createHash('sha256').update(data).digest('hex');
+  return crypto.createHash("sha256").update(data).digest("hex");
 }
 
 function hmacSha256(key: Buffer | string, data: string): Buffer {
-  return crypto.createHmac('sha256', key).update(data).digest();
-}
-
-function hmacSha256Hex(key: Buffer | string, data: string): string {
-  return crypto.createHmac('sha256', key).update(data).digest('hex');
+  return crypto.createHmac("sha256", key).update(data).digest();
 }
 
 function getSigningKey(
-  secretKey: string,
+  secretAccessKey: string,
   dateStamp: string,
   region: string,
   service: string
 ): Buffer {
-  const kDate = hmacSha256(`AWS4${secretKey}`, dateStamp);
+  const kDate = hmacSha256(`AWS4${secretAccessKey}`, dateStamp);
   const kRegion = hmacSha256(kDate, region);
   const kService = hmacSha256(kRegion, service);
-  return hmacSha256(kService, 'aws4_request');
+  return hmacSha256(kService, "aws4_request");
 }
 
 function sanitizeFileName(name: string): string {
   return name
     .toLowerCase()
-    .replace(/[^a-z0-9._-]+/g, '-')
-    .replace(/-+/g, '-')
-    .replace(/^-|-$/g, '');
-}
-
-async function putObjectToR2(params: {
-  key: string;
-  body: Buffer;
-  contentType: string;
-}): Promise<void> {
-  if (!ACCOUNT_ID || !ACCESS_KEY_ID || !SECRET_ACCESS_KEY) {
-    throw new Error(
-      'Missing R2 credentials. Set CLOUDFLARE_ACCOUNT_ID (or R2_ACCOUNT_ID), R2_ACCESS_KEY_ID, and R2_SECRET_ACCESS_KEY in Vercel.'
-    );
-  }
-
-  const region = 'auto';
-  const service = 's3';
-  const host = `${ACCOUNT_ID}.r2.cloudflarestorage.com`;
-  const encodedKey = params.key
-    .split('/')
-    .map((segment) => encodeURIComponent(segment))
-    .join('/');
-  const canonicalUri = `/${encodeURIComponent(BUCKET_NAME)}/${encodedKey}`;
-  const url = `https://${host}${canonicalUri}`;
-
-  const now = new Date();
-  const amzDate = now.toISOString().replace(/[:-]|\.\d{3}/g, '');
-  const dateStamp = amzDate.slice(0, 8);
-  const payloadHash = sha256Hex(params.body);
-
-  const canonicalHeaders =
-    `content-type:${params.contentType}\n` +
-    `host:${host}\n` +
-    `x-amz-content-sha256:${payloadHash}\n` +
-    `x-amz-date:${amzDate}\n`;
-
-  const signedHeaders = 'content-type;host;x-amz-content-sha256;x-amz-date';
-
-  const canonicalRequest = [
-    'PUT',
-    canonicalUri,
-    '',
-    canonicalHeaders,
-    signedHeaders,
-    payloadHash,
-  ].join('\n');
-
-  const credentialScope = `${dateStamp}/${region}/${service}/aws4_request`;
-  const stringToSign = [
-    'AWS4-HMAC-SHA256',
-    amzDate,
-    credentialScope,
-    sha256Hex(canonicalRequest),
-  ].join('\n');
-
-  const signingKey = getSigningKey(SECRET_ACCESS_KEY, dateStamp, region, service);
-  const signature = hmacSha256Hex(signingKey, stringToSign);
-
-  const authorization =
-    `AWS4-HMAC-SHA256 Credential=${ACCESS_KEY_ID}/${credentialScope}, ` +
-    `SignedHeaders=${signedHeaders}, Signature=${signature}`;
-
-  const res = await fetch(url, {
-    method: 'PUT',
-    headers: {
-      Authorization: authorization,
-      'Content-Type': params.contentType,
-      'x-amz-content-sha256': payloadHash,
-      'x-amz-date': amzDate,
-    },
-    body: new Uint8Array(params.body),
-  });
-
-  if (!res.ok) {
-    const errText = await res.text();
-    throw new Error(`R2 upload failed (${res.status}): ${errText}`);
-  }
+    .replace(/[^a-z0-9._-]/g, "-")
+    .replace(/-+/g, "-")
+    .replace(/^-|-$/g, "");
 }
 
 export async function POST(req: NextRequest) {
   try {
-    if (!PUBLIC_URL) {
+    const accountId = cleanEnvValue(
+      process.env.R2_ACCOUNT_ID || process.env.CLOUDFLARE_ACCOUNT_ID
+    );
+    const accessKeyId = cleanEnvValue(process.env.R2_ACCESS_KEY_ID);
+    const secretAccessKey = cleanEnvValue(process.env.R2_SECRET_ACCESS_KEY);
+    const bucketName = cleanEnvValue(process.env.R2_BUCKET_NAME);
+    const publicBaseUrl = normalizePublicUrl(process.env.R2_PUBLIC_URL);
+
+    if (!accountId || !accessKeyId || !secretAccessKey || !bucketName) {
       return NextResponse.json(
-        { error: 'Missing R2_PUBLIC_URL environment variable in Vercel.' },
+        {
+          error:
+            "Missing required R2 environment variables (R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET_NAME).",
+        },
+        { status: 500 }
+      );
+    }
+
+    if (!publicBaseUrl) {
+      return NextResponse.json(
+        {
+          error: "Missing or invalid R2_PUBLIC_URL environment variable.",
+        },
         { status: 500 }
       );
     }
 
     const formData = await req.formData();
-    const rawFiles = formData.getAll('files');
-    const singleFile = formData.get('file');
+    const rawFiles = formData.getAll("files");
+    const singleFile = formData.get("file");
 
-    const files = [...rawFiles, ...(singleFile ? [singleFile] : [])].filter(
-      (item): item is File => item instanceof File && item.size > 0
-    );
+    const files = [
+      ...rawFiles,
+      ...(singleFile ? [singleFile] : []),
+    ].filter((item): item is File => item instanceof File && item.size > 0);
 
     if (files.length === 0) {
       return NextResponse.json(
-        { error: 'No image files provided in request.' },
+        { error: "No file provided in form-data." },
         { status: 400 }
       );
     }
 
     const urls: string[] = [];
+    const keys: string[] = [];
+
+    const region = "auto";
+    const service = "s3";
+    const host = `${accountId}.r2.cloudflarestorage.com`;
+    const now = new Date();
+    const amzDate = now
+      .toISOString()
+      .replace(/[-:]/g, "")
+      .replace(/\.\d{3}Z$/, "Z");
+    const dateStamp = amzDate.slice(0, 8);
+    const credentialScope = `${dateStamp}/${region}/${service}/aws4_request`;
+    const signingKey = getSigningKey(secretAccessKey, dateStamp, region, service);
 
     for (const file of files) {
-      if (!file.type.startsWith('image/')) {
-        return NextResponse.json(
-          { error: `Invalid file type for "${file.name}". Only images are allowed.` },
-          { status: 400 }
-        );
-      }
-
-      if (file.size > MAX_FILE_SIZE) {
-        return NextResponse.json(
-          { error: `"${file.name}" exceeds the 5 MB limit.` },
-          { status: 400 }
-        );
-      }
-
       const arrayBuffer = await file.arrayBuffer();
-      const buffer = Buffer.from(arrayBuffer);
-      const safeName = sanitizeFileName(file.name) || 'photo.jpg';
-      const key = `activities/${Date.now()}-${Math.random()
-        .toString(36)
-        .slice(2, 8)}-${safeName}`;
+      const bodyBuffer = Buffer.from(arrayBuffer);
+      const payloadHash = sha256Hex(bodyBuffer);
 
-      await putObjectToR2({
-        key,
-        body: buffer,
-        contentType: file.type || 'image/jpeg',
+      const safeName = sanitizeFileName(file.name || "upload.jpg") || "upload.jpg";
+      const randomPart = crypto.randomBytes(3).toString("hex");
+      const objectKey = `activities/${Date.now()}-${randomPart}-${safeName}`;
+
+      const encodedKey = objectKey
+        .split("/")
+        .map((segment) => encodeURIComponent(segment))
+        .join("/");
+      const canonicalUri = `/${encodeURIComponent(bucketName)}/${encodedKey}`;
+      const endpoint = `https://${host}${canonicalUri}`;
+      const contentType = file.type || "application/octet-stream";
+
+      const canonicalHeaders =
+        `content-type:${contentType}\n` +
+        `host:${host}\n` +
+        `x-amz-content-sha256:${payloadHash}\n` +
+        `x-amz-date:${amzDate}\n`;
+
+      const signedHeaders = "content-type;host;x-amz-content-sha256;x-amz-date";
+
+      const canonicalRequest = [
+        "PUT",
+        canonicalUri,
+        "",
+        canonicalHeaders,
+        signedHeaders,
+        payloadHash,
+      ].join("\n");
+
+      const stringToSign = [
+        "AWS4-HMAC-SHA256",
+        amzDate,
+        credentialScope,
+        sha256Hex(canonicalRequest),
+      ].join("\n");
+
+      const signature = crypto
+        .createHmac("sha256", signingKey)
+        .update(stringToSign)
+        .digest("hex");
+
+      const authorization =
+        `AWS4-HMAC-SHA256 Credential=${accessKeyId}/${credentialScope}, ` +
+        `SignedHeaders=${signedHeaders}, Signature=${signature}`;
+
+      const r2Response = await fetch(endpoint, {
+        method: "PUT",
+        headers: {
+          Authorization: authorization,
+          "Content-Type": contentType,
+          "x-amz-content-sha256": payloadHash,
+          "x-amz-date": amzDate,
+        },
+        body: new Uint8Array(bodyBuffer),
       });
 
-      urls.push(`${PUBLIC_URL}/${key}`);
+      if (!r2Response.ok) {
+        const errorText = await r2Response.text();
+        return NextResponse.json(
+          {
+            error: `R2 upload failed (${r2Response.status}): ${errorText}`,
+          },
+          { status: r2Response.status }
+        );
+      }
+
+      keys.push(objectKey);
+      urls.push(`${publicBaseUrl}/${objectKey}`);
     }
 
-    return NextResponse.json({ urls, url: urls[0] }, { status: 200 });
-  } catch (err) {
-    console.error('POST /api/upload error:', err);
     return NextResponse.json(
       {
-        error:
-          err instanceof Error
-            ? err.message
-            : 'Failed to upload photo(s) to Cloudflare R2.',
+        url: urls[0],
+        urls,
+        key: keys[0],
+        keys,
       },
-      { status: 500 }
+      { status: 200 }
     );
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : "Unknown upload error";
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }
