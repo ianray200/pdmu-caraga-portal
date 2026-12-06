@@ -60,6 +60,17 @@ function formatPeso(val: number): string {
   return '₱' + val.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
+function formatEnglishIssue(rawIssue: string): string {
+  const lower = rawIssue.toLowerCase();
+  if (lower.includes('walay status')) return 'Missing Project Status';
+  if (lower.includes('walay / 0 national subsidy')) return 'Missing or Zero National Subsidy';
+  if (lower.includes('walay actual physical accomplishment'))
+    return 'Missing Actual Physical Accomplishment';
+  if (lower.includes('walay / 0 financial accomplishment 2'))
+    return 'Missing or Zero Financial Accomplishment (FA2)';
+  return rawIssue;
+}
+
 export default function TeamAccessWorkspacePage() {
   const [rows, setRows] = useState<string[][]>([]);
   const [loading, setLoading] = useState(true);
@@ -85,7 +96,7 @@ export default function TeamAccessWorkspacePage() {
     fetch('/api/pulse', { cache: 'no-store' })
       .then(async (res) => {
         if (!res.ok) {
-          let msg = 'Napakyas pag-load sa PULSE data.';
+          let msg = 'Failed to load PULSE project records.';
           try {
             const data = await res.json();
             if (data?.error) msg = data.error;
@@ -103,7 +114,7 @@ export default function TeamAccessWorkspacePage() {
       })
       .catch((err: Error) => {
         if (!active) return;
-        setError(err.message || 'Adunay error sa pag-load sa data.');
+        setError(err.message || 'An error occurred while loading data.');
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -133,13 +144,13 @@ export default function TeamAccessWorkspacePage() {
 
     if (!matched) {
       setLoginError(
-        'Wala makit-i ang email sa PDMU Focal list. Pilia ang focal account sa ubos o gamita ang demo email.'
+        'Email not found in PDMU Focal accounts. Select a focal account below or enter a valid focal email.'
       );
       return;
     }
 
     if (!accessCode.trim()) {
-      setLoginError('Ibutang ang PDMU access code (bisag unsa nga code sa demo).');
+      setLoginError('Please enter your PDMU access code.');
       return;
     }
 
@@ -277,10 +288,13 @@ export default function TeamAccessWorkspacePage() {
     return Array.from(map.values()).sort((a, b) => a.municipality.localeCompare(b.municipality));
   }, [filteredRows, colIndex]);
 
-  const gaps = useMemo(
-    () => detectProjectGaps(headers, filteredRows, normalizeHeader),
-    [headers, filteredRows]
-  );
+  const gaps = useMemo(() => {
+    const rawGaps = detectProjectGaps(headers, filteredRows, normalizeHeader);
+    return rawGaps.map((g) => ({
+      ...g,
+      issues: g.issues.map(formatEnglishIssue),
+    }));
+  }, [headers, filteredRows]);
 
   const summaryStats = useMemo(() => {
     const subIdx = colIndex['national subsidy'];
@@ -303,12 +317,19 @@ export default function TeamAccessWorkspacePage() {
       else if (st.includes('on-going') || st.includes('ongoing')) ongoing += 1;
     });
 
+    const completionRate =
+      filteredRows.length > 0 ? ((completed / filteredRows.length) * 100).toFixed(1) : '0.0';
+    const utilizationRate =
+      totalSubsidy > 0 ? ((totalFa / totalSubsidy) * 100).toFixed(1) : '0.0';
+
     return {
       totalProjects: filteredRows.length,
       completed,
       ongoing,
       totalSubsidy,
       totalFa,
+      completionRate,
+      utilizationRate,
       gapCount: gaps.length,
     };
   }, [filteredRows, gaps, colIndex]);
@@ -322,30 +343,44 @@ export default function TeamAccessWorkspacePage() {
       ? activeUser.assignedProvinces.join(', ')
       : 'Caraga Region XIII (All Provinces)';
 
+  const generatedDate = useMemo(
+    () =>
+      new Date().toLocaleDateString('en-US', {
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric',
+      }),
+    []
+  );
+
   const plainExecutiveSummary = useMemo(() => {
     const lines = [
-      `EXECUTIVE SUMMARY BRIEF (FOR MLGOO / MAYOR)`,
-      `Area / Scope: ${scopeLabel}`,
-      `Prepared by: ${activeUser?.name ?? 'PDMU Focal'}`,
-      `--------------------------------------------------`,
-      `Total Projects: ${summaryStats.totalProjects}`,
-      `Completed: ${summaryStats.completed} | On-Going: ${summaryStats.ongoing}`,
-      `Total National Subsidy: ${formatPeso(summaryStats.totalSubsidy)}`,
-      `Financial Accomplishment (FA2): ${formatPeso(summaryStats.totalFa)}`,
-      `Projects with Gaps / Pending Action: ${summaryStats.gapCount}`,
+      `DEPARTMENT OF THE INTERIOR AND LOCAL GOVERNMENT - CARAGA REGION XIII`,
+      `PROJECT DEVELOPMENT AND MANAGEMENT UNIT (PDMU)`,
+      `EXECUTIVE SUMMARY BRIEF FOR MLGOO / LOCAL CHIEF EXECUTIVE (MAYOR)`,
+      `====================================================================`,
+      `Area / Scope Covered : ${scopeLabel}`,
+      `Prepared By          : ${activeUser?.name ?? 'PDMU Focal Person'} (${activeUser?.role ?? 'PDMU'})`,
+      `Date of Report       : ${generatedDate}`,
       ``,
-      `MGA KULANG / ACTION ITEMS:`,
+      `1. PORTFOLIO & ACCOMPLISHMENT OVERVIEW`,
+      `   - Total Monitored Projects       : ${summaryStats.totalProjects}`,
+      `   - Completed Projects             : ${summaryStats.completed} (${summaryStats.completionRate}% completion rate)`,
+      `   - On-Going Projects              : ${summaryStats.ongoing}`,
+      `   - Total National Subsidy         : ${formatPeso(summaryStats.totalSubsidy)}`,
+      `   - Financial Accomplishment (FA2) : ${formatPeso(summaryStats.totalFa)} (${summaryStats.utilizationRate}% of subsidy)`,
+      `   - Projects with Gaps / Pending   : ${summaryStats.gapCount}`,
+      ``,
+      `2. KEY GAPS, DEFICIENCIES & ACTION ITEMS FOR LGU FOLLOW-THROUGH`,
       ...(gaps.length === 0
-        ? ['Walay nakit-ang major gaps o missing items sa napiling scope.']
-        : gaps
-            .slice(0, 25)
-            .map(
-              (g, i) =>
-                `${i + 1}. [${g.code}] ${g.title} (${g.municipality}) — ${g.issues.join('; ')}`
-            )),
+        ? ['   No critical reporting gaps or pending bottlenecks identified within the selected scope.']
+        : gaps.map(
+            (g, i) =>
+              `   ${i + 1}. [${g.code}] ${g.title} (${g.municipality}, ${g.province})\n      Status: ${g.status} | Action Required: ${g.issues.join('; ')}`
+          )),
     ];
     return lines.join('\n');
-  }, [scopeLabel, activeUser, summaryStats, gaps]);
+  }, [scopeLabel, activeUser, generatedDate, summaryStats, gaps]);
 
   const handleCopySummary = async () => {
     try {
@@ -358,14 +393,47 @@ export default function TeamAccessWorkspacePage() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col">
-      <div className="bg-blue-950 text-slate-200 text-[11px] py-1.5 text-center font-medium tracking-wide">
+    <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col print:bg-white">
+      <style jsx global>{`
+        @media print {
+          @page {
+            size: A4 portrait;
+            margin: 14mm;
+          }
+          body {
+            background: #ffffff !important;
+            color: #0f172a !important;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+          }
+          .no-print {
+            display: none !important;
+          }
+          .print-brief-sheet {
+            box-shadow: none !important;
+            border: 1px solid #cbd5e1 !important;
+            border-radius: 0 !important;
+            padding: 0 !important;
+            margin: 0 !important;
+            width: 100% !important;
+            max-width: 100% !important;
+          }
+          .print-gap-row {
+            break-inside: avoid;
+            page-break-inside: avoid;
+          }
+        }
+      `}</style>
+
+      <div className="no-print bg-blue-950 text-slate-200 text-[11px] py-1.5 text-center font-medium tracking-wide">
         PDMU Web portal V.1 • DILG Caraga Region XIII
       </div>
-      <Navbar />
+      <div className="no-print">
+        <Navbar />
+      </div>
 
-      <main className="flex-1 w-full max-w-full mx-auto px-4 sm:px-6 lg:px-10 py-6">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+      <main className="flex-1 w-full max-w-full mx-auto px-4 sm:px-6 lg:px-10 py-6 print:p-0">
+        <div className="no-print mb-4 flex flex-wrap items-center justify-between gap-2">
           <Link href="/" className="text-xs font-semibold text-blue-800 hover:underline">
             ← Back to Home
           </Link>
@@ -383,7 +451,8 @@ export default function TeamAccessWorkspacePage() {
           )}
         </div>
 
-        <div className="w-full bg-blue-950 text-white rounded-2xl p-6 sm:p-8 border-b-4 border-amber-500 shadow-md mb-6">
+        {/* Workspace Header */}
+        <div className="no-print w-full bg-blue-950 text-white rounded-2xl p-6 sm:p-8 border-b-4 border-amber-500 shadow-md mb-6">
           <span className="inline-block bg-amber-500 text-slate-950 text-[11px] font-black uppercase tracking-wider px-3 py-1 rounded-full mb-3">
             PDMU Focal Workspace
           </span>
@@ -396,22 +465,22 @@ export default function TeamAccessWorkspacePage() {
         </div>
 
         {loading && (
-          <div className="bg-white border border-slate-200 rounded-2xl p-8 text-center text-sm text-slate-600">
-            Nag-load og PULSE project records...
+          <div className="no-print bg-white border border-slate-200 rounded-2xl p-8 text-center text-sm text-slate-600">
+            Loading PULSE project records...
           </div>
         )}
 
         {error && (
-          <div className="bg-red-50 border border-red-200 rounded-2xl p-5 text-sm text-red-800 mb-6">
+          <div className="no-print bg-red-50 border border-red-200 rounded-2xl p-5 text-sm text-red-800 mb-6">
             {error}
           </div>
         )}
 
         {!loading && !error && !activeUser && (
-          <div className="max-w-3xl mx-auto bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 shadow-sm">
+          <div className="no-print max-w-3xl mx-auto bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 shadow-sm">
             <h2 className="text-lg font-extrabold text-blue-950">PDMU Focal Sign-In</h2>
             <p className="text-xs text-slate-600 mt-1">
-              Mag-login gamit ang PDMU focal account aron makita ang updates per municipality sa imong assigned province.
+              Sign in with your PDMU focal account to view municipal project updates and generate MLGOO/Mayor briefs for your assigned area.
             </p>
 
             <form onSubmit={handleLoginSubmit} className="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -483,7 +552,8 @@ export default function TeamAccessWorkspacePage() {
 
         {!loading && !error && activeUser && (
           <>
-            <div className="w-full bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 mb-6 shadow-sm flex flex-wrap items-center justify-between gap-4">
+            {/* Active Focal Action Bar */}
+            <div className="no-print w-full bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 mb-6 shadow-sm flex flex-wrap items-center justify-between gap-4">
               <div>
                 <span className="inline-block text-[10px] font-black uppercase tracking-wider bg-blue-100 text-blue-950 px-2.5 py-0.5 rounded-full">
                   {activeUser.role}
@@ -504,99 +574,178 @@ export default function TeamAccessWorkspacePage() {
               </button>
             </div>
 
+            {/* Formal & Structured Executive Summary Sheet (Screen + Print) */}
             {showExecSummary && (
-              <div className="w-full bg-white border-2 border-amber-500 rounded-2xl p-5 sm:p-6 mb-6 shadow-md">
-                <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+              <section className="print-brief-sheet w-full bg-white border border-slate-300 rounded-2xl p-6 sm:p-8 mb-6 shadow-md">
+                {/* Formal Memorandum / Briefing Header */}
+                <div className="border-b-2 border-blue-950 pb-4 mb-5 flex flex-wrap items-start justify-between gap-4">
                   <div>
-                    <span className="text-[11px] font-black uppercase tracking-wider text-amber-700">
-                      MLGOO / Mayor Briefing Output
-                    </span>
-                    <h3 className="text-lg font-extrabold text-blue-950">
-                      Executive Summary &amp; Actionable Gaps — {scopeLabel}
+                    <p className="text-[11px] font-bold uppercase tracking-widest text-blue-900">
+                      Department of the Interior and Local Government • Region XIII (Caraga)
+                    </p>
+                    <p className="text-xs font-semibold text-slate-600">
+                      Project Development and Management Unit (PDMU)
+                    </p>
+                    <h3 className="text-xl sm:text-2xl font-black text-blue-950 mt-2">
+                      Executive Summary Brief for MLGOO / Local Chief Executive
                     </h3>
                   </div>
 
-                  <div className="flex items-center gap-2">
+                  <div className="no-print flex items-center gap-2">
                     <button
                       type="button"
                       onClick={handleCopySummary}
                       className="bg-blue-950 hover:bg-blue-900 text-white text-xs font-bold px-3.5 py-2 rounded-xl transition"
                     >
-                      {copiedSummary ? '✓ Copied Summary' : 'Copy Summary'}
+                      {copiedSummary ? '✓ Copied Brief' : 'Copy Summary'}
                     </button>
                     <button
                       type="button"
                       onClick={() => window.print()}
-                      className="border border-slate-300 hover:bg-slate-50 text-slate-800 text-xs font-bold px-3.5 py-2 rounded-xl transition"
+                      className="bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold px-3.5 py-2 rounded-xl transition"
                     >
-                      Print Brief
+                      🖨 Print Formal Brief
                     </button>
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5">
-                  <div className="bg-slate-50 border border-slate-200 rounded-xl p-3">
-                    <p className="text-[10px] font-bold uppercase text-slate-500">Projects in Scope</p>
-                    <p className="text-xl font-black text-slate-900 mt-0.5">
-                      {summaryStats.totalProjects}
-                    </p>
+                {/* Metadata Grid */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-slate-50 border border-slate-200 rounded-xl p-4 mb-6 text-xs">
+                  <div>
+                    <span className="block font-bold uppercase text-[10px] text-slate-500">
+                      Area / LGU Scope
+                    </span>
+                    <span className="font-extrabold text-slate-900 text-sm">{scopeLabel}</span>
                   </div>
-                  <div className="bg-slate-50 border border-slate-200 rounded-xl p-3">
-                    <p className="text-[10px] font-bold uppercase text-slate-500">Subsidy / FA2</p>
-                    <p className="text-xs font-extrabold text-blue-950 mt-1">
-                      {formatPeso(summaryStats.totalFa)} / {formatPeso(summaryStats.totalSubsidy)}
-                    </p>
+                  <div>
+                    <span className="block font-bold uppercase text-[10px] text-slate-500">
+                      Prepared By
+                    </span>
+                    <span className="font-bold text-slate-900">
+                      {activeUser.name} ({activeUser.role})
+                    </span>
                   </div>
-                  <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-3">
-                    <p className="text-[10px] font-bold uppercase text-emerald-700">
-                      Completed / On-Going
-                    </p>
-                    <p className="text-xl font-black text-emerald-800 mt-0.5">
-                      {summaryStats.completed} / {summaryStats.ongoing}
-                    </p>
-                  </div>
-                  <div className="bg-amber-50 border border-amber-300 rounded-xl p-3">
-                    <p className="text-[10px] font-bold uppercase text-amber-800">
-                      Kulang / Needs Action
-                    </p>
-                    <p className="text-xl font-black text-amber-900 mt-0.5">
-                      {summaryStats.gapCount}
-                    </p>
+                  <div>
+                    <span className="block font-bold uppercase text-[10px] text-slate-500">
+                      Date Generated
+                    </span>
+                    <span className="font-bold text-slate-900">{generatedDate}</span>
                   </div>
                 </div>
 
-                <div className="border border-slate-200 rounded-xl overflow-hidden">
-                  <div className="bg-slate-100 px-4 py-2.5 text-xs font-extrabold text-slate-800">
-                    Mga Kulang / Pending Items nga Ipresentar sa MLGOO o Mayor ({gaps.length})
-                  </div>
-                  <div className="max-h-72 overflow-y-auto divide-y divide-slate-100 text-xs">
-                    {gaps.length === 0 ? (
-                      <p className="p-4 text-slate-600">
-                        Walay nakit-ang gaps o missing items sa napiling scope.
-                      </p>
-                    ) : (
-                      gaps.map((g, idx) => (
-                        <div key={`${g.code}-${idx}`} className="p-3.5 hover:bg-slate-50">
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <span className="font-bold text-blue-950">
-                              {g.code} — {g.title}
-                            </span>
-                            <span className="text-[11px] font-semibold text-slate-600">
-                              {g.municipality}, {g.province}
-                            </span>
-                          </div>
-                          <p className="text-[11px] text-rose-700 font-medium mt-1">
-                            Kulang / Action: {g.issues.join(' • ')}
-                          </p>
-                        </div>
-                      ))
-                    )}
+                {/* Executive Metrics Table */}
+                <div className="mb-6">
+                  <h4 className="text-xs font-black uppercase tracking-wider text-blue-950 mb-2.5">
+                    1. Portfolio &amp; Financial Accomplishment Summary
+                  </h4>
+                  <div className="overflow-x-auto border border-slate-200 rounded-xl">
+                    <table className="w-full text-left border-collapse text-xs">
+                      <thead className="bg-slate-100 text-slate-800 border-b border-slate-200">
+                        <tr>
+                          <th className="py-2.5 px-3.5 font-bold">Total Projects</th>
+                          <th className="py-2.5 px-3.5 font-bold">Completed</th>
+                          <th className="py-2.5 px-3.5 font-bold">On-Going</th>
+                          <th className="py-2.5 px-3.5 font-bold">National Subsidy</th>
+                          <th className="py-2.5 px-3.5 font-bold">Financial Accomplishment (FA2)</th>
+                          <th className="py-2.5 px-3.5 font-bold">Projects with Gaps</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        <tr className="font-semibold text-slate-900">
+                          <td className="py-3 px-3.5 font-black">{summaryStats.totalProjects}</td>
+                          <td className="py-3 px-3.5 text-emerald-700 font-bold">
+                            {summaryStats.completed} ({summaryStats.completionRate}%)
+                          </td>
+                          <td className="py-3 px-3.5 text-sky-700 font-bold">
+                            {summaryStats.ongoing}
+                          </td>
+                          <td className="py-3 px-3.5">{formatPeso(summaryStats.totalSubsidy)}</td>
+                          <td className="py-3 px-3.5 text-blue-950 font-bold">
+                            {formatPeso(summaryStats.totalFa)} ({summaryStats.utilizationRate}%)
+                          </td>
+                          <td className="py-3 px-3.5 text-rose-700 font-extrabold">
+                            {summaryStats.gapCount}
+                          </td>
+                        </tr>
+                      </tbody>
+                    </table>
                   </div>
                 </div>
-              </div>
+
+                {/* Actionable Gaps & Deficiencies Table */}
+                <div>
+                  <h4 className="text-xs font-black uppercase tracking-wider text-blue-950 mb-2.5">
+                    2. Identified Gaps, Pending Requirements &amp; Action Items ({gaps.length})
+                  </h4>
+
+                  {gaps.length === 0 ? (
+                    <div className="border border-slate-200 rounded-xl p-4 text-xs text-slate-600 bg-slate-50">
+                      No reporting gaps, missing accomplishments, or pending bottlenecks were detected for the selected scope.
+                    </div>
+                  ) : (
+                    <div className="overflow-x-auto border border-slate-200 rounded-xl">
+                      <table className="w-full text-left border-collapse text-xs">
+                        <thead className="bg-slate-100 text-slate-800 border-b border-slate-200">
+                          <tr>
+                            <th className="py-2.5 px-3 font-bold w-10">#</th>
+                            <th className="py-2.5 px-3 font-bold">Project Code &amp; Title</th>
+                            <th className="py-2.5 px-3 font-bold">LGU / Province</th>
+                            <th className="py-2.5 px-3 font-bold">Status</th>
+                            <th className="py-2.5 px-3 font-bold">Gaps / Action Required</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-200">
+                          {gaps.map((g, idx) => (
+                            <tr key={`${g.code}-${idx}`} className="print-gap-row align-top hover:bg-slate-50">
+                              <td className="py-2.5 px-3 font-semibold text-slate-500">{idx + 1}</td>
+                              <td className="py-2.5 px-3">
+                                <span className="block font-bold text-blue-950">{g.code}</span>
+                                <span className="text-slate-800">{g.title}</span>
+                              </td>
+                              <td className="py-2.5 px-3 text-slate-700 whitespace-nowrap">
+                                <span className="block font-semibold">{g.municipality}</span>
+                                <span className="text-[11px] text-slate-500">{g.province}</span>
+                              </td>
+                              <td className="py-2.5 px-3 font-semibold text-slate-800 whitespace-nowrap">
+                                {g.status}
+                              </td>
+                              <td className="py-2.5 px-3 text-rose-700 font-medium">
+                                {g.issues.join(' • ')}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+
+                {/* Sign-off Footer for Formal Print */}
+                <div className="mt-8 pt-4 border-t border-slate-200 flex flex-wrap items-end justify-between gap-6 text-xs">
+                  <div>
+                    <p className="text-[10px] uppercase font-bold text-slate-400">Submitted By</p>
+                    <p className="font-extrabold text-slate-900 mt-4 border-t border-slate-400 pt-1 pr-8">
+                      {activeUser.name}
+                    </p>
+                    <p className="text-[11px] text-slate-500">
+                      {activeUser.role}, PDMU • DILG Caraga Region XIII
+                    </p>
+                  </div>
+                  <div className="text-right">
+                    <p className="text-[10px] uppercase font-bold text-slate-400">
+                      For Appropriate Action &amp; Guidance
+                    </p>
+                    <p className="font-bold text-slate-800 mt-4 border-t border-slate-400 pt-1 pl-8">
+                      Municipal LGOO / Local Chief Executive
+                    </p>
+                    <p className="text-[11px] text-slate-500">{scopeLabel}</p>
+                  </div>
+                </div>
+              </section>
             )}
 
-            <div className="w-full bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 mb-6 shadow-sm">
+            {/* Area Filters */}
+            <div className="no-print w-full bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 mb-6 shadow-sm">
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                 <select
                   value={selectedProvince}
@@ -637,7 +786,8 @@ export default function TeamAccessWorkspacePage() {
               </div>
             </div>
 
-            <div className="w-full bg-white border border-slate-200 rounded-2xl p-4 sm:p-6 shadow-sm">
+            {/* Per-Municipality Updates Grid */}
+            <div className="no-print w-full bg-white border border-slate-200 rounded-2xl p-4 sm:p-6 shadow-sm">
               <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
                 <h3 className="text-base font-extrabold text-slate-900">
                   Project Updates per Municipality ({municipalityBreakdown.length} LGUs)
