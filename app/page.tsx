@@ -464,16 +464,16 @@ export default function Home() {
         </section>
       </main>
 
-      {/* Facebook-style Lightbox Viewer (Full Uncropped Photo on Click) */}
+      {/* Facebook-style Lightbox Viewer (100% Uncropped & Fit) */}
       {lightbox && (
         <div
           onClick={() => setLightbox(null)}
-          className="fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-xs flex flex-col justify-between p-3 sm:p-6"
+          className="fixed inset-0 z-50 bg-slate-950/92 backdrop-blur-xs flex flex-col justify-between p-3 sm:p-6 overflow-y-auto"
         >
           {/* Top Bar: Counter & Close */}
           <div
             onClick={(e) => e.stopPropagation()}
-            className="flex items-center justify-between text-white px-2"
+            className="flex items-center justify-between text-white px-1 sm:px-2 shrink-0"
           >
             <span className="text-xs sm:text-sm font-bold bg-white/10 px-3 py-1 rounded-full">
               Photo {lightbox.index + 1} of {lightbox.photos.length}
@@ -488,8 +488,8 @@ export default function Home() {
             </button>
           </div>
 
-          {/* Middle: Active Photo (object-contain so nothing is cut) + Prev / Next */}
-          <div className="relative flex-1 flex items-center justify-center my-3 min-h-0">
+          {/* Middle: Full Uncropped Photo + Prev / Next */}
+          <div className="relative flex-1 flex items-center justify-center my-2 sm:my-3 min-h-[260px]">
             {lightbox.photos.length > 1 && (
               <button
                 type="button"
@@ -508,12 +508,12 @@ export default function Home() {
 
             <div
               onClick={(e) => e.stopPropagation()}
-              className="max-w-5xl max-h-full flex items-center justify-center overflow-hidden rounded-xl"
+              className="flex items-center justify-center max-w-[82vw] sm:max-w-[78vw] max-h-[62vh]"
             >
               <img
                 src={lightbox.photos[lightbox.index]}
                 alt={`${lightbox.caption || 'Activity'} photo ${lightbox.index + 1}`}
-                className="max-h-[72vh] w-auto max-w-full object-contain rounded-xl shadow-2xl"
+                className="max-h-[62vh] max-w-full w-auto h-auto object-contain rounded-xl shadow-2xl"
               />
             </div>
 
@@ -537,7 +537,7 @@ export default function Home() {
           {/* Bottom: Caption, Author & Thumbnails */}
           <div
             onClick={(e) => e.stopPropagation()}
-            className="max-w-3xl w-full mx-auto bg-slate-900/90 border border-white/10 rounded-2xl p-3 sm:p-4 text-white space-y-2.5"
+            className="max-w-3xl w-full mx-auto bg-slate-900/90 border border-white/10 rounded-2xl p-3 sm:p-4 text-white space-y-2.5 shrink-0"
           >
             {lightbox.caption && (
               <p className="text-xs sm:text-sm text-slate-100 whitespace-pre-line">
