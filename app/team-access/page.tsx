@@ -108,7 +108,7 @@ function parseCsv(csvText: string): string[][] {
 }
 
 function normalizeHeader(name: string): string {
-  return name.trim().toLowerCase().replace(/\s+/g, ' ');
+  return name.trim().toLowerCase().replace(/[_-]+/g, ' ').replace(/\s+/g, ' ');
 }
 
 function parseAmount(raw?: string): number {
@@ -147,6 +147,27 @@ function pickFirstValue(row: string[], colIndex: Record<string, number>, keys: s
       return decodeHtmlEntities(row[idx].trim());
     }
   }
+  return '';
+}
+
+function findMatchingColumnValue(
+  row: string[],
+  colIndex: Record<string, number>,
+  exactKeys: string[],
+  fuzzyPredicates: ((key: string) => boolean)[]
+): string {
+  const direct = pickFirstValue(row, colIndex, exactKeys);
+  if (direct) return direct;
+
+  const entries = Object.entries(colIndex);
+  for (const predicate of fuzzyPredicates) {
+    for (const [key, idx] of entries) {
+      if (predicate(key) && row[idx] && row[idx].trim() !== '') {
+        return decodeHtmlEntities(row[idx].trim());
+      }
+    }
+  }
+
   return '';
 }
 
@@ -344,21 +365,44 @@ export default function TeamAccessWorkspacePage() {
         : 'financial accomplishment';
 
     return filteredRows.map((row, index) => {
-      const code =
-        pickFirstValue(row, colIndex, [
+      const code = findMatchingColumnValue(
+        row,
+        colIndex,
+        [
           'project code',
           'subproject code',
+          'prj code',
+          'project no',
+          'project number',
           'code',
           'project id',
-        ]) || `PRJ-${index + 1}`;
+          'id',
+        ],
+        [
+          (k) => k.includes('project code') || k.includes('subproject code'),
+          (k) => k === 'code' || k.endsWith(' code') || k === 'project id',
+        ]
+      );
+
       const title =
-        pickFirstValue(row, colIndex, [
-          'project title',
-          'subproject title',
-          'title',
-          'project name',
-          'name of project',
-        ]) || 'Untitled Project';
+        findMatchingColumnValue(
+          row,
+          colIndex,
+          [
+            'project title',
+            'subproject title',
+            'title',
+            'project name',
+            'subproject name',
+            'name of project',
+            'project description',
+          ],
+          [
+            (k) => k.includes('project title') || k.includes('subproject title'),
+            (k) => k.includes('project name') || k.includes('title'),
+          ]
+        ) || 'Untitled Project';
+
       const municipality =
         pickFirstValue(row, colIndex, ['city/municipality', 'municipality', 'lgu']) ||
         'Unspecified LGU';
@@ -552,7 +596,7 @@ export default function TeamAccessWorkspacePage() {
         ? ['   No critical reporting gaps or pending bottlenecks identified within the selected scope.']
         : gaps.map(
             (g, i) =>
-              `   ${i + 1}. [${g.code}] ${g.title} (${g.municipality}, ${g.province})\n      Status: ${g.status} | Action Required: ${g.issues.join('; ')}`
+              `   ${i + 1}. [${g.code || 'No Code'}] ${g.title} (${g.municipality}, ${g.province})\n      Status: ${g.status} | Action Required: ${g.issues.join('; ')}`
           )),
     ];
     return lines.join('\n');
@@ -977,10 +1021,11 @@ export default function TeamAccessWorkspacePage() {
                           <thead className="bg-slate-100 text-slate-800 border-b border-slate-200">
                             <tr>
                               <th className="py-2.5 px-2.5 font-bold w-9">#</th>
-                              <th className="py-2.5 px-2.5 font-bold w-[30%]">Project Code &amp; Title</th>
-                              <th className="py-2.5 px-2.5 font-bold w-[18%]">LGU / Province</th>
-                              <th className="py-2.5 px-2.5 font-bold w-[14%]">Status</th>
-                              <th className="py-2.5 px-2.5 font-bold w-[32%]">Gaps / Action Required</th>
+                              <th className="py-2.5 px-2.5 font-bold w-[16%]">Project Code</th>
+                              <th className="py-2.5 px-2.5 font-bold w-[24%]">Project Title</th>
+                              <th className="py-2.5 px-2.5 font-bold w-[16%]">LGU / Province</th>
+                              <th className="py-2.5 px-2.5 font-bold w-[12%]">Status</th>
+                              <th className="py-2.5 px-2.5 font-bold w-[24%]">Gaps / Action Required</th>
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-slate-200">
@@ -992,9 +1037,11 @@ export default function TeamAccessWorkspacePage() {
                                 <td className="py-2.5 px-2.5 font-semibold text-slate-500">
                                   {g.overallIndex + 1}
                                 </td>
-                                <td className="py-2.5 px-2.5">
-                                  <span className="block font-bold text-blue-950">{g.code}</span>
-                                  <span className="text-slate-800 break-words">{g.title}</span>
+                                <td className="py-2.5 px-2.5 font-bold text-blue-950 break-words">
+                                  {g.code || '—'}
+                                </td>
+                                <td className="py-2.5 px-2.5 text-slate-800 break-words">
+                                  {g.title}
                                 </td>
                                 <td className="py-2.5 px-2.5 text-slate-700">
                                   <span className="block font-semibold">{g.municipality}</span>
@@ -1209,137 +1256,8 @@ export default function TeamAccessWorkspacePage() {
               )}
             </div>
 
-            {/* Direct Project List When a Municipality or Filter Is Active */}
-            {(selectedMunicipality !== 'All' || selectedProvince !== 'All' || searchQuery.trim() !== '') && (
-              <div className="no-print w-full bg-white border border-slate-200 rounded-2xl p-4 sm:p-6 mb-6 shadow-sm">
-                <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-                  <div>
-                    <h3 className="text-base font-extrabold text-slate-900">
-                      Project List — {scopeLabel} ({projectItems.length} Projects)
-                    </h3>
-                    <p className="text-xs text-slate-500">
-                      Showing projects directly for the selected municipality or filter.
-                    </p>
-                  </div>
-                  {selectedMunicipality !== 'All' && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSelectedMunicipality('All');
-                        setProjectsPage(1);
-                      }}
-                      className="text-xs font-bold text-blue-800 hover:underline"
-                    >
-                      Show All Municipalities in Scope
-                    </button>
-                  )}
-                </div>
-
-                {projectItems.length === 0 ? (
-                  <div className="border border-slate-200 rounded-xl p-4 text-xs text-slate-600 bg-slate-50">
-                    No projects match the current filter.
-                  </div>
-                ) : (
-                  <>
-                    <div className="overflow-x-auto border border-slate-200 rounded-xl">
-                      <table className="w-full text-left border-collapse text-xs">
-                        <thead className="bg-slate-100 text-slate-800 border-b border-slate-200">
-                          <tr>
-                            <th className="py-2.5 px-2.5 font-bold w-10">#</th>
-                            <th className="py-2.5 px-2.5 font-bold w-[36%]">Project Code &amp; Title</th>
-                            <th className="py-2.5 px-2.5 font-bold w-[18%]">Municipality / Province</th>
-                            <th className="py-2.5 px-2.5 font-bold w-[14%]">Status</th>
-                            <th className="py-2.5 px-2.5 font-bold w-[14%]">National Subsidy</th>
-                            <th className="py-2.5 px-2.5 font-bold w-[14%]">FA2</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-200">
-                          {paginatedProjects.map((proj, i) => {
-                            const rowNum = (safeProjectPage - 1) * PROJECTS_PER_PAGE + i + 1;
-                            return (
-                              <tr key={`${proj.code}-${proj.index}`} className="align-top hover:bg-slate-50">
-                                <td className="py-2.5 px-2.5 font-semibold text-slate-500">
-                                  {rowNum}
-                                </td>
-                                <td className="py-2.5 px-2.5">
-                                  <span className="block font-bold text-blue-950">{proj.code}</span>
-                                  <span className="text-slate-800 break-words">{proj.title}</span>
-                                </td>
-                                <td className="py-2.5 px-2.5 text-slate-700">
-                                  <span className="block font-semibold">{proj.municipality}</span>
-                                  <span className="text-[11px] text-slate-500">{proj.province}</span>
-                                </td>
-                                <td className="py-2.5 px-2.5 font-semibold text-slate-800">
-                                  {proj.status}
-                                </td>
-                                <td className="py-2.5 px-2.5 font-medium text-slate-800">
-                                  {formatPeso(proj.subsidy)}
-                                </td>
-                                <td className="py-2.5 px-2.5 font-bold text-blue-950">
-                                  {formatPeso(proj.fa2)}
-                                </td>
-                              </tr>
-                            );
-                          })}
-                        </tbody>
-                      </table>
-                    </div>
-
-                    {totalProjectPages > 1 && (
-                      <div className="mt-4 pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs">
-                        <span className="text-slate-500">
-                          Showing {(safeProjectPage - 1) * PROJECTS_PER_PAGE + 1}–
-                          {Math.min(safeProjectPage * PROJECTS_PER_PAGE, projectItems.length)} of{' '}
-                          {projectItems.length} projects
-                        </span>
-                        <div className="flex flex-wrap items-center gap-1">
-                          <button
-                            type="button"
-                            disabled={safeProjectPage <= 1}
-                            onClick={() => setProjectsPage((p) => Math.max(1, p - 1))}
-                            className="px-2.5 py-1 rounded-lg border border-slate-300 bg-white text-slate-700 font-bold disabled:opacity-40 hover:bg-slate-50"
-                          >
-                            Prev
-                          </button>
-                          {getPageNumbers(safeProjectPage, totalProjectPages).map((page, idx) =>
-                            page === '...' ? (
-                              <span key={`proj-dots-${idx}`} className="px-2 text-slate-400">
-                                ...
-                              </span>
-                            ) : (
-                              <button
-                                key={`proj-page-${page}`}
-                                type="button"
-                                onClick={() => setProjectsPage(page)}
-                                className={`min-w-[30px] px-2.5 py-1 rounded-lg border font-bold transition ${
-                                  safeProjectPage === page
-                                    ? 'bg-blue-950 text-white border-blue-950'
-                                    : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
-                                }`}
-                              >
-                                {page}
-                              </button>
-                            )
-                          )}
-                          <button
-                            type="button"
-                            disabled={safeProjectPage >= totalProjectPages}
-                            onClick={() =>
-                              setProjectsPage((p) => Math.min(totalProjectPages, p + 1))
-                            }
-                            className="px-2.5 py-1 rounded-lg border border-slate-300 bg-white text-slate-700 font-bold disabled:opacity-40 hover:bg-slate-50"
-                          >
-                            Next
-                          </button>
-                        </div>
-                      </div>
-                    )}
-                  </>
-                )}
-              </div>
-            )}
-
-            <div className="no-print w-full bg-white border border-slate-200 rounded-2xl p-4 sm:p-6 shadow-sm">
+            {/* 1. Municipality Boxes / Cards on Top */}
+            <div className="no-print w-full bg-white border border-slate-200 rounded-2xl p-4 sm:p-6 mb-6 shadow-sm">
               <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
                 <h3 className="text-base font-extrabold text-slate-900">
                   Project Updates per Municipality ({municipalityBreakdown.length} LGUs)
@@ -1464,6 +1382,139 @@ export default function TeamAccessWorkspacePage() {
                 </div>
               )}
             </div>
+
+            {/* 2. Project List Below When a Municipality or Filter Is Active */}
+            {(selectedMunicipality !== 'All' || selectedProvince !== 'All' || searchQuery.trim() !== '') && (
+              <div className="no-print w-full bg-white border border-slate-200 rounded-2xl p-4 sm:p-6 shadow-sm">
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+                  <div>
+                    <h3 className="text-base font-extrabold text-slate-900">
+                      Project List — {scopeLabel} ({projectItems.length} Projects)
+                    </h3>
+                    <p className="text-xs text-slate-500">
+                      Showing projects directly for the selected municipality or filter.
+                    </p>
+                  </div>
+                  {selectedMunicipality !== 'All' && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedMunicipality('All');
+                        setProjectsPage(1);
+                      }}
+                      className="text-xs font-bold text-blue-800 hover:underline"
+                    >
+                      Show All Municipalities in Scope
+                    </button>
+                  )}
+                </div>
+
+                {projectItems.length === 0 ? (
+                  <div className="border border-slate-200 rounded-xl p-4 text-xs text-slate-600 bg-slate-50">
+                    No projects match the current filter.
+                  </div>
+                ) : (
+                  <>
+                    <div className="overflow-x-auto border border-slate-200 rounded-xl">
+                      <table className="w-full text-left border-collapse text-xs">
+                        <thead className="bg-slate-100 text-slate-800 border-b border-slate-200">
+                          <tr>
+                            <th className="py-2.5 px-2.5 font-bold w-10">#</th>
+                            <th className="py-2.5 px-2.5 font-bold w-[17%]">Project Code</th>
+                            <th className="py-2.5 px-2.5 font-bold w-[27%]">Project Title</th>
+                            <th className="py-2.5 px-2.5 font-bold w-[16%]">Municipality / Province</th>
+                            <th className="py-2.5 px-2.5 font-bold w-[12%]">Status</th>
+                            <th className="py-2.5 px-2.5 font-bold w-[13%]">National Subsidy</th>
+                            <th className="py-2.5 px-2.5 font-bold w-[14%]">FA2</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-200">
+                          {paginatedProjects.map((proj, i) => {
+                            const rowNum = (safeProjectPage - 1) * PROJECTS_PER_PAGE + i + 1;
+                            return (
+                              <tr key={`${proj.code || 'no-code'}-${proj.index}`} className="align-top hover:bg-slate-50">
+                                <td className="py-2.5 px-2.5 font-semibold text-slate-500">
+                                  {rowNum}
+                                </td>
+                                <td className="py-2.5 px-2.5 font-bold text-blue-950 break-words">
+                                  {proj.code || '—'}
+                                </td>
+                                <td className="py-2.5 px-2.5 text-slate-800 break-words">
+                                  {proj.title}
+                                </td>
+                                <td className="py-2.5 px-2.5 text-slate-700">
+                                  <span className="block font-semibold">{proj.municipality}</span>
+                                  <span className="text-[11px] text-slate-500">{proj.province}</span>
+                                </td>
+                                <td className="py-2.5 px-2.5 font-semibold text-slate-800">
+                                  {proj.status}
+                                </td>
+                                <td className="py-2.5 px-2.5 font-medium text-slate-800">
+                                  {formatPeso(proj.subsidy)}
+                                </td>
+                                <td className="py-2.5 px-2.5 font-bold text-blue-950">
+                                  {formatPeso(proj.fa2)}
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+
+                    {totalProjectPages > 1 && (
+                      <div className="mt-4 pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <span className="text-slate-500">
+                          Showing {(safeProjectPage - 1) * PROJECTS_PER_PAGE + 1}–
+                          {Math.min(safeProjectPage * PROJECTS_PER_PAGE, projectItems.length)} of{' '}
+                          {projectItems.length} projects
+                        </span>
+                        <div className="flex flex-wrap items-center gap-1">
+                          <button
+                            type="button"
+                            disabled={safeProjectPage <= 1}
+                            onClick={() => setProjectsPage((p) => Math.max(1, p - 1))}
+                            className="px-2.5 py-1 rounded-lg border border-slate-300 bg-white text-slate-700 font-bold disabled:opacity-40 hover:bg-slate-50"
+                          >
+                            Prev
+                          </button>
+                          {getPageNumbers(safeProjectPage, totalProjectPages).map((page, idx) =>
+                            page === '...' ? (
+                              <span key={`proj-dots-${idx}`} className="px-2 text-slate-400">
+                                ...
+                              </span>
+                            ) : (
+                              <button
+                                key={`proj-page-${page}`}
+                                type="button"
+                                onClick={() => setProjectsPage(page)}
+                                className={`min-w-[30px] px-2.5 py-1 rounded-lg border font-bold transition ${
+                                  safeProjectPage === page
+                                    ? 'bg-blue-950 text-white border-blue-950'
+                                    : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
+                                }`}
+                              >
+                                {page}
+                              </button>
+                            )
+                          )}
+                          <button
+                            type="button"
+                            disabled={safeProjectPage >= totalProjectPages}
+                            onClick={() =>
+                              setProjectsPage((p) => Math.min(totalProjectPages, p + 1))
+                            }
+                            className="px-2.5 py-1 rounded-lg border border-slate-300 bg-white text-slate-700 font-bold disabled:opacity-40 hover:bg-slate-50"
+                          >
+                            Next
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </>
+                )}
+              </div>
+            )}
           </>
         )}
       </main>
