@@ -65,6 +65,17 @@ function getPostPhotos(post: ActivityPost): string[] {
   return post.imageUrl ? [post.imageUrl] : [];
 }
 
+function formatDateLabel(rawDate?: string): string {
+  if (!rawDate) return '';
+  const parsed = new Date(rawDate);
+  if (Number.isNaN(parsed.getTime())) return rawDate;
+  return parsed.toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  });
+}
+
 function FacebookPhotoCollage({
   photos,
   altText,
@@ -225,20 +236,51 @@ function FacebookPhotoCollage({
 
 export default function Home() {
   const [posts, setPosts] = useState<ActivityPost[]>([]);
+  const [loadingPosts, setLoadingPosts] = useState<boolean>(true);
   const [lightbox, setLightbox] = useState<LightboxState | null>(null);
 
   useEffect(() => {
-    try {
-      const raw = window.localStorage.getItem(STORAGE_KEY);
-      if (!raw) {
-        setPosts([]);
-        return;
+    let active = true;
+
+    async function loadActivities() {
+      setLoadingPosts(true);
+      try {
+        const res = await fetch('/api/activities', { cache: 'no-store' });
+        if (res.ok) {
+          const data = await res.json();
+          if (active && Array.isArray(data.activities)) {
+            setPosts(data.activities);
+            try {
+              window.localStorage.setItem(STORAGE_KEY, JSON.stringify(data.activities));
+            } catch {
+              // Ignore storage quota errors
+            }
+            setLoadingPosts(false);
+            return;
+          }
+        }
+      } catch {
+        // Fallback to localStorage below if offline or API unavailable
       }
-      const parsed = JSON.parse(raw);
-      setPosts(Array.isArray(parsed) ? parsed : []);
-    } catch {
-      setPosts([]);
+
+      try {
+        const raw = window.localStorage.getItem(STORAGE_KEY);
+        const parsed = raw ? JSON.parse(raw) : [];
+        if (active) {
+          setPosts(Array.isArray(parsed) ? parsed : []);
+        }
+      } catch {
+        if (active) setPosts([]);
+      } finally {
+        if (active) setLoadingPosts(false);
+      }
     }
+
+    loadActivities();
+
+    return () => {
+      active = false;
+    };
   }, []);
 
   useEffect(() => {
@@ -275,12 +317,13 @@ export default function Home() {
     post: ActivityPost
   ) => {
     if (!photos.length) return;
+    const formatted = formatDateLabel(post.updatedAt || post.createdAt);
     setLightbox({
       photos,
       index,
       caption: post.caption || '',
       author: post.author || 'PDMU Admin',
-      dateLabel: post.updatedAt ? `Updated ${post.updatedAt}` : post.createdAt,
+      dateLabel: post.updatedAt ? `Updated ${formatted}` : formatted,
     });
   };
 
@@ -420,7 +463,22 @@ export default function Home() {
             </Link>
           </div>
 
-          {posts.length === 0 ? (
+          {loadingPosts ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+              {[0, 1, 2].map((skeleton) => (
+                <div
+                  key={skeleton}
+                  className="rounded-2xl border border-slate-200 bg-white overflow-hidden animate-pulse"
+                >
+                  <div className="aspect-square w-full bg-slate-200" />
+                  <div className="p-4 space-y-2.5">
+                    <div className="h-4 bg-slate-200 rounded w-5/6" />
+                    <div className="h-4 bg-slate-200 rounded w-2/3" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : posts.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-6 text-center">
               <p className="text-sm font-semibold text-slate-700">
                 No recent activity posts yet.
@@ -433,6 +491,7 @@ export default function Home() {
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
               {posts.map((post) => {
                 const postPhotos = getPostPhotos(post);
+                const formattedDate = formatDateLabel(post.updatedAt || post.createdAt);
 
                 return (
                   <article
@@ -453,7 +512,9 @@ export default function Home() {
                         <span className="font-bold text-blue-950">
                           {post.author || 'PDMU Admin'}
                         </span>
-                        <span>{post.updatedAt ? `Updated ${post.updatedAt}` : post.createdAt}</span>
+                        <span>
+                          {post.updatedAt ? `Updated ${formattedDate}` : formattedDate}
+                        </span>
                       </div>
                     </div>
                   </article>
