@@ -184,6 +184,7 @@ export default function TeamAccessWorkspacePage() {
 
   const [selectedProvince, setSelectedProvince] = useState('All');
   const [selectedMunicipality, setSelectedMunicipality] = useState('All');
+  const [selectedProgram, setSelectedProgram] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
 
   const [gapsPage, setGapsPage] = useState(1);
@@ -263,6 +264,12 @@ export default function TeamAccessWorkspacePage() {
     );
   }, [activeUser]);
 
+  const resetPages = () => {
+    setGapsPage(1);
+    setLguPage(1);
+    setProjectsPage(1);
+  };
+
   const handleLoginSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const cleanUsername = loginUsername.trim().toLowerCase();
@@ -291,9 +298,8 @@ export default function TeamAccessWorkspacePage() {
     setActiveUser(matched);
     setSelectedProvince('All');
     setSelectedMunicipality('All');
-    setGapsPage(1);
-    setLguPage(1);
-    setProjectsPage(1);
+    setSelectedProgram('All');
+    resetPages();
   };
 
   const focalScopedRows = useMemo(() => {
@@ -331,9 +337,20 @@ export default function TeamAccessWorkspacePage() {
     return Array.from(set).sort();
   }, [focalScopedRows, selectedProvince, colIndex]);
 
+  const programOptions = useMemo(() => {
+    const progIdx = colIndex['program'];
+    if (progIdx === undefined) return [];
+    const set = new Set<string>();
+    focalScopedRows.forEach((r) => {
+      if (r[progIdx]) set.add(r[progIdx].trim());
+    });
+    return Array.from(set).sort();
+  }, [focalScopedRows, colIndex]);
+
   const filteredRows = useMemo(() => {
     const pIdx = colIndex['province'];
     const mIdx = colIndex['city/municipality'];
+    const progIdx = colIndex['program'];
     const q = searchQuery.trim().toLowerCase();
 
     return focalScopedRows.filter((r) => {
@@ -351,12 +368,26 @@ export default function TeamAccessWorkspacePage() {
       ) {
         return false;
       }
+      if (
+        selectedProgram !== 'All' &&
+        progIdx !== undefined &&
+        (r[progIdx] ?? '').trim() !== selectedProgram
+      ) {
+        return false;
+      }
       if (q && !r.some((cell) => cell.toLowerCase().includes(q))) {
         return false;
       }
       return true;
     });
-  }, [focalScopedRows, selectedProvince, selectedMunicipality, searchQuery, colIndex]);
+  }, [
+    focalScopedRows,
+    selectedProvince,
+    selectedMunicipality,
+    selectedProgram,
+    searchQuery,
+    colIndex,
+  ]);
 
   const projectItems = useMemo(() => {
     const faKey =
@@ -403,6 +434,7 @@ export default function TeamAccessWorkspacePage() {
           ]
         ) || 'Untitled Project';
 
+      const program = pickFirstValue(row, colIndex, ['program']) || 'Unspecified Program';
       const municipality =
         pickFirstValue(row, colIndex, ['city/municipality', 'municipality', 'lgu']) ||
         'Unspecified LGU';
@@ -418,6 +450,7 @@ export default function TeamAccessWorkspacePage() {
         index,
         code,
         title,
+        program,
         municipality,
         province,
         status,
@@ -550,7 +583,7 @@ export default function TeamAccessWorkspacePage() {
     };
   }, [filteredRows, gaps, colIndex]);
 
-  const scopeLabel =
+  const baseAreaLabel =
     selectedMunicipality !== 'All'
       ? `${selectedMunicipality}${selectedProvince !== 'All' ? `, ${selectedProvince}` : ''}`
       : selectedProvince !== 'All'
@@ -558,6 +591,9 @@ export default function TeamAccessWorkspacePage() {
       : activeUser?.assignedProvinces.length
       ? activeUser.assignedProvinces.join(', ')
       : 'Caraga Region XIII (All Provinces)';
+
+  const scopeLabel =
+    selectedProgram !== 'All' ? `${baseAreaLabel} • ${selectedProgram}` : baseAreaLabel;
 
   const plainExecutiveSummary = useMemo(() => {
     const lines = [
@@ -598,12 +634,12 @@ export default function TeamAccessWorkspacePage() {
     }
   };
 
-  const handleResetProvinceSelection = () => {
+  const handleResetAllFilters = () => {
     setSelectedProvince('All');
     setSelectedMunicipality('All');
-    setGapsPage(1);
-    setLguPage(1);
-    setProjectsPage(1);
+    setSelectedProgram('All');
+    setSearchQuery('');
+    resetPages();
   };
 
   return (
@@ -659,11 +695,7 @@ export default function TeamAccessWorkspacePage() {
                   setActiveUser(null);
                   setAccessCode('');
                   setLoginError(null);
-                  setSelectedProvince('All');
-                  setSelectedMunicipality('All');
-                  setGapsPage(1);
-                  setLguPage(1);
-                  setProjectsPage(1);
+                  handleResetAllFilters();
                   setShowExecSummary(false);
                 }}
                 className="text-xs font-bold text-[#061534] hover:underline"
@@ -693,7 +725,7 @@ export default function TeamAccessWorkspacePage() {
             Provincial Focal Dashboard &amp; MLGOO/Mayor Brief
           </h1>
           <p className="text-sm text-slate-200 mt-1.5">
-            Restricted to authorized PDMU focal accounts. Area-of-responsibility tracking per municipality, project gap detection, and 1-click executive summary.
+            Restricted to authorized PDMU focal accounts. Area-of-responsibility tracking per municipality and program, project gap detection, and 1-click executive summary.
           </p>
         </div>
 
@@ -738,7 +770,7 @@ export default function TeamAccessWorkspacePage() {
                   Streamlined Focal Monitoring &amp; LGU Briefings
                 </h2>
                 <p className="text-xs sm:text-sm text-blue-100/90 mt-3 leading-relaxed">
-                  Monitor municipal project accomplishments, detect reporting gaps, and generate print-ready executive briefs for MLGOOs and Local Chief Executives.
+                  Monitor municipal project accomplishments per program, detect reporting gaps, and generate print-ready executive briefs for MLGOOs and Local Chief Executives.
                 </p>
               </div>
 
@@ -746,7 +778,7 @@ export default function TeamAccessWorkspacePage() {
                 <div className="bg-white/5 rounded-2xl p-3 border border-white/10">
                   <p className="font-black text-amber-400 text-sm">Regional &amp; 5 Prov.</p>
                   <p className="text-[11px] text-blue-100/80 mt-0.5">
-                    Scoped area access &amp; full regional filter
+                    Scoped area access &amp; program filter
                   </p>
                 </div>
                 <div className="bg-white/5 rounded-2xl p-3 border border-white/10">
@@ -848,13 +880,15 @@ export default function TeamAccessWorkspacePage() {
               </div>
 
               <div className="flex flex-wrap items-center gap-2.5">
-                {(selectedProvince !== 'All' || selectedMunicipality !== 'All') && (
+                {(selectedProvince !== 'All' ||
+                  selectedMunicipality !== 'All' ||
+                  selectedProgram !== 'All') && (
                   <button
                     type="button"
-                    onClick={handleResetProvinceSelection}
+                    onClick={handleResetAllFilters}
                     className="bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 text-xs font-bold px-3.5 py-2.5 rounded-xl transition"
                   >
-                    ↺ All Provinces
+                    ↺ All Provinces &amp; Programs
                   </button>
                 )}
 
@@ -865,7 +899,7 @@ export default function TeamAccessWorkspacePage() {
                 >
                   {showExecSummary
                     ? 'Hide Executive Summary'
-                    : `⚡ 1-Click Executive Summary (${selectedProvince !== 'All' ? selectedProvince : 'MLGOO / Mayor'})`}
+                    : `⚡ 1-Click Executive Summary (${selectedProgram !== 'All' ? selectedProgram : selectedProvince !== 'All' ? selectedProvince : 'MLGOO / Mayor'})`}
                 </button>
               </div>
             </div>
@@ -926,7 +960,7 @@ export default function TeamAccessWorkspacePage() {
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-slate-50 border border-slate-200 rounded-xl p-4 mb-6 text-xs">
                   <div>
                     <span className="block font-bold uppercase text-[10px] text-slate-500">
-                      Area / LGU Scope
+                      Area / Program Scope
                     </span>
                     <span className="font-extrabold text-slate-900 text-sm">{scopeLabel}</span>
                   </div>
@@ -1130,9 +1164,7 @@ export default function TeamAccessWorkspacePage() {
                       onClick={() => {
                         setSelectedProvince('All');
                         setSelectedMunicipality('All');
-                        setGapsPage(1);
-                        setLguPage(1);
-                        setProjectsPage(1);
+                        resetPages();
                       }}
                       className={`px-3.5 py-1.5 rounded-xl text-xs font-extrabold border transition ${
                         selectedProvince === 'All'
@@ -1152,9 +1184,7 @@ export default function TeamAccessWorkspacePage() {
                           onClick={() => {
                             setSelectedProvince(prov);
                             setSelectedMunicipality('All');
-                            setGapsPage(1);
-                            setLguPage(1);
-                            setProjectsPage(1);
+                            resetPages();
                           }}
                           className={`px-3.5 py-1.5 rounded-xl text-xs font-bold border transition ${
                             active
@@ -1170,15 +1200,58 @@ export default function TeamAccessWorkspacePage() {
                 </div>
               )}
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              {programOptions.length > 0 && (
+                <div className="mb-4 pb-3 border-b border-slate-100">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-2">
+                    Filter per Program:
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedProgram('All');
+                        resetPages();
+                      }}
+                      className={`px-3.5 py-1.5 rounded-xl text-xs font-extrabold border transition ${
+                        selectedProgram === 'All'
+                          ? 'bg-[#061534] text-white border-[#061534]'
+                          : 'bg-slate-50 text-slate-700 border-slate-300 hover:border-[#061534]'
+                      }`}
+                    >
+                      All Programs ({programOptions.length})
+                    </button>
+
+                    {programOptions.map((prog) => {
+                      const active = selectedProgram === prog;
+                      return (
+                        <button
+                          key={prog}
+                          type="button"
+                          onClick={() => {
+                            setSelectedProgram(active ? 'All' : prog);
+                            resetPages();
+                          }}
+                          className={`px-3.5 py-1.5 rounded-xl text-xs font-bold border transition ${
+                            active
+                              ? 'bg-amber-500 text-slate-950 border-amber-500 font-black'
+                              : 'bg-white text-slate-800 border-slate-300 hover:border-[#061534] hover:bg-blue-50/40'
+                          }`}
+                        >
+                          {prog}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
                 <select
                   value={selectedProvince}
                   onChange={(e) => {
                     setSelectedProvince(e.target.value);
                     setSelectedMunicipality('All');
-                    setGapsPage(1);
-                    setLguPage(1);
-                    setProjectsPage(1);
+                    resetPages();
                   }}
                   className="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs bg-white text-slate-900"
                 >
@@ -1194,9 +1267,7 @@ export default function TeamAccessWorkspacePage() {
                   value={selectedMunicipality}
                   onChange={(e) => {
                     setSelectedMunicipality(e.target.value);
-                    setGapsPage(1);
-                    setLguPage(1);
-                    setProjectsPage(1);
+                    resetPages();
                   }}
                   className="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs bg-white text-slate-900"
                 >
@@ -1208,21 +1279,38 @@ export default function TeamAccessWorkspacePage() {
                   ))}
                 </select>
 
+                <select
+                  value={selectedProgram}
+                  onChange={(e) => {
+                    setSelectedProgram(e.target.value);
+                    resetPages();
+                  }}
+                  className="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs bg-white text-slate-900"
+                >
+                  <option value="All">All Programs</option>
+                  {programOptions.map((prog) => (
+                    <option key={prog} value={prog}>
+                      {prog}
+                    </option>
+                  ))}
+                </select>
+
                 <input
                   type="text"
                   value={searchQuery}
                   onChange={(e) => {
                     setSearchQuery(e.target.value);
-                    setGapsPage(1);
-                    setLguPage(1);
-                    setProjectsPage(1);
+                    resetPages();
                   }}
-                  placeholder="Search project code, title, status..."
+                  placeholder="Search project code, title, program, status..."
                   className="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs bg-white text-slate-900 lg:col-span-2"
                 />
               </div>
 
-              {(selectedProvince !== 'All' || selectedMunicipality !== 'All' || searchQuery) && (
+              {(selectedProvince !== 'All' ||
+                selectedMunicipality !== 'All' ||
+                selectedProgram !== 'All' ||
+                searchQuery) && (
                 <div className="mt-3 pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs">
                   <span className="text-slate-600">
                     Active Filter: <strong className="text-slate-900">{scopeLabel}</strong>
@@ -1230,10 +1318,7 @@ export default function TeamAccessWorkspacePage() {
                   </span>
                   <button
                     type="button"
-                    onClick={() => {
-                      handleResetProvinceSelection();
-                      setSearchQuery('');
-                    }}
+                    onClick={handleResetAllFilters}
                     className="font-bold text-blue-800 hover:underline"
                   >
                     Back to All Provinces &amp; Reset Filters
@@ -1259,13 +1344,15 @@ export default function TeamAccessWorkspacePage() {
                       Page {safeLguPage} of {totalLguPages}
                     </span>
                   )}
-                  {(selectedProvince !== 'All' || selectedMunicipality !== 'All') && (
+                  {(selectedProvince !== 'All' ||
+                    selectedMunicipality !== 'All' ||
+                    selectedProgram !== 'All') && (
                     <button
                       type="button"
-                      onClick={handleResetProvinceSelection}
+                      onClick={handleResetAllFilters}
                       className="text-xs font-extrabold text-blue-900 hover:underline"
                     >
-                      Back to All Provinces
+                      Reset Scope
                     </button>
                   )}
                 </div>
@@ -1280,9 +1367,7 @@ export default function TeamAccessWorkspacePage() {
                       type="button"
                       onClick={() => {
                         setSelectedMunicipality(isSelected ? 'All' : item.municipality);
-                        setGapsPage(1);
-                        setLguPage(1);
-                        setProjectsPage(1);
+                        resetPages();
                       }}
                       className={`text-left rounded-2xl border-2 p-4 shadow-sm transition-all cursor-pointer ${
                         isSelected
@@ -1375,7 +1460,10 @@ export default function TeamAccessWorkspacePage() {
             </div>
 
             {/* 2. Project List Below When a Municipality or Filter Is Active */}
-            {(selectedMunicipality !== 'All' || selectedProvince !== 'All' || searchQuery.trim() !== '') && (
+            {(selectedMunicipality !== 'All' ||
+              selectedProvince !== 'All' ||
+              selectedProgram !== 'All' ||
+              searchQuery.trim() !== '') && (
               <div className="no-print w-full bg-white border-2 border-slate-200 rounded-2xl p-4 sm:p-6 shadow-md">
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
                   <div>
@@ -1383,7 +1471,7 @@ export default function TeamAccessWorkspacePage() {
                       Project List — {scopeLabel} ({projectItems.length} Projects)
                     </h3>
                     <p className="text-xs text-slate-500">
-                      Showing projects directly for the selected municipality or filter.
+                      Showing projects directly for the selected municipality, program, or filter.
                     </p>
                   </div>
                   {selectedMunicipality !== 'All' && (
@@ -1411,12 +1499,13 @@ export default function TeamAccessWorkspacePage() {
                         <thead className="bg-slate-100 text-slate-800 border-b border-slate-200">
                           <tr>
                             <th className="py-2.5 px-2.5 font-bold w-10">#</th>
-                            <th className="py-2.5 px-2.5 font-bold w-[17%]">Project Code</th>
-                            <th className="py-2.5 px-2.5 font-bold w-[27%]">Project Title</th>
-                            <th className="py-2.5 px-2.5 font-bold w-[16%]">Municipality / Province</th>
-                            <th className="py-2.5 px-2.5 font-bold w-[12%]">Status</th>
-                            <th className="py-2.5 px-2.5 font-bold w-[13%]">National Subsidy</th>
-                            <th className="py-2.5 px-2.5 font-bold w-[14%]">FA2</th>
+                            <th className="py-2.5 px-2.5 font-bold w-[16%]">Project Code</th>
+                            <th className="py-2.5 px-2.5 font-bold w-[24%]">Project Title</th>
+                            <th className="py-2.5 px-2.5 font-bold w-[14%]">Program</th>
+                            <th className="py-2.5 px-2.5 font-bold w-[15%]">Municipality / Province</th>
+                            <th className="py-2.5 px-2.5 font-bold w-[10%]">Status</th>
+                            <th className="py-2.5 px-2.5 font-bold w-[10%]">National Subsidy</th>
+                            <th className="py-2.5 px-2.5 font-bold w-[11%]">FA2</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-200">
@@ -1435,6 +1524,9 @@ export default function TeamAccessWorkspacePage() {
                                 </td>
                                 <td className="py-2.5 px-2.5 text-slate-800 break-words">
                                   {proj.title}
+                                </td>
+                                <td className="py-2.5 px-2.5 font-semibold text-slate-700 break-words">
+                                  {proj.program}
                                 </td>
                                 <td className="py-2.5 px-2.5 text-slate-700">
                                   <span className="block font-semibold">{proj.municipality}</span>
