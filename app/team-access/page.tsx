@@ -60,6 +60,14 @@ function formatPeso(val: number): string {
   return '₱' + val.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
+function decodeHtmlEntities(text: string): string {
+  return text
+    .replace(/&#039;/g, "'")
+    .replace(/&apos;/g, "'")
+    .replace(/&quot;/g, '"')
+    .replace(/&amp;/g, '&');
+}
+
 function formatEnglishIssue(rawIssue: string): string {
   const lower = rawIssue.toLowerCase();
   if (lower.includes('walay status')) return 'Missing Project Status';
@@ -88,6 +96,7 @@ export default function TeamAccessWorkspacePage() {
   const [showExecSummary, setShowExecSummary] = useState(false);
   const [copiedSummary, setCopiedSummary] = useState(false);
   const [generatedDate, setGeneratedDate] = useState('');
+  const [logoError, setLogoError] = useState(false);
 
   useEffect(() => {
     setGeneratedDate(
@@ -303,6 +312,7 @@ export default function TeamAccessWorkspacePage() {
     const rawGaps = detectProjectGaps(headers, filteredRows, normalizeHeader);
     return rawGaps.map((g) => ({
       ...g,
+      title: decodeHtmlEntities(g.title),
       issues: g.issues.map(formatEnglishIssue),
     }));
   }, [headers, filteredRows]);
@@ -399,7 +409,7 @@ export default function TeamAccessWorkspacePage() {
         @media print {
           @page {
             size: A4 portrait;
-            margin: 14mm;
+            margin: 12mm;
           }
           body {
             background: #ffffff !important;
@@ -414,7 +424,7 @@ export default function TeamAccessWorkspacePage() {
             box-shadow: none !important;
             border: 1px solid #cbd5e1 !important;
             border-radius: 0 !important;
-            padding: 0 !important;
+            padding: 16px !important;
             margin: 0 !important;
             width: 100% !important;
             max-width: 100% !important;
@@ -575,8 +585,8 @@ export default function TeamAccessWorkspacePage() {
 
             {showExecSummary && (
               <section className="print-brief-sheet w-full bg-white border border-slate-300 rounded-2xl p-6 sm:p-8 mb-6 shadow-md">
-                <div className="border-b-2 border-blue-950 pb-4 mb-5 flex flex-wrap items-start justify-between gap-4">
-                  <div>
+                <div className="border-b-2 border-blue-950 pb-4 mb-5 flex items-start justify-between gap-4">
+                  <div className="min-w-0 flex-1">
                     <p className="text-[11px] font-bold uppercase tracking-widest text-blue-900">
                       Department of the Interior and Local Government • Region XIII (Caraga)
                     </p>
@@ -586,23 +596,43 @@ export default function TeamAccessWorkspacePage() {
                     <h3 className="text-xl sm:text-2xl font-black text-blue-950 mt-2">
                       Executive Summary Brief for MLGOO / Local Chief Executive
                     </h3>
+
+                    <div className="no-print flex flex-wrap items-center gap-2 mt-4">
+                      <button
+                        type="button"
+                        onClick={handleCopySummary}
+                        className="bg-blue-950 hover:bg-blue-900 text-white text-xs font-bold px-3.5 py-2 rounded-xl transition"
+                      >
+                        {copiedSummary ? '✓ Copied Brief' : 'Copy Summary'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => window.print()}
+                        className="bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold px-3.5 py-2 rounded-xl transition"
+                      >
+                        🖨 Print Formal Brief
+                      </button>
+                    </div>
                   </div>
 
-                  <div className="no-print flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={handleCopySummary}
-                      className="bg-blue-950 hover:bg-blue-900 text-white text-xs font-bold px-3.5 py-2 rounded-xl transition"
-                    >
-                      {copiedSummary ? '✓ Copied Brief' : 'Copy Summary'}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => window.print()}
-                      className="bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold px-3.5 py-2 rounded-xl transition"
-                    >
-                      🖨 Print Formal Brief
-                    </button>
+                  <div className="shrink-0 flex flex-col items-center">
+                    {!logoError ? (
+                      <img
+                        src="/logo/dilg-logo.png"
+                        alt="DILG Official Logo"
+                        onError={() => setLogoError(true)}
+                        className="h-16 w-16 sm:h-20 sm:w-20 object-contain"
+                      />
+                    ) : (
+                      <div className="h-16 w-16 sm:h-20 sm:w-20 rounded-full border-2 border-blue-950 bg-slate-50 flex flex-col items-center justify-center text-center p-1">
+                        <span className="text-[10px] font-black text-blue-950 leading-tight">
+                          DILG XIII
+                        </span>
+                        <span className="text-[9px] font-bold text-slate-600 leading-tight">
+                          PDMU
+                        </span>
+                      </div>
+                    )}
                   </div>
                 </div>
 
@@ -637,28 +667,28 @@ export default function TeamAccessWorkspacePage() {
                     <table className="w-full text-left border-collapse text-xs">
                       <thead className="bg-slate-100 text-slate-800 border-b border-slate-200">
                         <tr>
-                          <th className="py-2.5 px-3.5 font-bold">Total Projects</th>
-                          <th className="py-2.5 px-3.5 font-bold">Completed</th>
-                          <th className="py-2.5 px-3.5 font-bold">On-Going</th>
-                          <th className="py-2.5 px-3.5 font-bold">National Subsidy</th>
-                          <th className="py-2.5 px-3.5 font-bold">Financial Accomplishment (FA2)</th>
-                          <th className="py-2.5 px-3.5 font-bold">Projects with Gaps</th>
+                          <th className="py-2.5 px-3 font-bold">Total Projects</th>
+                          <th className="py-2.5 px-3 font-bold">Completed</th>
+                          <th className="py-2.5 px-3 font-bold">On-Going</th>
+                          <th className="py-2.5 px-3 font-bold">National Subsidy</th>
+                          <th className="py-2.5 px-3 font-bold">Financial Accomplishment (FA2)</th>
+                          <th className="py-2.5 px-3 font-bold">Projects with Gaps</th>
                         </tr>
                       </thead>
                       <tbody>
                         <tr className="font-semibold text-slate-900">
-                          <td className="py-3 px-3.5 font-black">{summaryStats.totalProjects}</td>
-                          <td className="py-3 px-3.5 text-emerald-700 font-bold">
+                          <td className="py-3 px-3 font-black">{summaryStats.totalProjects}</td>
+                          <td className="py-3 px-3 text-emerald-700 font-bold">
                             {summaryStats.completed} ({summaryStats.completionRate}%)
                           </td>
-                          <td className="py-3 px-3.5 text-sky-700 font-bold">
+                          <td className="py-3 px-3 text-sky-700 font-bold">
                             {summaryStats.ongoing}
                           </td>
-                          <td className="py-3 px-3.5">{formatPeso(summaryStats.totalSubsidy)}</td>
-                          <td className="py-3 px-3.5 text-blue-950 font-bold">
+                          <td className="py-3 px-3">{formatPeso(summaryStats.totalSubsidy)}</td>
+                          <td className="py-3 px-3 text-blue-950 font-bold">
                             {formatPeso(summaryStats.totalFa)} ({summaryStats.utilizationRate}%)
                           </td>
-                          <td className="py-3 px-3.5 text-rose-700 font-extrabold">
+                          <td className="py-3 px-3 text-rose-700 font-extrabold">
                             {summaryStats.gapCount}
                           </td>
                         </tr>
@@ -681,29 +711,29 @@ export default function TeamAccessWorkspacePage() {
                       <table className="w-full text-left border-collapse text-xs">
                         <thead className="bg-slate-100 text-slate-800 border-b border-slate-200">
                           <tr>
-                            <th className="py-2.5 px-3 font-bold w-10">#</th>
-                            <th className="py-2.5 px-3 font-bold">Project Code &amp; Title</th>
-                            <th className="py-2.5 px-3 font-bold">LGU / Province</th>
-                            <th className="py-2.5 px-3 font-bold">Status</th>
-                            <th className="py-2.5 px-3 font-bold">Gaps / Action Required</th>
+                            <th className="py-2.5 px-2.5 font-bold w-9">#</th>
+                            <th className="py-2.5 px-2.5 font-bold w-[30%]">Project Code &amp; Title</th>
+                            <th className="py-2.5 px-2.5 font-bold w-[18%]">LGU / Province</th>
+                            <th className="py-2.5 px-2.5 font-bold w-[14%]">Status</th>
+                            <th className="py-2.5 px-2.5 font-bold w-[32%]">Gaps / Action Required</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-200">
                           {gaps.map((g, idx) => (
                             <tr key={`${g.code}-${idx}`} className="print-gap-row align-top hover:bg-slate-50">
-                              <td className="py-2.5 px-3 font-semibold text-slate-500">{idx + 1}</td>
-                              <td className="py-2.5 px-3">
+                              <td className="py-2.5 px-2.5 font-semibold text-slate-500">{idx + 1}</td>
+                              <td className="py-2.5 px-2.5">
                                 <span className="block font-bold text-blue-950">{g.code}</span>
-                                <span className="text-slate-800">{g.title}</span>
+                                <span className="text-slate-800 break-words">{g.title}</span>
                               </td>
-                              <td className="py-2.5 px-3 text-slate-700 whitespace-nowrap">
+                              <td className="py-2.5 px-2.5 text-slate-700">
                                 <span className="block font-semibold">{g.municipality}</span>
                                 <span className="text-[11px] text-slate-500">{g.province}</span>
                               </td>
-                              <td className="py-2.5 px-3 font-semibold text-slate-800 whitespace-nowrap">
+                              <td className="py-2.5 px-2.5 font-semibold text-slate-800">
                                 {g.status}
                               </td>
-                              <td className="py-2.5 px-3 text-rose-700 font-medium">
+                              <td className="py-2.5 px-2.5 text-rose-700 font-medium break-words">
                                 {g.issues.join(' • ')}
                               </td>
                             </tr>
