@@ -14,6 +14,14 @@ interface ActivityPost {
   updatedAt?: string;
 }
 
+interface LightboxState {
+  photos: string[];
+  index: number;
+  caption: string;
+  author: string;
+  dateLabel: string;
+}
+
 const STORAGE_KEY = 'pdmu_recent_activities_v1';
 
 const quickLinks = [
@@ -60,9 +68,11 @@ function getPostPhotos(post: ActivityPost): string[] {
 function FacebookPhotoCollage({
   photos,
   altText,
+  onPhotoClick,
 }: {
   photos: string[];
   altText: string;
+  onPhotoClick: (index: number) => void;
 }) {
   if (!photos || photos.length === 0) return null;
 
@@ -72,11 +82,17 @@ function FacebookPhotoCollage({
   if (count === 1) {
     return (
       <div className="aspect-video w-full bg-slate-100 overflow-hidden border-b border-slate-200">
-        <img
-          src={photos[0]}
-          alt={`${altText} - Photo 1`}
-          className="w-full h-full object-cover"
-        />
+        <button
+          type="button"
+          onClick={() => onPhotoClick(0)}
+          className="w-full h-full block cursor-pointer focus:outline-none"
+        >
+          <img
+            src={photos[0]}
+            alt={`${altText} - Photo 1`}
+            className="w-full h-full object-cover hover:scale-[1.01] transition"
+          />
+        </button>
       </div>
     );
   }
@@ -85,20 +101,28 @@ function FacebookPhotoCollage({
   if (count === 2) {
     return (
       <div className="aspect-video w-full grid grid-cols-2 gap-0.5 bg-slate-200 overflow-hidden border-b border-slate-200">
-        <div className="w-full h-full overflow-hidden bg-slate-100">
+        <button
+          type="button"
+          onClick={() => onPhotoClick(0)}
+          className="w-full h-full overflow-hidden bg-slate-100 block cursor-pointer focus:outline-none"
+        >
           <img
             src={photos[0]}
             alt={`${altText} - Photo 1`}
-            className="w-full h-full object-cover"
+            className="w-full h-full object-cover hover:scale-[1.02] transition"
           />
-        </div>
-        <div className="w-full h-full overflow-hidden bg-slate-100">
+        </button>
+        <button
+          type="button"
+          onClick={() => onPhotoClick(1)}
+          className="w-full h-full overflow-hidden bg-slate-100 block cursor-pointer focus:outline-none"
+        >
           <img
             src={photos[1]}
             alt={`${altText} - Photo 2`}
-            className="w-full h-full object-cover"
+            className="w-full h-full object-cover hover:scale-[1.02] transition"
           />
-        </div>
+        </button>
       </div>
     );
   }
@@ -107,28 +131,40 @@ function FacebookPhotoCollage({
   if (count === 3) {
     return (
       <div className="aspect-video w-full grid grid-cols-3 gap-0.5 bg-slate-200 overflow-hidden border-b border-slate-200">
-        <div className="col-span-2 h-full overflow-hidden bg-slate-100">
+        <button
+          type="button"
+          onClick={() => onPhotoClick(0)}
+          className="col-span-2 h-full overflow-hidden bg-slate-100 block cursor-pointer focus:outline-none"
+        >
           <img
             src={photos[0]}
             alt={`${altText} - Photo 1`}
-            className="w-full h-full object-cover"
+            className="w-full h-full object-cover hover:scale-[1.02] transition"
           />
-        </div>
+        </button>
         <div className="grid grid-rows-2 gap-0.5 h-full">
-          <div className="w-full h-full overflow-hidden bg-slate-100">
+          <button
+            type="button"
+            onClick={() => onPhotoClick(1)}
+            className="w-full h-full overflow-hidden bg-slate-100 block cursor-pointer focus:outline-none"
+          >
             <img
               src={photos[1]}
               alt={`${altText} - Photo 2`}
-              className="w-full h-full object-cover"
+              className="w-full h-full object-cover hover:scale-[1.02] transition"
             />
-          </div>
-          <div className="w-full h-full overflow-hidden bg-slate-100">
+          </button>
+          <button
+            type="button"
+            onClick={() => onPhotoClick(2)}
+            className="w-full h-full overflow-hidden bg-slate-100 block cursor-pointer focus:outline-none"
+          >
             <img
               src={photos[2]}
               alt={`${altText} - Photo 3`}
-              className="w-full h-full object-cover"
+              className="w-full h-full object-cover hover:scale-[1.02] transition"
             />
-          </div>
+          </button>
         </div>
       </div>
     );
@@ -139,28 +175,40 @@ function FacebookPhotoCollage({
 
   return (
     <div className="aspect-video w-full grid grid-cols-3 gap-0.5 bg-slate-200 overflow-hidden border-b border-slate-200">
-      <div className="col-span-2 h-full overflow-hidden bg-slate-100">
+      <button
+        type="button"
+        onClick={() => onPhotoClick(0)}
+        className="col-span-2 h-full overflow-hidden bg-slate-100 block cursor-pointer focus:outline-none"
+      >
         <img
           src={photos[0]}
           alt={`${altText} - Photo 1`}
-          className="w-full h-full object-cover"
+          className="w-full h-full object-cover hover:scale-[1.02] transition"
         />
-      </div>
+      </button>
 
       <div className="grid grid-rows-2 gap-0.5 h-full">
-        <div className="w-full h-full overflow-hidden bg-slate-100">
+        <button
+          type="button"
+          onClick={() => onPhotoClick(1)}
+          className="w-full h-full overflow-hidden bg-slate-100 block cursor-pointer focus:outline-none"
+        >
           <img
             src={photos[1]}
             alt={`${altText} - Photo 2`}
-            className="w-full h-full object-cover"
+            className="w-full h-full object-cover hover:scale-[1.02] transition"
           />
-        </div>
+        </button>
 
-        <div className="relative w-full h-full overflow-hidden bg-slate-100">
+        <button
+          type="button"
+          onClick={() => onPhotoClick(2)}
+          className="relative w-full h-full overflow-hidden bg-slate-100 block cursor-pointer focus:outline-none"
+        >
           <img
             src={photos[2]}
             alt={`${altText} - Photo 3`}
-            className="w-full h-full object-cover"
+            className="w-full h-full object-cover hover:scale-[1.02] transition"
           />
           {remainingCount > 0 && (
             <div className="absolute inset-0 bg-slate-950/65 flex items-center justify-center">
@@ -169,7 +217,7 @@ function FacebookPhotoCollage({
               </span>
             </div>
           )}
-        </div>
+        </button>
       </div>
     </div>
   );
@@ -177,6 +225,7 @@ function FacebookPhotoCollage({
 
 export default function Home() {
   const [posts, setPosts] = useState<ActivityPost[]>([]);
+  const [lightbox, setLightbox] = useState<LightboxState | null>(null);
 
   useEffect(() => {
     try {
@@ -191,6 +240,68 @@ export default function Home() {
       setPosts([]);
     }
   }, []);
+
+  useEffect(() => {
+    if (!lightbox) return;
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setLightbox(null);
+      } else if (e.key === 'ArrowRight') {
+        setLightbox((prev) =>
+          prev
+            ? { ...prev, index: (prev.index + 1) % prev.photos.length }
+            : null
+        );
+      } else if (e.key === 'ArrowLeft') {
+        setLightbox((prev) =>
+          prev
+            ? {
+                ...prev,
+                index: (prev.index - 1 + prev.photos.length) % prev.photos.length,
+              }
+            : null
+        );
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [lightbox]);
+
+  const openLightbox = (
+    photos: string[],
+    index: number,
+    post: ActivityPost
+  ) => {
+    if (!photos.length) return;
+    setLightbox({
+      photos,
+      index,
+      caption: post.caption || '',
+      author: post.author || 'PDMU Admin',
+      dateLabel: post.updatedAt ? `Updated ${post.updatedAt}` : post.createdAt,
+    });
+  };
+
+  const goNextPhoto = (e?: React.MouseEvent) => {
+    e?.stopPropagation();
+    setLightbox((prev) =>
+      prev ? { ...prev, index: (prev.index + 1) % prev.photos.length } : null
+    );
+  };
+
+  const goPrevPhoto = (e?: React.MouseEvent) => {
+    e?.stopPropagation();
+    setLightbox((prev) =>
+      prev
+        ? {
+            ...prev,
+            index: (prev.index - 1 + prev.photos.length) % prev.photos.length,
+          }
+        : null
+    );
+  };
 
   return (
     <div className="min-h-screen bg-[#f0f2f5] text-slate-900 flex flex-col">
@@ -331,6 +442,7 @@ export default function Home() {
                     <FacebookPhotoCollage
                       photos={postPhotos}
                       altText={post.caption || 'PDMU Recent Activity'}
+                      onPhotoClick={(idx) => openLightbox(postPhotos, idx, post)}
                     />
 
                     <div className="p-4 flex-1 flex flex-col justify-between">
@@ -351,6 +463,119 @@ export default function Home() {
           )}
         </section>
       </main>
+
+      {/* Facebook-style Lightbox Viewer */}
+      {lightbox && (
+        <div
+          onClick={() => setLightbox(null)}
+          className="fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-xs flex flex-col justify-between p-3 sm:p-6"
+        >
+          {/* Top Bar: Counter & Close */}
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="flex items-center justify-between text-white px-2"
+          >
+            <span className="text-xs sm:text-sm font-bold bg-white/10 px-3 py-1 rounded-full">
+              Photo {lightbox.index + 1} of {lightbox.photos.length}
+            </span>
+            <button
+              type="button"
+              onClick={() => setLightbox(null)}
+              aria-label="Close photo viewer"
+              className="w-9 h-9 rounded-full bg-white/15 hover:bg-white/25 text-white font-bold flex items-center justify-center cursor-pointer transition"
+            >
+              ✕
+            </button>
+          </div>
+
+          {/* Middle: Active Photo + Prev / Next Buttons */}
+          <div className="relative flex-1 flex items-center justify-center my-3 min-h-0">
+            {lightbox.photos.length > 1 && (
+              <button
+                type="button"
+                onClick={goPrevPhoto}
+                aria-label="Previous photo"
+                className="
+                  z-10 w-10 h-10 sm:w-12 sm:h-12 rounded-full
+                  bg-slate-900/80 hover:bg-slate-800 text-white border border-white/20
+                  flex items-center justify-center text-xl font-black
+                  mr-2 sm:mr-4 shrink-0 cursor-pointer transition
+                "
+              >
+                ‹
+              </button>
+            )}
+
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="max-w-5xl max-h-full flex items-center justify-center overflow-hidden rounded-xl"
+            >
+              <img
+                src={lightbox.photos[lightbox.index]}
+                alt={`${lightbox.caption || 'Activity'} photo ${lightbox.index + 1}`}
+                className="max-h-[72vh] w-auto max-w-full object-contain rounded-xl shadow-2xl"
+              />
+            </div>
+
+            {lightbox.photos.length > 1 && (
+              <button
+                type="button"
+                onClick={goNextPhoto}
+                aria-label="Next photo"
+                className="
+                  z-10 w-10 h-10 sm:w-12 sm:h-12 rounded-full
+                  bg-slate-900/80 hover:bg-slate-800 text-white border border-white/20
+                  flex items-center justify-center text-xl font-black
+                  ml-2 sm:ml-4 shrink-0 cursor-pointer transition
+                "
+              >
+                ›
+              </button>
+            )}
+          </div>
+
+          {/* Bottom: Caption, Author & Thumbnails */}
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="max-w-3xl w-full mx-auto bg-slate-900/85 border border-white/10 rounded-2xl p-3 sm:p-4 text-white space-y-2.5"
+          >
+            {lightbox.caption && (
+              <p className="text-xs sm:text-sm text-slate-100 whitespace-pre-line">
+                {lightbox.caption}
+              </p>
+            )}
+            <div className="flex items-center justify-between text-[11px] text-slate-400">
+              <span className="font-bold text-amber-300">{lightbox.author}</span>
+              <span>{lightbox.dateLabel}</span>
+            </div>
+
+            {lightbox.photos.length > 1 && (
+              <div className="flex items-center gap-2 overflow-x-auto pt-1">
+                {lightbox.photos.map((src, idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() =>
+                      setLightbox((prev) => (prev ? { ...prev, index: idx } : null))
+                    }
+                    className={`w-12 h-12 rounded-lg overflow-hidden shrink-0 border-2 cursor-pointer transition ${
+                      idx === lightbox.index
+                        ? 'border-amber-400 opacity-100'
+                        : 'border-transparent opacity-50 hover:opacity-85'
+                    }`}
+                  >
+                    <img
+                      src={src}
+                      alt={`Thumbnail ${idx + 1}`}
+                      className="w-full h-full object-cover"
+                    />
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
       <footer className="bg-slate-900 text-slate-400 text-xs py-5 px-4 text-center border-t border-slate-800">
         PDMU Webportal V.1 • DILG Caraga Region XIII
