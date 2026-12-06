@@ -31,80 +31,121 @@ export default function Page() {
       title="About Us"
       subtitle="Mandate, functions, and regional team of the Project Development and Management Unit in Caraga."
     >
-      {/* Full Width Layout Wrapper */}
       <div className="-mx-4 -my-2 w-[calc(100%+2rem)] max-w-none sm:-mx-6 sm:w-[calc(100%+3rem)] lg:-mx-10 lg:w-[calc(100%+5rem)] px-4 sm:px-6 lg:px-10">
         
-        {/* Leadership Message from the PDMU Head */}
-        <section className="mt-6 w-full overflow-hidden rounded-3xl border border-slate-200/90 bg-white shadow-lg">
-          <div className="grid w-full grid-cols-1 lg:grid-cols-12">
+        {/* Editorial Poster Style Leadership Section */}
+        <section className="mt-6 w-full overflow-hidden rounded-3xl border border-slate-200/90 bg-white shadow-xl">
+          <div className="grid w-full grid-cols-1 lg:grid-cols-12 min-h-[600px]">
             
-            {/* Left Column: Chief Portrait & Designation */}
-            <div className="flex flex-col items-center justify-center border-b border-slate-200 bg-[#061534] p-6 text-center text-white lg:col-span-4 lg:border-b-0 lg:border-r lg:p-10">
-              <div className="mb-5 flex h-60 w-48 items-center justify-center overflow-hidden rounded-2xl border-2 border-amber-400/80 bg-[#0d2558] shadow-md sm:h-72 sm:w-56">
+            {/* Left Column: Big Typography Quote & Full Official Message */}
+            <div className="lg:col-span-7 p-8 sm:p-12 lg:p-14 flex flex-col justify-between bg-gradient-to-br from-white via-slate-50/50 to-blue-50/30 relative">
+              
+              {/* Background Quote Mark Watermark */}
+              <div className="absolute top-4 left-6 text-slate-100 font-serif text-[180px] leading-none select-none pointer-events-none z-0 opacity-75">
+                “
+              </div>
+
+              <div className="relative z-10">
+                {/* Header Tag */}
+                <span className="inline-block bg-[#061534] text-white text-[10px] font-black uppercase tracking-widest px-3.5 py-1.5 rounded-full mb-6">
+                  LEADERSHIP STATEMENT
+                </span>
+
+                {/* Main Hero Quote Banner */}
+                <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black text-[#061534] tracking-tight leading-tight mb-4 lowercase">
+                  systems are only as strong as the people behind them.
+                </h2>
+                
+                <p className="text-sm font-semibold text-amber-600 uppercase tracking-wider mb-8">
+                  technology empowers. human judgment delivers.
+                </p>
+
+                {/* Quote Block with Vertical Accent Line */}
+                <div className="pl-5 border-l-2 border-[#061534] space-y-4 text-xs sm:text-sm text-slate-700 leading-relaxed">
+                  <p className="font-semibold text-slate-900">
+                    Welcome to the official web portal of the Project Development and Management Unit (PDMU) of DILG Region XIII (Caraga).
+                  </p>
+
+                  <p>
+                    In an era defined by rapid technological transformation, digital innovation has reshaped how we track, analyze, and report public infrastructure. Tools like SubayBAYAN, geotagging platforms, and data-driven dashboards have elevated transparency and efficiency in local governance. Yet, as technology continues to evolve, one fundamental truth remains unchanged: systems are only as strong as the people behind them.
+                  </p>
+
+                  <p>
+                    At the heart of DILG Caraga’s infrastructure governance is a dedicated team of engineers, project evaluators, and technical personnel who serve as the frontline stewards of public trust. Through rigorous monitoring and evaluation of Local Government Unit (LGU) infrastructure—most notably projects funded under the Local Government Support Fund (LGSF)—our personnel ensure that every peso of government investment translates into safe, resilient, and high-impact facilities for Caraganon communities.
+                  </p>
+
+                  <p>
+                    Safeguarding public investments requires more than digital tools; it demands sharp technical judgment, integrity on the ground, and a relentless commitment to continuous learning. That is why we place equal value on upskilling our people as we do on adopting emerging technologies. By equipping our personnel with advanced technical competencies, regulatory mastery, and adaptive problem-solving skills, we ensure that innovation and human expertise move forward hand in hand.
+                  </p>
+
+                  <p>
+                    This PDMU web portal stands as both a window into our operations and a testament to our enduring commitment. It reflects our resolve to uphold transparency, strengthen LGU capacities, and champion excellence in infrastructure governance across every province, city, and municipality in Caraga.
+                  </p>
+
+                  <p className="pt-2 font-bold text-[#061534]">
+                    Together—powered by technology, driven by competent people, and anchored on public service—we remain steadfast in building resilient and progressive communities across the region.
+                  </p>
+                </div>
+              </div>
+
+              {/* Chief Name & Designation Stamp */}
+              <div className="relative z-10 mt-10 pt-6 border-t border-slate-200/80">
+                <h3 className="text-xl font-black text-[#061534] tracking-tight uppercase">
+                  JOJO A. SERENADO
+                </h3>
+                <p className="text-xs font-bold text-slate-600">
+                  LGOO VI – Project Development and Management Unit - Head
+                </p>
+                <p className="text-[11px] font-medium text-slate-500 mt-0.5">
+                  DILG Region XIII (Caraga)
+                </p>
+              </div>
+            </div>
+
+            {/* Right Column: Hero Portrait Showcase with Subtle Overlay */}
+            <div className="lg:col-span-5 bg-gradient-to-b from-[#061534] via-[#091f4a] to-[#040e24] relative flex flex-col justify-end overflow-hidden p-8 sm:p-12">
+              
+              {/* Background Glow Effect */}
+              <div className="absolute inset-0 bg-gradient-to-t from-[#061534] via-transparent to-transparent z-10 opacity-80" />
+
+              {/* Photo Display Card */}
+              <div className="relative z-0 w-full h-full min-h-[420px] flex items-center justify-center">
                 {!chiefImgError ? (
                   <img
                     src="/logo/pdmu-chief.png"
-                    alt="Jojo A. Serenado — LGOO VI, Project Development and Management Unit - Head"
+                    alt="Jojo A. Serenado — PDMU Head"
                     onError={() => setChiefImgError(true)}
-                    className="h-full w-full object-cover object-top"
+                    className="w-full h-full object-cover object-top rounded-2xl shadow-2xl border border-white/10 filter drop-shadow-xl"
                   />
                 ) : (
-                  <div className="px-3 text-xs font-bold text-amber-300">
-                    Upload photo to public/logo/pdmu-chief.png
+                  <div className="w-full h-80 rounded-2xl border-2 border-dashed border-amber-400/60 bg-[#0d2558] flex flex-col items-center justify-center p-6 text-center">
+                    <span className="text-xs font-bold text-amber-300">
+                      Upload photo to public/logo/pdmu-chief.png
+                    </span>
                   </div>
                 )}
               </div>
 
-              <h3 className="text-xl font-black tracking-wide text-white uppercase">
-                JOJO A. SERENADO
-              </h3>
-              <p className="mt-1.5 text-xs font-semibold leading-snug text-amber-300">
-                LGOO VI – Project Development and Management Unit - Head
-              </p>
-              <span className="mt-4 inline-block rounded-full border border-white/15 bg-white/10 px-3.5 py-1 text-[11px] font-bold uppercase tracking-wider text-slate-200">
-                DILG Region XIII (Caraga)
-              </span>
-            </div>
-
-            {/* Right Column: Official Leadership Message */}
-            <div className="w-full p-6 text-slate-800 sm:p-10 lg:col-span-8 lg:p-12">
-              <div className="mb-6 flex items-center gap-3 border-b border-slate-200 pb-4">
-                <span className="h-4 w-1.5 rounded-full bg-amber-500" />
-                <h2 className="text-2xl sm:text-3xl font-black tracking-wide text-[#061534] uppercase">
-                  LEADERSHIP
-                </h2>
+              {/* Floating Badge Overlay */}
+              <div className="relative z-20 mt-6 bg-white/10 backdrop-blur-md border border-white/15 p-4 rounded-2xl text-white">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-[10px] font-black uppercase tracking-widest text-amber-400">
+                      DILG Caraga Region XIII
+                    </p>
+                    <p className="text-xs font-extrabold text-white">
+                      PDMU Executive Leadership
+                    </p>
+                  </div>
+                  <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                </div>
               </div>
 
-              <div className="w-full space-y-4 text-xs sm:text-sm leading-relaxed text-slate-700">
-                <p className="text-sm font-bold text-slate-900">
-                  Welcome to the official web portal of the Project Development and Management Unit (PDMU) of DILG Region XIII (Caraga).
-                </p>
-
-                <p>
-                  In an era defined by rapid technological transformation, digital innovation has reshaped how we track, analyze, and report public infrastructure. Tools like SubayBAYAN, geotagging platforms, and data-driven dashboards have elevated transparency and efficiency in local governance. Yet, as technology continues to evolve, one fundamental truth remains unchanged: systems are only as strong as the people behind them.
-                </p>
-
-                <p>
-                  At the heart of DILG Caraga’s infrastructure governance is a dedicated team of engineers, project evaluators, and technical personnel who serve as the frontline stewards of public trust. Through rigorous monitoring and evaluation of Local Government Unit (LGU) infrastructure—most notably projects funded under the Local Government Support Fund (LGSF)—our personnel ensure that every peso of government investment translates into safe, resilient, and high-impact facilities for Caraganon communities.
-                </p>
-
-                <p>
-                  Safeguarding public investments requires more than digital tools; it demands sharp technical judgment, integrity on the ground, and a relentless commitment to continuous learning. That is why we place equal value on upskilling our people as we do on adopting emerging technologies. By equipping our personnel with advanced technical competencies, regulatory mastery, and adaptive problem-solving skills, we ensure that innovation and human expertise move forward hand in hand.
-                </p>
-
-                <p>
-                  This PDMU web portal stands as both a window into our operations and a testament to our enduring commitment. It reflects our resolve to uphold transparency, strengthen LGU capacities, and champion excellence in infrastructure governance across every province, city, and municipality in Caraga.
-                </p>
-
-                <p className="border-t border-slate-100 pt-4 font-bold text-[#061534]">
-                  Together—powered by technology, driven by competent people, and anchored on public service—we remain steadfast in building resilient and progressive communities across the region.
-                </p>
-              </div>
             </div>
           </div>
         </section>
 
-        {/* Meet the Core Team */}
+        {/* Meet the Core Team Section */}
         <section className="mt-8 w-full overflow-hidden rounded-3xl bg-[#061534] p-6 text-white shadow-lg sm:p-8 lg:p-10">
           <div className="mb-6 flex flex-wrap items-center justify-between gap-4 border-b border-white/10 pb-4">
             <div>
@@ -135,7 +176,7 @@ export default function Page() {
 
       </div>
 
-      {/* Fullscreen & Zoom Modal */}
+      {/* Fullscreen Modal */}
       {isModalOpen && (
         <div
           onClick={() => setIsModalOpen(false)}
