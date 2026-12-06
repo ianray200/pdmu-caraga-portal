@@ -333,8 +333,8 @@ export default function PulseProgramDashboard({
       </div>
       <Navbar />
 
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
+      <main className="flex-1 w-full max-w-full mx-auto px-4 sm:px-6 lg:px-10 py-6">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <Link href="/" className="text-xs font-semibold text-blue-800 hover:underline">
             ← Back to Home
           </Link>
@@ -344,7 +344,7 @@ export default function PulseProgramDashboard({
         </div>
 
         {/* Header Card */}
-        <div className="bg-blue-950 text-white rounded-2xl p-6 sm:p-8 border-b-4 border-amber-500 shadow-md mb-6">
+        <div className="w-full bg-blue-950 text-white rounded-2xl p-6 sm:p-8 border-b-4 border-amber-500 shadow-md mb-6">
           <span className="inline-block bg-amber-500 text-slate-950 text-[11px] font-black uppercase tracking-wider px-3 py-1 rounded-full mb-3">
             {badge}
           </span>
@@ -353,7 +353,7 @@ export default function PulseProgramDashboard({
         </div>
 
         {/* Filter Controls Bar */}
-        <div className="bg-blue-950 text-white rounded-2xl p-5 mb-6 shadow-md border border-blue-900">
+        <div className="w-full bg-blue-950 text-white rounded-2xl p-5 mb-6 shadow-md border border-blue-900">
           <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
             <span className="text-xs font-bold uppercase tracking-wider text-amber-400">
               Interactive Dashboard Filters
@@ -373,12 +373,12 @@ export default function PulseProgramDashboard({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search code, title, LGU..."
-              className="border border-slate-300 text-slate-900 rounded-xl px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-amber-500 bg-white"
+              className="w-full border border-slate-300 text-slate-900 rounded-xl px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-amber-500 bg-white"
             />
             <select
               value={selectedProgram}
               onChange={(e) => setSelectedProgram(e.target.value)}
-              className="border border-slate-300 text-slate-900 rounded-xl px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-amber-500 bg-white"
+              className="w-full border border-slate-300 text-slate-900 rounded-xl px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-amber-500 bg-white"
             >
               <option value="All">All Programs</option>
               {programOptions.map((opt) => (
@@ -390,7 +390,7 @@ export default function PulseProgramDashboard({
             <select
               value={selectedStatus}
               onChange={(e) => setSelectedStatus(e.target.value)}
-              className="border border-slate-300 text-slate-900 rounded-xl px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-amber-500 bg-white"
+              className="w-full border border-slate-300 text-slate-900 rounded-xl px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-amber-500 bg-white"
             >
               <option value="All">All Status</option>
               {statusOptions.map((opt) => (
@@ -405,7 +405,7 @@ export default function PulseProgramDashboard({
                 setSelectedProvince(e.target.value);
                 setSelectedCity('All');
               }}
-              className="border border-slate-300 text-slate-900 rounded-xl px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-amber-500 bg-white"
+              className="w-full border border-slate-300 text-slate-900 rounded-xl px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-amber-500 bg-white"
             >
               <option value="All">All Provinces</option>
               {provinceOptions.map((opt) => (
@@ -417,7 +417,7 @@ export default function PulseProgramDashboard({
             <select
               value={selectedCity}
               onChange={(e) => setSelectedCity(e.target.value)}
-              className="border border-slate-300 text-slate-900 rounded-xl px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-amber-500 bg-white"
+              className="w-full border border-slate-300 text-slate-900 rounded-xl px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-amber-500 bg-white"
             >
               <option value="All">All City/Municipality</option>
               {cityOptions.map((opt) => (
@@ -429,7 +429,7 @@ export default function PulseProgramDashboard({
             <select
               value={selectedYear}
               onChange={(e) => setSelectedYear(e.target.value)}
-              className="border border-slate-300 text-slate-900 rounded-xl px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-amber-500 bg-white"
+              className="w-full border border-slate-300 text-slate-900 rounded-xl px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-amber-500 bg-white"
             >
               <option value="All">All Years</option>
               {yearOptions.map((opt) => (
@@ -466,7 +466,7 @@ export default function PulseProgramDashboard({
         </div>
 
         {/* Financial & Progress KPI Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+        <div className="w-full grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
           <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
             <p className="text-[11px] font-bold uppercase text-slate-500">NUMBER OF PROJECTS</p>
             <p className="text-3xl font-black text-slate-900 mt-1">
@@ -506,9 +506,9 @@ export default function PulseProgramDashboard({
           </div>
         </div>
 
-        {/* Table View */}
-        <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-6 shadow-sm">
-          <div className="flex items-center justify-between mb-4">
+        {/* Full-Width Table View */}
+        <div className="w-full bg-white border border-slate-200 rounded-2xl p-4 sm:p-6 shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
             <h2 className="text-base font-extrabold text-slate-900">Project Records</h2>
             <span className="text-xs text-slate-500">
               Showing {filteredRows.length.toLocaleString('en-PH')} of{' '}
@@ -529,12 +529,12 @@ export default function PulseProgramDashboard({
           )}
 
           {!loading && !error && headers.length > 0 && (
-            <div className="overflow-x-auto max-h-[600px]">
-              <table className="min-w-full text-left border-collapse text-xs">
+            <div className="w-full overflow-x-auto max-h-[650px] border border-slate-200 rounded-xl">
+              <table className="w-full min-w-full text-left border-collapse text-xs">
                 <thead className="sticky top-0 bg-slate-100 z-10 border-b border-slate-200">
                   <tr className="text-slate-800">
                     {headers.map((col, idx) => (
-                      <th key={idx} className="py-3 px-3 font-bold whitespace-nowrap">
+                      <th key={idx} className="py-2.5 px-3 font-bold whitespace-nowrap">
                         {col}
                       </th>
                     ))}
