@@ -172,3 +172,49 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }
+
+export async function DELETE(req: NextRequest) {
+  try {
+    const sb = getCleanSupabaseConfig();
+    if (!sb) {
+      return NextResponse.json(
+        { error: 'Missing SUPABASE_URL or SUPABASE_ANON_KEY in environment variables.' },
+        { status: 500 }
+      );
+    }
+
+    const id = req.nextUrl.searchParams.get('id')?.trim();
+    if (!id) {
+      return NextResponse.json(
+        { error: 'Missing issue id parameter.' },
+        { status: 400 }
+      );
+    }
+
+    const encodedId = encodeURIComponent(id);
+    const delRes = await fetch(
+      `${sb.url}/rest/v1/issues?id=eq.${encodedId}`,
+      {
+        method: 'DELETE',
+        headers: {
+          apikey: sb.key,
+          Authorization: `Bearer ${sb.key}`,
+          Prefer: 'return=representation',
+        },
+      }
+    );
+
+    const text = await delRes.text();
+    if (!delRes.ok) {
+      return NextResponse.json(
+        { error: `Failed to delete issue from Supabase: ${text}` },
+        { status: 502 }
+      );
+    }
+
+    return NextResponse.json({ ok: true, id }, { status: 200 });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Unexpected server error';
+    return NextResponse.json({ error: message }, { status: 500 });
+  }
+}
