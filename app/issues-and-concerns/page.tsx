@@ -67,12 +67,20 @@ export default function IssuesAndConcernsPage() {
     };
 
     try {
-      // Save locally as backup so the user gets immediate confirmation reference
+      const res = await fetch('/api/issues', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(record),
+      });
+
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data?.error || 'Failed to send concern to pdmu.dilg13@gmail.com');
+      }
+
       try {
         const existingRaw = window.localStorage.getItem(STORAGE_KEY);
-        const existingList: IssueSubmission[] = existingRaw
-          ? JSON.parse(existingRaw)
-          : [];
+        const existingList: IssueSubmission[] = existingRaw ? JSON.parse(existingRaw) : [];
         const updatedList = Array.isArray(existingList)
           ? [record, ...existingList]
           : [record];
@@ -88,8 +96,12 @@ export default function IssuesAndConcernsPage() {
       setCategory(issueCategories[0]);
       setPriority('Normal');
       setMessage('');
-    } catch {
-      setErrorMsg('Unable to submit your concern right now. Please try again.');
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error
+          ? err.message
+          : 'Unable to submit your concern right now. Please try again.'
+      );
     } finally {
       setSubmitting(false);
     }
@@ -129,7 +141,7 @@ export default function IssuesAndConcernsPage() {
           </p>
         </div>
 
-        {/* Two-Column Card Layout matching the reference structure */}
+        {/* Two-Column Card Layout */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Left Column: Issue Form Card */}
           <div className="lg:col-span-8 bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 shadow-sm">
@@ -137,7 +149,7 @@ export default function IssuesAndConcernsPage() {
               Submit an issue or concern
             </h2>
             <p className="text-xs sm:text-sm font-medium text-slate-500 mt-1 mb-6">
-              Have a project gap, LGU concern, or technical issue? Fill out the form below and our PDMU team will review it.
+              Have a project gap, LGU concern, or technical issue? Fill out the form below and it will be sent to pdmu.dilg13@gmail.com.
             </p>
 
             <form onSubmit={handleSubmit} className="space-y-4">
@@ -243,7 +255,7 @@ export default function IssuesAndConcernsPage() {
               {submittedRecord && (
                 <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-4 py-3.5 text-xs sm:text-sm text-emerald-950 space-y-1">
                   <p className="font-extrabold">
-                    Concern logged successfully • Reference #{submittedRecord.id}
+                    Concern sent to pdmu.dilg13@gmail.com • Reference #{submittedRecord.id}
                   </p>
                   <p className="text-xs font-medium text-emerald-800">
                     Category: <strong>{submittedRecord.category}</strong> ({submittedRecord.priority}) • Submitted on {submittedRecord.submittedAt}
@@ -257,7 +269,7 @@ export default function IssuesAndConcernsPage() {
                   disabled={submitting}
                   className="bg-[#061534] hover:bg-[#0d2558] text-white text-xs sm:text-sm font-bold px-6 py-3 rounded-xl shadow-sm transition cursor-pointer disabled:opacity-50"
                 >
-                  {submitting ? 'Submitting...' : 'Submit Concern'}
+                  {submitting ? 'Sending Concern...' : 'Submit Concern'}
                 </button>
               </div>
             </form>
@@ -273,22 +285,22 @@ export default function IssuesAndConcernsPage() {
                 Hi! We are here to assist you.
               </h2>
               <p className="text-xs font-medium text-slate-300 mt-1">
-                Reach out through our regional coordination channels or explore related resources.
+                Concern submissions are routed directly to our official PDMU Caraga email inbox.
               </p>
             </div>
 
             <div className="space-y-3">
               <div className="rounded-xl bg-white/10 border border-white/10 p-3.5 flex items-start gap-3">
-                <span className="text-base leading-none mt-0.5">🏛️</span>
+                <span className="text-base leading-none mt-0.5">✉️</span>
                 <div>
                   <p className="text-[11px] font-semibold uppercase tracking-wider text-amber-300">
-                    Regional Office
+                    Official Email
                   </p>
-                  <p className="text-xs sm:text-sm font-bold text-white mt-0.5">
-                    DILG Caraga Region XIII
+                  <p className="text-xs sm:text-sm font-bold text-white mt-0.5 break-all">
+                    pdmu.dilg13@gmail.com
                   </p>
                   <p className="text-[11px] text-slate-300">
-                    Project Development &amp; Management Unit
+                    DILG Caraga • PDMU Region XIII
                   </p>
                 </div>
               </div>
