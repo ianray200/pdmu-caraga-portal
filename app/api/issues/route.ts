@@ -5,8 +5,63 @@ const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY;
 const GOOGLE_APPS_SCRIPT_URL = process.env.GOOGLE_APPS_SCRIPT_URL;
 const GOOGLE_APPS_SCRIPT_TOKEN = process.env.GOOGLE_APPS_SCRIPT_TOKEN || '';
 
+function getCleanSupabaseConfig() {
+  if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
+    return null;
+  }
+  return {
+    url: SUPABASE_URL.trim().replace(/\/+$/, ''),
+    key: SUPABASE_ANON_KEY.trim(),
+  };
+}
+
+export async function GET() {
+  try {
+    const sb = getCleanSupabaseConfig();
+    if (!sb) {
+      return NextResponse.json(
+        { error: 'Missing SUPABASE_URL or SUPABASE_ANON_KEY in environment variables.' },
+        { status: 500 }
+      );
+    }
+
+    const res = await fetch(
+      `${sb.url}/rest/v1/issues?select=*&order=created_at.desc`,
+      {
+        headers: {
+          apikey: sb.key,
+          Authorization: `Bearer ${sb.key}`,
+        },
+        cache: 'no-store',
+      }
+    );
+
+    const text = await res.text();
+    if (!res.ok) {
+      return NextResponse.json(
+        { error: `Failed to fetch issues from Supabase: ${text}` },
+        { status: 502 }
+      );
+    }
+
+    const issues = JSON.parse(text || '[]');
+    return NextResponse.json({ ok: true, issues }, { status: 200 });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Unexpected server error';
+    return NextResponse.json({ error: message }, { status: 500 });
+  }
+}
+
 export async function POST(req: NextRequest) {
   try {
+    const sb = getCleanSupabaseConfig();
+    if (!sb) {
+      return NextResponse.json(
+        { error: 'Missing SUPABASE_URL or SUPABASE_ANON_KEY in environment variables.' },
+        { status: 500 }
+      );
+    }
+
     const body = await req.json();
 
     const id = String(body?.id || `ISS-${Date.now().toString().slice(-6)}`);
@@ -33,23 +88,11 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
-      return NextResponse.json(
-        {
-          error:
-            'Missing SUPABASE_URL or SUPABASE_ANON_KEY in environment variables.',
-        },
-        { status: 500 }
-      );
-    }
-
-    const cleanSupabaseUrl = SUPABASE_URL.trim().replace(/\/+$/, '');
-
-    const dbRes = await fetch(`${cleanSupabaseUrl}/rest/v1/issues`, {
+    const dbRes = await fetch(`${sb.url}/rest/v1/issues`, {
       method: 'POST',
       headers: {
-        apikey: SUPABASE_ANON_KEY.trim(),
-        Authorization: `Bearer ${SUPABASE_ANON_KEY.trim()}`,
+        apikey: sb.key,
+        Authorization: `Bearer ${sb.key}`,
         'Content-Type': 'application/json',
         Prefer: 'return=representation',
       },
@@ -74,6 +117,9 @@ export async function POST(req: NextRequest) {
         { status: 502 }
       );
     }
+
+    const insertedRows = JSON.parse(dbText || '[]');
+    const savedIssue = Array.isArray(insertedRows) ? insertedRows[0] : null;
 
     // Non-blocking email dispatch via Google Apps Script
     let emailSent = false;
@@ -114,6 +160,7 @@ export async function POST(req: NextRequest) {
       {
         ok: true,
         id,
+        issue: savedIssue,
         savedToSupabase: true,
         emailSent,
         emailWarning,
