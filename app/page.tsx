@@ -62,7 +62,10 @@ const moreFunding = [
 function getActivityTitle(caption?: string): string {
   if (!caption) return 'PDMU Recent Activity';
 
-  const firstLine = caption
+  const sanitized = caption.replace(/\uFFFD/g, '').trim();
+  if (!sanitized) return 'PDMU Recent Activity';
+
+  const firstLine = sanitized
     .split(/\r?\n/)
     .map((line) => line.trim())
     .find((line) => line.length > 0);
@@ -76,7 +79,9 @@ function getActivityTitle(caption?: string): string {
       : firstLine;
 
   if (candidate.length <= 90) return candidate;
-  return `${candidate.slice(0, 87).trimEnd()}...`;
+
+  const sliced = candidate.slice(0, 87).replace(/\s+\S*$/, '').trim();
+  return `${sliced || candidate.slice(0, 87).trim()}...`;
 }
 
 function getPostPhotos(post: ActivityPost): string[] {
@@ -244,7 +249,7 @@ function FacebookPhotoCollage({
           />
           {remainingCount > 0 && (
             <div className="absolute inset-0 bg-slate-950/65 flex items-center justify-center">
-              <span className="text-white text-xl font-black tracking-tight">
+              <span className="text-white text-xl font-extrabold tracking-tight font-sans">
                 +{remainingCount}
               </span>
             </div>
@@ -369,7 +374,7 @@ export default function Home() {
   };
 
   return (
-    <div className="min-h-screen bg-[#f0f2f5] text-slate-900 flex flex-col">
+    <div className="min-h-screen bg-[#f0f2f5] text-slate-900 font-sans flex flex-col">
       {/* Top Bar */}
       <div className="bg-blue-950 text-slate-200 text-[11px] py-1.5 text-center font-medium tracking-wide">
         PDMU Web portal V.2 • DILG Caraga Region XIII
@@ -382,14 +387,14 @@ export default function Home() {
       <section className="relative bg-gradient-to-br from-slate-950 via-blue-950 to-blue-900 text-white py-14 sm:py-16 px-4 sm:px-6 lg:px-8 overflow-hidden">
         <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8">
           <div className="bg-blue-950/85 border border-blue-700/50 rounded-2xl p-7 sm:p-10 shadow-2xl max-w-2xl border-b-4 border-b-amber-500">
-            <div className="inline-flex items-center gap-2 bg-blue-900/90 border border-amber-400/40 text-amber-300 text-[11px] font-bold uppercase tracking-widest px-3 py-1 rounded-full mb-4">
+            <div className="inline-flex items-center gap-2 bg-blue-900/90 border border-amber-400/40 text-amber-300 text-xs font-semibold uppercase tracking-wider px-3 py-1 rounded-full mb-4">
               <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse" />
               <span>DILG CARAGA • OFFICIAL PORTAL</span>
             </div>
 
             <div className="flex flex-wrap items-center gap-3 mb-2">
-              <h1 className="text-4xl sm:text-6xl font-black tracking-tight">PDMU</h1>
-              <span className="bg-amber-500 text-slate-950 text-base sm:text-xl font-black px-3 py-1 rounded-lg uppercase tracking-wider">
+              <h1 className="text-4xl sm:text-6xl font-extrabold tracking-tight">PDMU</h1>
+              <span className="bg-amber-500 text-slate-950 text-base sm:text-xl font-extrabold px-3 py-1 rounded-lg uppercase tracking-wider">
                 WEB PORTAL
               </span>
             </div>
@@ -397,7 +402,7 @@ export default function Home() {
             <p className="text-base sm:text-lg font-medium text-slate-200 mt-2">
               Project Development and Management Unit
             </p>
-            <p className="text-xs font-semibold uppercase tracking-widest text-amber-200/80 mt-1">
+            <p className="text-xs font-semibold uppercase tracking-wider text-amber-200/80 mt-1">
               CARAGA REGION (REGION XIII)
             </p>
 
@@ -438,10 +443,10 @@ export default function Home() {
                 {item.icon}
               </div>
               <div>
-                <h3 className="font-bold text-sm tracking-wide group-hover:text-amber-300 transition">
+                <h3 className="font-bold text-sm tracking-tight group-hover:text-amber-300 transition">
                   {item.title}
                 </h3>
-                <p className="text-xs text-slate-300 mt-0.5">{item.desc}</p>
+                <p className="text-xs font-medium text-slate-300 mt-0.5">{item.desc}</p>
               </div>
             </Link>
           ))}
@@ -449,7 +454,7 @@ export default function Home() {
 
         {/* Other Funding Programs Strip */}
         <div className="mt-8 bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3 shadow-sm">
-          <span className="text-xs font-bold uppercase tracking-wider text-slate-600">
+          <span className="text-xs font-semibold uppercase tracking-wider text-slate-600">
             Other Funding Programs:
           </span>
           <div className="flex flex-wrap gap-2">
@@ -457,7 +462,7 @@ export default function Home() {
               <Link
                 key={prog.href}
                 href={prog.href}
-                className="text-xs font-bold px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-blue-950 hover:text-amber-300 text-slate-800 transition"
+                className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-blue-950 hover:text-amber-300 text-slate-800 transition"
               >
                 {prog.name}
               </Link>
@@ -469,7 +474,7 @@ export default function Home() {
         <section className="mt-10 bg-white border border-slate-200 rounded-2xl p-5 sm:p-7 shadow-sm">
           <div className="flex flex-wrap items-center justify-between gap-3 pb-4 mb-6 border-b border-slate-200">
             <div>
-              <span className="inline-block text-[10px] font-black uppercase tracking-widest bg-amber-100 text-amber-900 border border-amber-300 px-2.5 py-0.5 rounded-full">
+              <span className="inline-block text-[10px] font-semibold uppercase tracking-wider bg-amber-100 text-amber-900 border border-amber-300 px-2.5 py-0.5 rounded-full">
                 Field &amp; Office Updates
               </span>
               <h2 className="text-lg sm:text-xl font-extrabold uppercase tracking-wider text-slate-900 mt-1">
@@ -479,7 +484,7 @@ export default function Home() {
 
             <Link
               href="/admin"
-              className="text-xs font-extrabold text-blue-950 hover:text-amber-600 underline underline-offset-4"
+              className="text-xs font-semibold uppercase tracking-wider text-slate-700 hover:text-blue-600 underline underline-offset-4 transition"
             >
               Post in Admin →
             </Link>
@@ -506,7 +511,7 @@ export default function Home() {
                 No recent activity posts yet.
               </p>
               <p className="text-xs text-slate-500 mt-1">
-                Go to <span className="font-bold text-blue-950">/admin</span> to sign in, upload a photo, and publish a caption.
+                Go to <span className="font-bold text-slate-800">/admin</span> to sign in, upload a photo, and publish a caption.
               </p>
             </div>
           ) : (
@@ -533,13 +538,13 @@ export default function Home() {
                         onClick={() => openLightbox(postPhotos, 0, post)}
                         className="text-left group cursor-pointer focus:outline-none"
                       >
-                        <h3 className="text-sm sm:text-base font-extrabold text-slate-900 group-hover:text-blue-900 transition line-clamp-2">
+                        <h3 className="text-sm font-bold text-slate-800 tracking-tight group-hover:text-blue-600 transition line-clamp-2">
                           {activityTitle}
                         </h3>
                       </button>
 
-                      <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between gap-2 text-[11px] text-slate-500">
-                        <span className="font-bold text-blue-950">
+                      <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between gap-2 text-xs font-medium text-slate-500">
+                        <span className="font-semibold text-slate-700">
                           {post.author || 'PDMU Admin'}
                         </span>
                         <span>
@@ -559,7 +564,7 @@ export default function Home() {
       {lightbox && (
         <div
           onClick={() => setLightbox(null)}
-          className="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-xs overflow-y-auto py-4 px-3 sm:py-8 sm:px-6"
+          className="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-xs overflow-y-auto py-4 px-3 sm:py-8 sm:px-6 font-sans"
         >
           <div
             onClick={(e) => e.stopPropagation()}
@@ -568,10 +573,10 @@ export default function Home() {
             {/* Modal Header */}
             <div className="flex items-center justify-between px-4 py-3 bg-slate-950/70 border-b border-white/10">
               <div className="flex items-center gap-2.5 min-w-0">
-                <span className="text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-400/30 px-2.5 py-0.5 rounded-full shrink-0">
+                <span className="text-xs font-semibold tracking-wider bg-amber-500/20 text-amber-300 border border-amber-400/30 px-2.5 py-0.5 rounded-full shrink-0">
                   Photo {lightbox.index + 1} / {lightbox.photos.length}
                 </span>
-                <span className="text-xs text-slate-300 truncate">
+                <span className="text-xs font-medium text-slate-300 truncate">
                   {lightbox.author} • {lightbox.dateLabel}
                 </span>
               </div>
@@ -597,7 +602,7 @@ export default function Home() {
                     absolute left-2.5 sm:left-4 top-1/2 -translate-y-1/2 z-10
                     w-10 h-10 rounded-full bg-slate-900/90 hover:bg-slate-800
                     text-white border border-white/20 flex items-center justify-center
-                    text-xl font-black cursor-pointer transition
+                    text-xl font-bold cursor-pointer transition
                   "
                 >
                   ‹
@@ -619,7 +624,7 @@ export default function Home() {
                     absolute right-2.5 sm:right-4 top-1/2 -translate-y-1/2 z-10
                     w-10 h-10 rounded-full bg-slate-900/90 hover:bg-slate-800
                     text-white border border-white/20 flex items-center justify-center
-                    text-xl font-black cursor-pointer transition
+                    text-xl font-bold cursor-pointer transition
                   "
                 >
                   ›
@@ -655,13 +660,13 @@ export default function Home() {
 
             {/* Full Caption & Post Details Below Photo */}
             <div className="p-4 sm:p-5 bg-slate-900 border-t border-white/10 max-h-[36vh] overflow-y-auto space-y-2">
-              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
-                <span className="font-bold text-amber-300">{lightbox.author}</span>
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-medium text-slate-400">
+                <span className="font-semibold text-amber-300">{lightbox.author}</span>
                 <span>{lightbox.dateLabel}</span>
               </div>
 
               {lightbox.caption && (
-                <p className="text-xs sm:text-sm text-slate-100 leading-relaxed whitespace-pre-line">
+                <p className="text-xs sm:text-sm font-medium text-slate-100 leading-relaxed whitespace-pre-line">
                   {lightbox.caption}
                 </p>
               )}
@@ -670,7 +675,7 @@ export default function Home() {
         </div>
       )}
 
-      <footer className="bg-slate-900 text-slate-400 text-xs py-5 px-4 text-center border-t border-slate-800">
+      <footer className="bg-slate-900 text-slate-400 text-xs font-medium py-5 px-4 text-center border-t border-slate-800">
         PDMU Webportal V.1 • DILG Caraga Region XIII
       </footer>
     </div>
