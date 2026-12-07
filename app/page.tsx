@@ -486,6 +486,8 @@ export default function Home() {
               href="/admin"
               className="text-xs font-semibold uppercase tracking-wider text-slate-700 hover:text-blue-600 underline underline-offset-4 transition"
             >
+              Manage in Admin →
+            </Link>
           </div>
 
           {loadingPosts ? (
