@@ -1,9 +1,6 @@
 import { NextResponse } from 'next/server';
 
 const DEFAULT_SHEET_ID = '1TRujECJSVsfAHSfvBqMyA0qiEK8JY_jr6LT_tHUiLg8';
-const CSV_URL =
-  process.env.PULSE_LACKING_DOCS_CSV_URL ||
-  `https://docs.google.com/spreadsheets/d/${DEFAULT_SHEET_ID}/export?format=csv`;
 
 function parseCsvLine(line: string): string[] {
   const result: string[] = [];
@@ -38,34 +35,60 @@ function parseCsv(text: string): string[][] {
   return lines.map(parseCsvLine);
 }
 
+async function fetchFirstWorkingCsv(): Promise<{ csvText: string; usedUrl: string }> {
+  const candidates: string[] = [];
+
+  if (process.env.PULSE_LACKING_DOCS_CSV_URL?.trim()) {
+    candidates.push(process.env.PULSE_LACKING_DOCS_CSV_URL.trim());
+  }
+
+  candidates.push(
+    `https://docs.google.com/spreadsheets/d/${DEFAULT_SHEET_ID}/gviz/tq?tqx=out:csv&sheet=Data`,
+    `https://docs.google.com/spreadsheets/d/${DEFAULT_SHEET_ID}/gviz/tq?tqx=out:csv&gid=0`,
+    `https://docs.google.com/spreadsheets/d/${DEFAULT_SHEET_ID}/export?format=csv&gid=0`
+  );
+
+  let lastStatus = 404;
+
+  for (const url of candidates) {
+    try {
+      const res = await fetch(url, {
+        cache: 'no-store',
+        headers: { 'User-Agent': 'Mozilla/5.0' },
+      });
+
+      if (!res.ok) {
+        lastStatus = res.status;
+        continue;
+      }
+
+      const text = await res.text();
+      const trimmed = text.trim();
+
+      if (
+        !trimmed ||
+        trimmed.toLowerCase().startsWith('<!doctype html') ||
+        trimmed.includes('<html')
+      ) {
+        continue;
+      }
+
+      return { csvText: text, usedUrl: url };
+    } catch {
+      // Try next candidate URL
+    }
+  }
+
+  throw new Error(
+    `Unable to load PULSE Lacking Docs sheet (${lastStatus}). Siguraduha nga naka-Share as "Anyone with the link (Viewer)" ang sheet.`
+  );
+}
+
 export async function GET() {
   try {
-    const res = await fetch(CSV_URL.trim(), { cache: 'no-store' });
-    if (!res.ok) {
-      return NextResponse.json(
-        {
-          ok: false,
-          error: `Failed to fetch PULSE Lacking Docs sheet (${res.status}). Siguraduha nga naka-share as Viewer ("Anyone with the link") ang sheet.`,
-        },
-        { status: 502 }
-      );
-    }
-
-    const csvText = await res.text();
-
-    // Kon HTML login page ang gi-return sa Google (walay public/viewer access)
-    if (csvText.trim().toLowerCase().startsWith('<!doctype html') || csvText.includes('<html')) {
-      return NextResponse.json(
-        {
-          ok: false,
-          error:
-            'Google Sheet requires permission. I-set ang Share access ngadto sa "Anyone with the link can view" o i-set ang PULSE_LACKING_DOCS_CSV_URL.',
-        },
-        { status: 403 }
-      );
-    }
-
+    const { csvText } = await fetchFirstWorkingCsv();
     const rows = parseCsv(csvText);
+
     if (rows.length < 2) {
       return NextResponse.json(
         { ok: true, totalProjects: 0, byProjectCode: {} },
