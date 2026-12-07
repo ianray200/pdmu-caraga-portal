@@ -2,10 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 
 const SUPABASE_URL = process.env.SUPABASE_URL;
 const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY;
-const RESEND_API_KEY = process.env.RESEND_API_KEY;
-const RESEND_FROM_EMAIL =
-  process.env.RESEND_FROM_EMAIL || 'PDMU Portal <onboarding@resend.dev>';
-const TARGET_EMAIL = 'pdmu.dilg13@gmail.com';
+const GOOGLE_APPS_SCRIPT_URL = process.env.GOOGLE_APPS_SCRIPT_URL;
+const GOOGLE_APPS_SCRIPT_TOKEN = process.env.GOOGLE_APPS_SCRIPT_TOKEN || '';
 
 export async function POST(req: NextRequest) {
   try {
@@ -77,49 +75,35 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Optional email attempt via Resend (non-blocking if custom domain is not yet verified)
+    // Non-blocking email dispatch via Google Apps Script
     let emailSent = false;
     let emailWarning: string | null = null;
 
-    if (RESEND_API_KEY) {
+    if (GOOGLE_APPS_SCRIPT_URL) {
       try {
-        const subject = `[PDMU ${priority.toUpperCase()}] ${category} — ${lguOrOffice} (${id})`;
-        const textBody = [
-          `Reference ID: ${id}`,
-          `Submitted At: ${submittedAt}`,
-          `Priority: ${priority}`,
-          `Category: ${category}`,
-          `LGU / Province / Office: ${lguOrOffice}`,
-          `Submitted By: ${name}`,
-          `Sender Email: ${email}`,
-          '',
-          'Issue / Concern Details:',
-          '----------------------------------------',
-          message,
-        ].join('\n');
-
-        const resendRes = await fetch('https://api.resend.com/emails', {
+        const gasRes = await fetch(GOOGLE_APPS_SCRIPT_URL.trim(), {
           method: 'POST',
-          headers: {
-            Authorization: `Bearer ${RESEND_API_KEY.trim()}`,
-            'Content-Type': 'application/json',
-          },
+          headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            from: RESEND_FROM_EMAIL.trim(),
-            to: [TARGET_EMAIL],
-            reply_to: email,
-            subject,
-            text: textBody,
+            token: GOOGLE_APPS_SCRIPT_TOKEN.trim(),
+            id,
+            name,
+            email,
+            lguOrOffice,
+            category,
+            priority,
+            message,
+            submittedAt,
           }),
         });
 
-        const resendData = await resendRes.json().catch(() => ({}));
-        if (resendRes.ok) {
+        const gasData = await gasRes.json().catch(() => ({}));
+        if (gasRes.ok && gasData?.ok) {
           emailSent = true;
         } else {
           emailWarning =
-            resendData?.message ||
-            'Saved to database; direct email requires a verified Resend domain.';
+            gasData?.error ||
+            'Saved to database; email notification via Apps Script encountered an issue.';
         }
       } catch {
         emailWarning = 'Saved to database; email notification skipped.';
