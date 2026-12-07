@@ -13,6 +13,9 @@ interface IssueSubmission {
   priority: string;
   message: string;
   submittedAt: string;
+  savedToSupabase?: boolean;
+  emailSent?: boolean;
+  emailWarning?: string | null;
 }
 
 const STORAGE_KEY = 'pdmu_issues_concerns_v1';
@@ -75,21 +78,28 @@ export default function IssuesAndConcernsPage() {
 
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        throw new Error(data?.error || 'Failed to send concern to pdmu.dilg13@gmail.com');
+        throw new Error(data?.error || 'Failed to record concern right now.');
       }
+
+      const finalRecord: IssueSubmission = {
+        ...record,
+        savedToSupabase: Boolean(data?.savedToSupabase),
+        emailSent: Boolean(data?.emailSent),
+        emailWarning: typeof data?.emailWarning === 'string' ? data.emailWarning : null,
+      };
 
       try {
         const existingRaw = window.localStorage.getItem(STORAGE_KEY);
         const existingList: IssueSubmission[] = existingRaw ? JSON.parse(existingRaw) : [];
         const updatedList = Array.isArray(existingList)
-          ? [record, ...existingList]
-          : [record];
+          ? [finalRecord, ...existingList]
+          : [finalRecord];
         window.localStorage.setItem(STORAGE_KEY, JSON.stringify(updatedList));
       } catch {
         // Ignore localStorage quota issues
       }
 
-      setSubmittedRecord(record);
+      setSubmittedRecord(finalRecord);
       setName('');
       setEmail('');
       setLguOrOffice('');
@@ -149,7 +159,7 @@ export default function IssuesAndConcernsPage() {
               Submit an issue or concern
             </h2>
             <p className="text-xs sm:text-sm font-medium text-slate-500 mt-1 mb-6">
-              Have a project gap, LGU concern, or technical issue? Fill out the form below and it will be sent to pdmu.dilg13@gmail.com.
+              Have a project gap, LGU concern, or technical issue? Fill out the form below to log your concern with PDMU Caraga.
             </p>
 
             <form onSubmit={handleSubmit} className="space-y-4">
@@ -255,11 +265,21 @@ export default function IssuesAndConcernsPage() {
               {submittedRecord && (
                 <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-4 py-3.5 text-xs sm:text-sm text-emerald-950 space-y-1">
                   <p className="font-extrabold">
-                    Concern sent to pdmu.dilg13@gmail.com • Reference #{submittedRecord.id}
+                    Concern logged &amp; recorded • Reference #{submittedRecord.id}
                   </p>
                   <p className="text-xs font-medium text-emerald-800">
                     Category: <strong>{submittedRecord.category}</strong> ({submittedRecord.priority}) • Submitted on {submittedRecord.submittedAt}
                   </p>
+                  {submittedRecord.emailSent && (
+                    <p className="text-xs font-semibold text-emerald-900">
+                      Email notification also dispatched.
+                    </p>
+                  )}
+                  {!submittedRecord.emailSent && submittedRecord.emailWarning && (
+                    <p className="text-[11px] font-medium text-emerald-800/90">
+                      Saved to PDMU database (direct email pending domain verification).
+                    </p>
+                  )}
                 </div>
               )}
 
@@ -269,7 +289,7 @@ export default function IssuesAndConcernsPage() {
                   disabled={submitting}
                   className="bg-[#061534] hover:bg-[#0d2558] text-white text-xs sm:text-sm font-bold px-6 py-3 rounded-xl shadow-sm transition cursor-pointer disabled:opacity-50"
                 >
-                  {submitting ? 'Sending Concern...' : 'Submit Concern'}
+                  {submitting ? 'Submitting Concern...' : 'Submit Concern'}
                 </button>
               </div>
             </form>
@@ -285,7 +305,7 @@ export default function IssuesAndConcernsPage() {
                 Hi! We are here to assist you.
               </h2>
               <p className="text-xs font-medium text-slate-300 mt-1">
-                Concern submissions are routed directly to our official PDMU Caraga email inbox.
+                Concern submissions are recorded in our PDMU Caraga system for tracking and action.
               </p>
             </div>
 
