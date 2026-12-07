@@ -12,7 +12,7 @@ interface FocalAccount {
 }
 
 interface PulseProjectRow {
-  [key: string]: unknown;
+  [key: string]: string;
 }
 
 interface LackingDocEntry {
@@ -70,6 +70,66 @@ const FOCAL_ACCOUNTS: FocalAccount[] = [
   },
 ];
 
+function parseCsvRows(csvText: string): string[][] {
+  const rows: string[][] = [];
+  let currentRow: string[] = [];
+  let currentCell = '';
+  let inQuotes = false;
+
+  for (let i = 0; i < csvText.length; i++) {
+    const char = csvText[i];
+    const nextChar = csvText[i + 1];
+
+    if (char === '"') {
+      if (inQuotes && nextChar === '"') {
+        currentCell += '"';
+        i++;
+      } else {
+        inQuotes = !inQuotes;
+      }
+    } else if (char === ',' && !inQuotes) {
+      currentRow.push(currentCell.trim());
+      currentCell = '';
+    } else if ((char === '\n' || char === '\r') && !inQuotes) {
+      if (char === '\r' && nextChar === '\n') i++;
+      if (currentCell.length > 0 || currentRow.length > 0) {
+        currentRow.push(currentCell.trim());
+        rows.push(currentRow);
+        currentRow = [];
+        currentCell = '';
+      }
+    } else {
+      currentCell += char;
+    }
+  }
+
+  if (currentCell.length > 0 || currentRow.length > 0) {
+    currentRow.push(currentCell.trim());
+    rows.push(currentRow);
+  }
+
+  return rows.filter((r) => r.some((cell) => cell !== ''));
+}
+
+function csvToObjects(csvText: string): PulseProjectRow[] {
+  const rows = parseCsvRows(csvText);
+  if (rows.length < 2) return [];
+  const headers = rows[0].map((h) => h.trim());
+  const objects: PulseProjectRow[] = [];
+
+  for (let r = 1; r < rows.length; r++) {
+    const row = rows[r];
+    const obj: PulseProjectRow = {};
+    headers.forEach((h, idx) => {
+      if (h) obj[h] = (row[idx] ?? '').trim();
+    });
+    if (Object.values(obj).some((v) => v !== '')) {
+      objects.push(obj);
+    }
+  }
+  return objects;
+}
+
 function getField(row: PulseProjectRow, keys: string[]): string {
   for (const key of keys) {
     const val = row[key];
@@ -126,28 +186,42 @@ export default function TeamAccessPage() {
       ]);
 
       if (pulseRes.ok) {
-        const pulseJson = await pulseRes.json().catch(() => null);
-        if (Array.isArray(pulseJson)) {
-          setPulseProjects(pulseJson);
-        } else if (Array.isArray(pulseJson?.rows)) {
-          setPulseProjects(pulseJson.rows);
-        } else if (Array.isArray(pulseJson?.projects)) {
-          setPulseProjects(pulseJson.projects);
-        } else if (Array.isArray(pulseJson?.data)) {
-          setPulseProjects(pulseJson.data);
+        const rawText = await pulseRes.text();
+        const trimmed = rawText.trim();
+
+        if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
+          const parsedJson = JSON.parse(trimmed);
+          if (Array.isArray(parsedJson)) {
+            setPulseProjects(parsedJson);
+          } else if (Array.isArray(parsedJson?.rows)) {
+            setPulseProjects(parsedJson.rows);
+          } else if (Array.isArray(parsedJson?.projects)) {
+            setPulseProjects(parsedJson.projects);
+          } else if (Array.isArray(parsedJson?.data)) {
+            setPulseProjects(parsedJson.data);
+          } else {
+            setPulseProjects([]);
+          }
         } else {
-          setPulseProjects([]);
+          setPulseProjects(csvToObjects(rawText));
         }
       } else {
         setDataError(`Unable to load PULSE data (status ${pulseRes.status}).`);
       }
 
-      const lackingJson = await lackingRes.json().catch(() => ({}));
-      if (lackingRes.ok && lackingJson?.ok && lackingJson?.byProjectCode) {
-        setLackingByCode(lackingJson.byProjectCode);
+      if (lackingRes.ok) {
+        const lackingJson = await lackingRes.json().catch(() => null);
+        if (lackingJson?.ok && lackingJson?.byProjectCode) {
+          setLackingByCode(lackingJson.byProjectCode);
+        } else {
+          setLackingError(
+            lackingJson?.error || 'Unable to load PULSE Lacking Docs sheet.'
+          );
+        }
       } else {
+        const errJson = await lackingRes.json().catch(() => null);
         setLackingError(
-          lackingJson?.error || 'Unable to load PULSE Lacking Docs sheet.'
+          errJson?.error || `Unable to load PULSE Lacking Docs sheet (${lackingRes.status}).`
         );
       }
     } catch (err) {
