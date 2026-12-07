@@ -17,6 +17,27 @@ export interface ActivityPost {
 const STORAGE_KEY = 'pdmu_recent_activities_v1';
 const ADMIN_TEMP_PASSCODE = 'PDMU-ADMIN-2026';
 const MAX_PHOTO_SIZE = 5 * 1024 * 1024; // 5 MB per photo
+const FALLBACK_R2_BASE = 'https://pub-72467614935f416d90c8edd327bafe6f.r2.dev';
+
+function normalizePhotoUrl(raw?: string): string {
+  if (!raw) return '';
+  const trimmed = raw.trim().replace(/^["'`]+|["'`]+$/g, '');
+  if (!trimmed) return '';
+
+  const mdMatch = trimmed.match(/\((https?:\/\/[^\s)]+)\)/i);
+  const candidate = mdMatch ? mdMatch[1] : trimmed;
+
+  const urlMatch = candidate.match(/https?:\/\/[^\s\]\)"'`]+/i);
+  if (urlMatch) {
+    return urlMatch[0];
+  }
+
+  const cleanPath = candidate.replace(/^\/+/, '');
+  if (!cleanPath) return '';
+  return cleanPath.startsWith('activities/')
+    ? `${FALLBACK_R2_BASE}/${cleanPath}`
+    : `${FALLBACK_R2_BASE}/activities/${cleanPath}`;
+}
 
 function validateImageFiles(
   files: FileList | null,
@@ -40,10 +61,14 @@ function validateImageFiles(
 }
 
 function getPostPhotos(post: ActivityPost): string[] {
-  if (Array.isArray(post.photos) && post.photos.length > 0) {
-    return post.photos;
-  }
-  return post.imageUrl ? [post.imageUrl] : [];
+  const rawList =
+    Array.isArray(post.photos) && post.photos.length > 0
+      ? post.photos
+      : post.imageUrl
+        ? [post.imageUrl]
+        : [];
+
+  return rawList.map(normalizePhotoUrl).filter(Boolean);
 }
 
 function formatDisplayDate(rawDate?: string): string {
@@ -57,28 +82,46 @@ function formatDisplayDate(rawDate?: string): string {
 }
 
 async function uploadFilesToR2(files: File[]): Promise<string[]> {
-  const formData = new FormData();
+  const uploadedUrls: string[] = [];
+
   for (const file of files) {
+    const formData = new FormData();
     formData.append('files', file);
+
+    const res = await fetch('/api/upload', {
+      method: 'POST',
+      body: formData,
+    });
+
+    const rawText = await res.text();
+    let data: Record<string, unknown> = {};
+    try {
+      data = rawText ? JSON.parse(rawText) : {};
+    } catch {
+      data = {};
+    }
+
+    if (!res.ok) {
+      const serverError =
+        typeof data?.error === 'string' && data.error.trim().length > 0
+          ? data.error
+          : rawText.trim() || `HTTP ${res.status} from /api/upload`;
+      throw new Error(`${file.name}: ${serverError}`);
+    }
+
+    if (Array.isArray(data.urls) && data.urls.length > 0) {
+      uploadedUrls.push(
+        ...(data.urls as string[]).map(normalizePhotoUrl).filter(Boolean)
+      );
+    } else if (typeof data.url === 'string' && data.url.length > 0) {
+      const cleanUrl = normalizePhotoUrl(data.url);
+      if (cleanUrl) uploadedUrls.push(cleanUrl);
+    } else {
+      throw new Error(`Upload succeeded for "${file.name}" but no public photo URLs were returned.`);
+    }
   }
 
-  const res = await fetch('/api/upload', {
-    method: 'POST',
-    body: formData,
-  });
-
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    throw new Error(data?.error || 'Failed to upload photo(s) to R2.');
-  }
-
-  if (Array.isArray(data.urls) && data.urls.length > 0) {
-    return data.urls;
-  }
-  if (typeof data.url === 'string' && data.url.length > 0) {
-    return [data.url];
-  }
-  throw new Error('Upload succeeded but no public photo URLs were returned.');
+  return uploadedUrls;
 }
 
 export default function AdminActivitiesPage() {
@@ -210,11 +253,12 @@ export default function AdminActivitiesPage() {
     setPosting(true);
     setStatusMsg(null);
 
+    const cleanPhotos = newPhotoUrls.map(normalizePhotoUrl).filter(Boolean);
     const newPost: ActivityPost = {
       id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
       caption: caption.trim(),
-      photos: newPhotoUrls,
-      imageUrl: newPhotoUrls[0],
+      photos: cleanPhotos,
+      imageUrl: cleanPhotos[0],
       author: author.trim() || 'PDMU Caraga Admin',
       createdAt: new Date().toISOString(),
     };
@@ -231,9 +275,12 @@ export default function AdminActivitiesPage() {
         throw new Error(data?.error || 'Failed to publish activity to backend.');
       }
 
+      const rawSaved = data.activity || data.post || newPost;
+      const savedPhotos = getPostPhotos(rawSaved);
       const savedPost: ActivityPost = {
-        ...(data.activity || data.post || newPost),
-        photos: getPostPhotos(data.activity || data.post || newPost),
+        ...rawSaved,
+        photos: savedPhotos,
+        imageUrl: savedPhotos[0],
       };
 
       const updated = [savedPost, ...posts];
@@ -297,7 +344,8 @@ export default function AdminActivitiesPage() {
       setEditError('Please wait for photo upload to finish.');
       return;
     }
-    if (editPhotos.length === 0) {
+    const cleanPhotos = editPhotos.map(normalizePhotoUrl).filter(Boolean);
+    if (cleanPhotos.length === 0) {
       setEditError('A post must have at least one photo.');
       return;
     }
@@ -309,8 +357,8 @@ export default function AdminActivitiesPage() {
       id: postId,
       author: editAuthor.trim() || 'PDMU Caraga Admin',
       caption: editCaption.trim(),
-      photos: editPhotos,
-      imageUrl: editPhotos[0],
+      photos: cleanPhotos,
+      imageUrl: cleanPhotos[0],
       updatedAt: new Date().toISOString(),
     };
 
@@ -329,7 +377,8 @@ export default function AdminActivitiesPage() {
       const updated = posts.map((p) => {
         if (p.id !== postId) return p;
         const merged = data.activity ? { ...p, ...data.activity } : { ...p, ...payload };
-        return { ...merged, photos: getPostPhotos(merged) };
+        const mergedPhotos = getPostPhotos(merged);
+        return { ...merged, photos: mergedPhotos, imageUrl: mergedPhotos[0] };
       });
 
       setPosts(updated);
@@ -375,7 +424,8 @@ export default function AdminActivitiesPage() {
       const updated = posts.map((p) => {
         if (p.id !== postId) return p;
         const merged = data.activity ? { ...p, ...data.activity } : { ...p, ...updatedFields };
-        return { ...merged, photos: getPostPhotos(merged) };
+        const finalPhotos = getPostPhotos(merged);
+        return { ...merged, photos: finalPhotos, imageUrl: finalPhotos[0] };
       });
 
       setPosts(updated);
