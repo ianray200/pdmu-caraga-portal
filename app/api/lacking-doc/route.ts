@@ -1,5 +1,8 @@
 import { NextResponse } from 'next/server';
 
+const DEFAULT_PUBLISHED_LACKING_CSV_URL =
+  'https://docs.google.com/spreadsheets/d/e/2PACX-1vTangXAIPsr8B_Qou3NQppvxGq2tbIrgBXH0tMwoMXPA5ACibLVimiutfzm-G2FixLng2pG-KrEzDaY/pub?gid=0&single=true&output=csv';
+
 const DEFAULT_SHEET_ID = '1TRujECJSVsfAHSfvBqMyA0qiEK8JY_jr6LT_tHUiLg8';
 
 function parseCsvLine(line: string): string[] {
@@ -35,7 +38,7 @@ function parseCsv(text: string): string[][] {
   return lines.map(parseCsvLine);
 }
 
-async function fetchFirstWorkingCsv(): Promise<{ csvText: string; usedUrl: string }> {
+export async function GET() {
   const candidates: string[] = [];
 
   if (process.env.PULSE_LACKING_DOCS_CSV_URL?.trim()) {
@@ -43,12 +46,13 @@ async function fetchFirstWorkingCsv(): Promise<{ csvText: string; usedUrl: strin
   }
 
   candidates.push(
+    DEFAULT_PUBLISHED_LACKING_CSV_URL,
     `https://docs.google.com/spreadsheets/d/${DEFAULT_SHEET_ID}/gviz/tq?tqx=out:csv&sheet=Data`,
     `https://docs.google.com/spreadsheets/d/${DEFAULT_SHEET_ID}/gviz/tq?tqx=out:csv&gid=0`,
     `https://docs.google.com/spreadsheets/d/${DEFAULT_SHEET_ID}/export?format=csv&gid=0`
   );
 
-  let lastStatus = 404;
+  const attemptLogs: string[] = [];
 
   for (const url of candidates) {
     try {
@@ -57,104 +61,97 @@ async function fetchFirstWorkingCsv(): Promise<{ csvText: string; usedUrl: strin
         headers: { 'User-Agent': 'Mozilla/5.0' },
       });
 
-      if (!res.ok) {
-        lastStatus = res.status;
-        continue;
-      }
-
       const text = await res.text();
       const trimmed = text.trim();
-
-      if (
-        !trimmed ||
+      const isHtml =
         trimmed.toLowerCase().startsWith('<!doctype html') ||
-        trimmed.includes('<html')
-      ) {
+        trimmed.includes('<html');
+
+      if (!res.ok) {
+        attemptLogs.push(`${url} -> HTTP ${res.status}`);
         continue;
       }
 
-      return { csvText: text, usedUrl: url };
-    } catch {
-      // Try next candidate URL
-    }
-  }
+      if (!trimmed || isHtml) {
+        attemptLogs.push(`${url} -> HTTP ${res.status} (HTML/Empty)`);
+        continue;
+      }
 
-  throw new Error(
-    `Unable to load PULSE Lacking Docs sheet (${lastStatus}). Siguraduha nga naka-Share as "Anyone with the link (Viewer)" ang sheet.`
-  );
-}
+      const rows = parseCsv(text);
+      if (rows.length < 2) {
+        return NextResponse.json(
+          { ok: true, totalProjects: 0, byProjectCode: {}, sourceUsed: url },
+          { status: 200 }
+        );
+      }
 
-export async function GET() {
-  try {
-    const { csvText } = await fetchFirstWorkingCsv();
-    const rows = parseCsv(csvText);
+      const headers = rows[0];
+      const docStartIndex = 9;
 
-    if (rows.length < 2) {
+      const byProjectCode: Record<
+        string,
+        {
+          projectCode: string;
+          projectTitle: string;
+          program: string;
+          year: string;
+          province: string;
+          municipality: string;
+          barangay: string;
+          lackingDocs: { documentName: string; remark: string }[];
+        }
+      > = {};
+
+      for (let r = 1; r < rows.length; r++) {
+        const row = rows[r];
+        const projectCode = String(row[0] || '').trim();
+        if (!projectCode) continue;
+
+        const lackingDocs: { documentName: string; remark: string }[] = [];
+        for (let c = docStartIndex; c < headers.length; c++) {
+          const val = String(row[c] || '').trim();
+          if (!val) continue;
+          if (val.toLowerCase().startsWith('lacking')) {
+            lackingDocs.push({
+              documentName: headers[c] || `Column ${c + 1}`,
+              remark: val,
+            });
+          }
+        }
+
+        byProjectCode[projectCode] = {
+          projectCode,
+          projectTitle: String(row[3] || '').trim(),
+          program: String(row[1] || '').trim(),
+          year: String(row[2] || '').trim(),
+          province: String(row[4] || '').trim(),
+          municipality: String(row[5] || '').trim(),
+          barangay: String(row[6] || '').trim(),
+          lackingDocs,
+        };
+      }
+
       return NextResponse.json(
-        { ok: true, totalProjects: 0, byProjectCode: {} },
+        {
+          ok: true,
+          totalProjects: Object.keys(byProjectCode).length,
+          byProjectCode,
+          sourceUsed: url,
+        },
         { status: 200 }
       );
+    } catch (err) {
+      attemptLogs.push(
+        `${url} -> Fetch error: ${err instanceof Error ? err.message : 'unknown'}`
+      );
     }
-
-    const headers = rows[0];
-    // Document checklist columns start at index 9 (Column J)
-    const docStartIndex = 9;
-
-    const byProjectCode: Record<
-      string,
-      {
-        projectCode: string;
-        projectTitle: string;
-        program: string;
-        year: string;
-        province: string;
-        municipality: string;
-        barangay: string;
-        lackingDocs: { documentName: string; remark: string }[];
-      }
-    > = {};
-
-    for (let r = 1; r < rows.length; r++) {
-      const row = rows[r];
-      const projectCode = String(row[0] || '').trim();
-      if (!projectCode) continue;
-
-      const lackingDocs: { documentName: string; remark: string }[] = [];
-      for (let c = docStartIndex; c < headers.length; c++) {
-        const val = String(row[c] || '').trim();
-        // Blank cell = complied; only record cells that start with "Lacking"
-        if (!val) continue;
-        if (val.toLowerCase().startsWith('lacking')) {
-          lackingDocs.push({
-            documentName: headers[c] || `Column ${c + 1}`,
-            remark: val,
-          });
-        }
-      }
-
-      byProjectCode[projectCode] = {
-        projectCode,
-        projectTitle: String(row[3] || '').trim(),
-        program: String(row[1] || '').trim(),
-        year: String(row[2] || '').trim(),
-        province: String(row[4] || '').trim(),
-        municipality: String(row[5] || '').trim(),
-        barangay: String(row[6] || '').trim(),
-        lackingDocs,
-      };
-    }
-
-    return NextResponse.json(
-      {
-        ok: true,
-        totalProjects: Object.keys(byProjectCode).length,
-        byProjectCode,
-      },
-      { status: 200 }
-    );
-  } catch (err) {
-    const message =
-      err instanceof Error ? err.message : 'Unexpected error parsing lacking docs.';
-    return NextResponse.json({ ok: false, error: message }, { status: 500 });
   }
+
+  return NextResponse.json(
+    {
+      ok: false,
+      error: `Unable to load PULSE Lacking Docs sheet (404). Attempts: ${attemptLogs.join(' | ')}`,
+    },
+    { status: 502 }
+  );
 }
