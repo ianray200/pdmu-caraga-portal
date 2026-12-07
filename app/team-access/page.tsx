@@ -5,10 +5,10 @@ import Link from 'next/link';
 import Navbar from '@/components/Navbar';
 
 interface FocalAccount {
+  username: string;
   label: string;
   province: string; // 'ALL' for Regional
   code: string;
-  email: string;
 }
 
 interface PulseProjectRow {
@@ -31,42 +31,57 @@ interface LackingDocRecord {
   lackingDocs: LackingDocEntry[];
 }
 
+interface EnrichedProject {
+  code: string;
+  title: string;
+  program: string;
+  year: string;
+  province: string;
+  municipality: string;
+  barangay: string;
+  status: string;
+  subsidy: number;
+  fa2: number;
+  physical: number;
+  lackingDocs: LackingDocEntry[];
+}
+
 const FOCAL_ACCOUNTS: FocalAccount[] = [
   {
+    username: 'pdmu.regional',
     label: 'PDMU Regional Focal (All Provinces)',
     province: 'ALL',
     code: 'PDMU-REG-2026',
-    email: 'pdmu.region13@dilg.gov.ph',
   },
   {
+    username: 'pdmu.adn',
     label: 'Agusan del Norte Focal',
     province: 'Agusan del Norte',
     code: 'PDMU-ADN-2026',
-    email: 'pdmu.adn@dilg.gov.ph',
   },
   {
+    username: 'pdmu.ads',
     label: 'Agusan del Sur Focal',
     province: 'Agusan del Sur',
     code: 'PDMU-ADS-2026',
-    email: 'pdmu.ads@dilg.gov.ph',
   },
   {
+    username: 'pdmu.sdn',
     label: 'Surigao del Norte Focal',
     province: 'Surigao del Norte',
     code: 'PDMU-SDN-2026',
-    email: 'pdmu.sdn@dilg.gov.ph',
   },
   {
+    username: 'pdmu.sds',
     label: 'Surigao del Sur Focal',
     province: 'Surigao del Sur',
     code: 'PDMU-SDS-2026',
-    email: 'pdmu.sds@dilg.gov.ph',
   },
   {
+    username: 'pdmu.pdi',
     label: 'Dinagat Islands Focal',
     province: 'Dinagat Islands',
     code: 'PDMU-PDI-2026',
-    email: 'pdmu.pdi@dilg.gov.ph',
   },
 ];
 
@@ -152,6 +167,21 @@ function getField(row: PulseProjectRow, keys: string[]): string {
   return '';
 }
 
+function parseAmount(raw?: string): number {
+  if (!raw) return 0;
+  const cleaned = raw.replace(/[^0-9.-]+/g, '');
+  const num = parseFloat(cleaned);
+  return Number.isNaN(num) ? 0 : num;
+}
+
+function parsePercent(raw?: string): number {
+  if (!raw) return 0;
+  const cleaned = raw.replace(/[^0-9.-]+/g, '');
+  const num = parseFloat(cleaned);
+  if (Number.isNaN(num)) return 0;
+  return num > 1 ? num : num * 100;
+}
+
 function normalizeProvince(raw: string): string {
   return raw
     .toLowerCase()
@@ -159,7 +189,18 @@ function normalizeProvince(raw: string): string {
     .trim();
 }
 
+function formatCurrency(val: number): string {
+  return (
+    '₱' +
+    val.toLocaleString('en-PH', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    })
+  );
+}
+
 export default function TeamAccessPage() {
+  const [usernameInput, setUsernameInput] = useState<string>('');
   const [passcodeInput, setPasscodeInput] = useState<string>('');
   const [activeAccount, setActiveAccount] = useState<FocalAccount | null>(null);
   const [authError, setAuthError] = useState<string | null>(null);
@@ -170,9 +211,29 @@ export default function TeamAccessPage() {
   const [dataError, setDataError] = useState<string | null>(null);
   const [lackingError, setLackingError] = useState<string | null>(null);
 
+  const [selectedProvince, setSelectedProvince] = useState<string>('All');
+  const [selectedMunicipality, setSelectedMunicipality] = useState<string>('All');
+  const [selectedStatus, setSelectedStatus] = useState<string>('All');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [onlyLacking, setOnlyLacking] = useState<boolean>(false);
+
   const [selectedProjectCode, setSelectedProjectCode] = useState<string | null>(null);
+  const [projectPage, setProjectPage] = useState<number>(1);
+  const pageSize = 10;
+
+  const [showExecutiveBrief, setShowExecutiveBrief] = useState<boolean>(false);
+  const [copiedSummary, setCopiedSummary] = useState<boolean>(false);
+  const [generatedDateStr, setGeneratedDateStr] = useState<string>('');
+
+  useEffect(() => {
+    setGeneratedDateStr(
+      new Date().toLocaleDateString('en-US', {
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric',
+      })
+    );
+  }, []);
 
   async function loadAllData() {
     setLoadingData(true);
@@ -188,7 +249,6 @@ export default function TeamAccessPage() {
       if (pulseRes.ok) {
         const rawText = await pulseRes.text();
         const trimmed = rawText.trim();
-
         if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
           const parsedJson = JSON.parse(trimmed);
           if (Array.isArray(parsedJson)) {
@@ -221,7 +281,8 @@ export default function TeamAccessPage() {
       } else {
         const errJson = await lackingRes.json().catch(() => null);
         setLackingError(
-          errJson?.error || `Unable to load PULSE Lacking Docs sheet (${lackingRes.status}).`
+          errJson?.error ||
+            `Unable to load PULSE Lacking Docs sheet (${lackingRes.status}).`
         );
       }
     } catch (err) {
@@ -241,20 +302,46 @@ export default function TeamAccessPage() {
 
   function handleLogin(e: React.FormEvent) {
     e.preventDefault();
-    const entered = passcodeInput.trim();
+    const u = usernameInput.trim().toLowerCase();
+    const p = passcodeInput.trim();
+
     const matched = FOCAL_ACCOUNTS.find(
-      (acc) => acc.code.toLowerCase() === entered.toLowerCase()
+      (acc) =>
+        acc.username.toLowerCase() === u &&
+        acc.code.toLowerCase() === p.toLowerCase()
     );
+
     if (!matched) {
-      setAuthError('Invalid access code. Palihug i-check ang password sa imong area.');
+      setAuthError('Invalid username or access code.');
       return;
     }
+
     setAuthError(null);
     setActiveAccount(matched);
+    setUsernameInput('');
     setPasscodeInput('');
+    setSelectedProvince(matched.province === 'ALL' ? 'All' : matched.province);
+    setSelectedMunicipality('All');
+    setSelectedStatus('All');
+    setSearchQuery('');
+    setOnlyLacking(false);
+    setShowExecutiveBrief(false);
   }
 
-  const enrichedProjects = useMemo(() => {
+  function handleResetProvinceScope() {
+    if (!activeAccount) return;
+    setSelectedProvince(activeAccount.province === 'ALL' ? 'All' : activeAccount.province);
+    setSelectedMunicipality('All');
+    setProjectPage(1);
+  }
+
+  function handleSwitchAccount() {
+    setActiveAccount(null);
+    setShowExecutiveBrief(false);
+    setAuthError(null);
+  }
+
+  const scopedProjects: EnrichedProject[] = useMemo(() => {
     const accountProvinceNorm =
       activeAccount && activeAccount.province !== 'ALL'
         ? normalizeProvince(activeAccount.province)
@@ -278,7 +365,7 @@ export default function TeamAccessPage() {
           'municipality',
         ]);
         const barangay = getField(row, ['Barangay', 'barangay']);
-        // Status is kept AS IS from PULSE data
+        // Status & accomplishments from PULSE / Data Studio as is
         const status =
           getField(row, [
             'Status',
@@ -286,7 +373,25 @@ export default function TeamAccessPage() {
             'Implementation Status',
             'status',
             'project_status',
-          ]) || 'No Status in PULSE';
+          ]) || 'Unspecified';
+        const subsidy = parseAmount(
+          getField(row, ['National Subsidy', 'Allocation', 'Subsidy', 'national_subsidy'])
+        );
+        const fa2 = parseAmount(
+          getField(row, [
+            'Financial Accomplishment 2',
+            'Financial Accomplishment',
+            'FA2',
+            'financial_accomplishment_2',
+          ])
+        );
+        const physical = parsePercent(
+          getField(row, [
+            'Actual Physical Accomplishment',
+            'Physical Accomplishment',
+            'actual_physical_accomplishment',
+          ])
+        );
 
         const lackingRecord = lackingByCode[code];
         const lackingDocs: LackingDocEntry[] = Array.isArray(lackingRecord?.lackingDocs)
@@ -302,6 +407,9 @@ export default function TeamAccessPage() {
           municipality,
           barangay,
           status,
+          subsidy,
+          fa2,
+          physical,
           lackingDocs,
         };
       })
@@ -316,9 +424,56 @@ export default function TeamAccessPage() {
       });
   }, [pulseProjects, lackingByCode, activeAccount]);
 
+  const provinceOptions = useMemo(() => {
+    const set = new Set<string>();
+    scopedProjects.forEach((p) => {
+      if (p.province) set.add(p.province);
+    });
+    return Array.from(set).sort();
+  }, [scopedProjects]);
+
+  const municipalityOptions = useMemo(() => {
+    const set = new Set<string>();
+    scopedProjects.forEach((p) => {
+      const provOk =
+        selectedProvince === 'All' ||
+        normalizeProvince(p.province) === normalizeProvince(selectedProvince);
+      if (provOk && p.municipality) {
+        set.add(p.municipality);
+      }
+    });
+    return Array.from(set).sort();
+  }, [scopedProjects, selectedProvince]);
+
+  const statusOptions = useMemo(() => {
+    const set = new Set<string>();
+    scopedProjects.forEach((p) => {
+      if (p.status) set.add(p.status);
+    });
+    return Array.from(set).sort();
+  }, [scopedProjects]);
+
   const filteredProjects = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return enrichedProjects.filter((proj) => {
+    return scopedProjects.filter((proj) => {
+      if (
+        selectedProvince !== 'All' &&
+        normalizeProvince(proj.province) !== normalizeProvince(selectedProvince)
+      ) {
+        return false;
+      }
+      if (
+        selectedMunicipality !== 'All' &&
+        proj.municipality.toLowerCase() !== selectedMunicipality.toLowerCase()
+      ) {
+        return false;
+      }
+      if (
+        selectedStatus !== 'All' &&
+        proj.status.toLowerCase() !== selectedStatus.toLowerCase()
+      ) {
+        return false;
+      }
       if (onlyLacking && proj.lackingDocs.length === 0) {
         return false;
       }
@@ -326,15 +481,41 @@ export default function TeamAccessPage() {
       return (
         proj.code.toLowerCase().includes(q) ||
         proj.title.toLowerCase().includes(q) ||
-        proj.province.toLowerCase().includes(q) ||
         proj.municipality.toLowerCase().includes(q) ||
+        proj.province.toLowerCase().includes(q) ||
         proj.program.toLowerCase().includes(q) ||
         proj.status.toLowerCase().includes(q)
       );
     });
-  }, [enrichedProjects, searchQuery, onlyLacking]);
+  }, [
+    scopedProjects,
+    selectedProvince,
+    selectedMunicipality,
+    selectedStatus,
+    onlyLacking,
+    searchQuery,
+  ]);
 
-  const activeProject = useMemo(() => {
+  useEffect(() => {
+    setProjectPage(1);
+  }, [
+    selectedProvince,
+    selectedMunicipality,
+    selectedStatus,
+    onlyLacking,
+    searchQuery,
+  ]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredProjects.length / pageSize));
+  const safePage = Math.min(projectPage, totalPages);
+  const startIdx = (safePage - 1) * pageSize;
+  const endIdx = Math.min(startIdx + pageSize, filteredProjects.length);
+  const paginatedProjects = useMemo(
+    () => filteredProjects.slice(startIdx, endIdx),
+    [filteredProjects, startIdx, endIdx]
+  );
+
+  const selectedProject = useMemo(() => {
     if (!filteredProjects.length) return null;
     return (
       filteredProjects.find((p) => p.code === selectedProjectCode) ||
@@ -342,32 +523,246 @@ export default function TeamAccessPage() {
     );
   }, [filteredProjects, selectedProjectCode]);
 
-  const totalLackingProjects = useMemo(
-    () => enrichedProjects.filter((p) => p.lackingDocs.length > 0).length,
-    [enrichedProjects]
-  );
+  // Municipality summary cards for quick click -> shows projects immediately
+  const municipalitySummaries = useMemo(() => {
+    const map = new Map<
+      string,
+      {
+        municipality: string;
+        province: string;
+        totalProjects: number;
+        lackingProjects: number;
+        totalLackingItems: number;
+        totalSubsidy: number;
+        totalFa2: number;
+      }
+    >();
+
+    scopedProjects.forEach((p) => {
+      if (
+        selectedProvince !== 'All' &&
+        normalizeProvince(p.province) !== normalizeProvince(selectedProvince)
+      ) {
+        return;
+      }
+      const key = `${p.municipality || 'Unspecified'}||${p.province || ''}`;
+      const existing = map.get(key) || {
+        municipality: p.municipality || 'Unspecified',
+        province: p.province || '',
+        totalProjects: 0,
+        lackingProjects: 0,
+        totalLackingItems: 0,
+        totalSubsidy: 0,
+        totalFa2: 0,
+      };
+      existing.totalProjects += 1;
+      if (p.lackingDocs.length > 0) {
+        existing.lackingProjects += 1;
+        existing.totalLackingItems += p.lackingDocs.length;
+      }
+      existing.totalSubsidy += p.subsidy;
+      existing.totalFa2 += p.fa2;
+      map.set(key, existing);
+    });
+
+    return Array.from(map.values()).sort((a, b) =>
+      a.municipality.localeCompare(b.municipality)
+    );
+  }, [scopedProjects, selectedProvince]);
+
+  // Executive Summary metrics & lacking docs breakdown for current selection
+  const briefData = useMemo(() => {
+    const totalProjects = filteredProjects.length;
+    const totalSubsidy = filteredProjects.reduce((acc, p) => acc + p.subsidy, 0);
+    const totalFa2 = filteredProjects.reduce((acc, p) => acc + p.fa2, 0);
+    const physValid = filteredProjects.filter((p) => p.physical > 0);
+    const avgPhysical =
+      physValid.length > 0
+        ? physValid.reduce((acc, p) => acc + p.physical, 0) / physValid.length
+        : 0;
+
+    const statusCounts: Record<string, number> = {};
+    filteredProjects.forEach((p) => {
+      const st = p.status || 'Unspecified';
+      statusCounts[st] = (statusCounts[st] || 0) + 1;
+    });
+
+    const projectsWithLacking = filteredProjects.filter((p) => p.lackingDocs.length > 0);
+    const totalLackingEntries = projectsWithLacking.reduce(
+      (acc, p) => acc + p.lackingDocs.length,
+      0
+    );
+
+    const docFrequencyMap = new Map<string, { count: number; remarks: Set<string> }>();
+    projectsWithLacking.forEach((p) => {
+      p.lackingDocs.forEach((d) => {
+        const entry = docFrequencyMap.get(d.documentName) || {
+          count: 0,
+          remarks: new Set<string>(),
+        };
+        entry.count += 1;
+        if (d.remark) entry.remarks.add(d.remark);
+        docFrequencyMap.set(d.documentName, entry);
+      });
+    });
+
+    const topLackingDocuments = Array.from(docFrequencyMap.entries())
+      .map(([documentName, info]) => ({
+        documentName,
+        projectCount: info.count,
+        remarks: Array.from(info.remarks).join('; '),
+      }))
+      .sort((a, b) => b.projectCount - a.projectCount);
+
+    const scopeLabel =
+      selectedMunicipality !== 'All'
+        ? `${selectedMunicipality}${selectedProvince !== 'All' ? `, ${selectedProvince}` : ''}`
+        : selectedProvince !== 'All'
+        ? `Province of ${selectedProvince}`
+        : activeAccount?.province === 'ALL'
+        ? 'Caraga Region (All Provinces)'
+        : activeAccount?.province || 'Assigned Area';
+
+    return {
+      scopeLabel,
+      totalProjects,
+      totalSubsidy,
+      totalFa2,
+      avgPhysical,
+      statusCounts,
+      projectsWithLacking,
+      totalLackingEntries,
+      topLackingDocuments,
+    };
+  }, [filteredProjects, selectedProvince, selectedMunicipality, activeAccount]);
+
+  function buildPlainExecutiveText(): string {
+    const lines: string[] = [
+      'DEPARTMENT OF THE INTERIOR AND LOCAL GOVERNMENT - CARAGA REGION XIII',
+      'PROJECT DEVELOPMENT AND MANAGEMENT UNIT (PDMU)',
+      'EXECUTIVE SUMMARY BRIEF — LACKING DOCUMENTS & PORTFOLIO STATUS',
+      `Scope / Area: ${briefData.scopeLabel}`,
+      `Prepared By: ${activeAccount?.label || 'PDMU Focal'} (${activeAccount?.username || ''})`,
+      `Date Generated: ${generatedDateStr || 'Current'}`,
+      '',
+      '1. PORTFOLIO OVERVIEW (PULSE / DATA STUDIO)',
+      `- Total Projects in Scope: ${briefData.totalProjects}`,
+      `- Total National Subsidy / Allocation: ${formatCurrency(briefData.totalSubsidy)}`,
+      `- Total Financial Accomplishment (FA2): ${formatCurrency(briefData.totalFa2)}`,
+      `- Average Physical Accomplishment: ${briefData.avgPhysical.toFixed(1)}%`,
+      `- Projects with Lacking Documents: ${briefData.projectsWithLacking.length} (${briefData.totalLackingEntries} lacking entries)`,
+      '',
+      '2. LACKING DOCUMENTS SUMMARY',
+    ];
+
+    if (briefData.topLackingDocuments.length === 0) {
+      lines.push('- No lacking documents recorded under the current filter.');
+    } else {
+      briefData.topLackingDocuments.forEach((doc, idx) => {
+        lines.push(
+          `${idx + 1}. ${doc.documentName} — ${doc.projectCount} project(s)${
+            doc.remarks ? ` [${doc.remarks}]` : ''
+          }`
+        );
+      });
+    }
+
+    lines.push('', '3. PROJECT-LEVEL LACKING DOCUMENTS ACTION LIST');
+    if (briefData.projectsWithLacking.length === 0) {
+      lines.push('- All projects in this scope have complied (no lacking document remarks).');
+    } else {
+      briefData.projectsWithLacking.forEach((p) => {
+        const docList = p.lackingDocs
+          .map((d) => `${d.documentName} (${d.remark})`)
+          .join('; ');
+        lines.push(
+          `- [${p.code}] ${p.title} | LGU: ${p.municipality || 'N/A'}, ${p.province || 'N/A'} | Status: ${p.status} | Lacking: ${docList}`
+        );
+      });
+    }
+
+    return lines.join('\n');
+  }
+
+  async function handleCopySummary() {
+    try {
+      await navigator.clipboard.writeText(buildPlainExecutiveText());
+      setCopiedSummary(true);
+      setTimeout(() => setCopiedSummary(false), 2500);
+    } catch {
+      setCopiedSummary(false);
+    }
+  }
+
+  function handlePrintBrief() {
+    setShowExecutiveBrief(true);
+    setTimeout(() => {
+      window.print();
+    }, 150);
+  }
 
   return (
     <div className="min-h-screen bg-[#f4f6fb] text-slate-900 flex flex-col">
-      <div className="bg-[#061534] text-slate-200 text-[11px] py-1.5 text-center font-medium tracking-wide">
+      <style jsx global>{`
+        @media print {
+          .no-print {
+            display: none !important;
+          }
+          body {
+            background: #ffffff !important;
+          }
+          .print-only-container {
+            width: 100% !important;
+            max-width: 100% !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            box-shadow: none !important;
+            border: none !important;
+          }
+        }
+      `}</style>
+
+      <div className="no-print bg-[#061534] text-slate-200 text-[11px] py-1.5 text-center font-medium tracking-wide">
         PDMU Web Portal • DILG Caraga Region XIII • Team Access
       </div>
-      <Navbar />
+      <div className="no-print">
+        <Navbar />
+      </div>
 
-      <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-          <Link href="/" className="text-xs font-semibold text-blue-900 hover:underline">
-            &larr; Back to Home
-          </Link>
+      <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 print-only-container">
+        {/* Top Action Bar */}
+        <div className="no-print mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-3">
+            <Link href="/" className="text-xs font-semibold text-blue-900 hover:underline">
+              &larr; Back to Home
+            </Link>
+            {activeAccount && (
+              <button
+                type="button"
+                onClick={handleResetProvinceScope}
+                className="rounded-lg border border-slate-300 bg-white px-3 py-1 text-xs font-bold text-slate-800 hover:bg-slate-50 transition cursor-pointer"
+              >
+                &#8634; All Provinces
+              </button>
+            )}
+          </div>
+
           {activeAccount && (
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-2.5">
               <span className="rounded-full bg-amber-100 px-3 py-1 text-[11px] font-bold text-amber-950">
-                {activeAccount.label}
+                {activeAccount.label} ({activeAccount.username})
               </span>
               <button
                 type="button"
-                onClick={() => setActiveAccount(null)}
-                className="text-xs font-bold text-rose-700 hover:underline"
+                onClick={handleSwitchAccount}
+                className="rounded-lg border border-slate-300 bg-white px-3 py-1 text-xs font-bold text-slate-700 hover:bg-slate-50 transition cursor-pointer"
+              >
+                Switch Province / Focal
+              </button>
+              <button
+                type="button"
+                onClick={handleSwitchAccount}
+                className="text-xs font-bold text-rose-700 hover:underline cursor-pointer"
               >
                 Sign Out
               </button>
@@ -375,33 +770,71 @@ export default function TeamAccessPage() {
           )}
         </div>
 
-        <div className="w-full bg-[#061534] text-white rounded-2xl p-6 sm:p-7 border-b-4 border-amber-500 shadow-md mb-6">
-          <span className="inline-block bg-amber-500 text-slate-950 text-[11px] font-black uppercase tracking-wider px-3 py-1 rounded-full mb-2">
-            PDMU Focal &amp; Regional Workspace
-          </span>
-          <h1 className="text-2xl sm:text-3xl font-black tracking-tight">
-            Team Access &bull; Project Status &amp; Lacking Documents
-          </h1>
-          <p className="text-xs sm:text-sm text-slate-200 mt-1">
-            Project status gikan sa PULSE (as is) ug lacking documents gikan sa separate PULSE Lacking Docs sheet.
-          </p>
+        {/* Hero Banner */}
+        <div className="no-print w-full bg-[#061534] text-white rounded-2xl p-6 sm:p-7 border-b-4 border-amber-500 shadow-md mb-6 flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <span className="inline-block bg-amber-500 text-slate-950 text-[11px] font-black uppercase tracking-wider px-3 py-1 rounded-full mb-2">
+              PDMU Focal &amp; Regional Workspace
+            </span>
+            <h1 className="text-2xl sm:text-3xl font-black tracking-tight">
+              Team Access &bull; Province, LGU &amp; Lacking Documents
+            </h1>
+            <p className="text-xs sm:text-sm text-slate-200 mt-1">
+              Project status &amp; accomplishments gikan sa Data Studio/PULSE (as is) • Lacking documents gikan sa separate sheet.
+            </p>
+          </div>
+
+          {activeAccount && (
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setShowExecutiveBrief((prev) => !prev)}
+                className="rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 px-4 py-2.5 text-xs font-black uppercase tracking-wider shadow transition cursor-pointer"
+              >
+                {showExecutiveBrief ? 'Hide Executive Summary' : 'Executive Summary Brief'}
+              </button>
+              <button
+                type="button"
+                onClick={handlePrintBrief}
+                className="rounded-xl bg-white/10 hover:bg-white/20 border border-white/25 text-white px-4 py-2.5 text-xs font-bold uppercase tracking-wider transition cursor-pointer"
+              >
+                Print Summary
+              </button>
+            </div>
+          )}
         </div>
 
         {!activeAccount ? (
+          /* Modern Single Login Card (Masked Password, No Exposed Credentials) */
           <div className="max-w-md mx-auto rounded-2xl border border-slate-200/90 bg-white p-6 sm:p-8 shadow-sm">
             <div className="mb-5">
               <span className="inline-block rounded-full bg-blue-50 border border-blue-200 px-3 py-0.5 text-[10px] font-bold uppercase tracking-wider text-blue-900">
-                Restricted Area Access
+                Restricted Team Portal
               </span>
               <h2 className="mt-2.5 text-xl font-black text-[#061534]">
                 Focal / Regional Sign-In
               </h2>
               <p className="text-xs text-slate-500 mt-1">
-                Isulod ang access code para sa imong probinsya o regional level.
+                Sign in with your assigned username and access code.
               </p>
             </div>
 
             <form onSubmit={handleLogin} className="space-y-4">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                  Username
+                </label>
+                <input
+                  type="text"
+                  autoComplete="username"
+                  value={usernameInput}
+                  onChange={(e) => setUsernameInput(e.target.value)}
+                  required
+                  placeholder="Enter username"
+                  className="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#061534] transition"
+                />
+              </div>
+
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1.5">
                   Access Code
@@ -412,7 +845,7 @@ export default function TeamAccessPage() {
                   value={passcodeInput}
                   onChange={(e) => setPasscodeInput(e.target.value)}
                   required
-                  placeholder="Enter your area access code"
+                  placeholder="Enter access code"
                   className="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#061534] transition"
                 />
               </div>
@@ -427,221 +860,661 @@ export default function TeamAccessPage() {
                 type="submit"
                 className="w-full bg-[#061534] hover:bg-[#0d2558] text-white text-xs font-extrabold uppercase tracking-wider py-3 rounded-xl shadow-sm transition cursor-pointer"
               >
-                Sign In to Area Dashboard &rarr;
+                Sign In to Workspace &rarr;
               </button>
             </form>
           </div>
         ) : (
           <div className="space-y-6">
-            {/* Summary Strip */}
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-              <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-                <div className="text-[11px] font-bold uppercase text-slate-400">
-                  Scope / Area
+            {/* Alerts */}
+            {dataError && (
+              <div className="no-print rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-xs font-semibold text-rose-800">
+                {dataError}
+              </div>
+            )}
+            {lackingError && (
+              <div className="no-print rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs font-semibold text-amber-950">
+                Lacking Docs Source Notice: {lackingError}
+              </div>
+            )}
+
+            {/* Province & Municipality Dropdown Filter Bar */}
+            <div className="no-print rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 shadow-sm space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-xs font-black uppercase tracking-wider text-[#061534]">
+                    Province &amp; Municipality Selector
+                  </span>
+                  <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-bold text-slate-700">
+                    Active Scope: {briefData.scopeLabel}
+                  </span>
                 </div>
-                <div className="mt-1 text-base font-black text-[#061534]">
-                  {activeAccount.province === 'ALL'
-                    ? 'Caraga Region (All Provinces)'
-                    : activeAccount.province}
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleResetProvinceScope}
+                    className="rounded-lg border border-slate-300 bg-slate-50 hover:bg-slate-100 px-3 py-1.5 text-xs font-bold text-slate-800 transition cursor-pointer"
+                  >
+                    &#8634; All Provinces
+                  </button>
+                  <button
+                    type="button"
+                    onClick={loadAllData}
+                    className="rounded-lg border border-slate-300 bg-white hover:bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-700 transition cursor-pointer"
+                  >
+                    {loadingData ? 'Refreshing...' : 'Refresh'}
+                  </button>
                 </div>
               </div>
-              <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-                <div className="text-[11px] font-bold uppercase text-slate-400">
-                  Projects Loaded (PULSE)
+
+              {/* Quick Province Pills for Regional or Multi-Province View */}
+              {provinceOptions.length > 1 && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedProvince('All');
+                      setSelectedMunicipality('All');
+                    }}
+                    className={`rounded-full px-3 py-1 text-xs font-bold transition cursor-pointer ${
+                      selectedProvince === 'All'
+                        ? 'bg-[#061534] text-white'
+                        : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                    }`}
+                  >
+                    All Provinces
+                  </button>
+                  {provinceOptions.map((prov) => (
+                    <button
+                      key={prov}
+                      type="button"
+                      onClick={() => {
+                        setSelectedProvince(prov);
+                        setSelectedMunicipality('All');
+                      }}
+                      className={`rounded-full px-3 py-1 text-xs font-bold transition cursor-pointer ${
+                        normalizeProvince(selectedProvince) === normalizeProvince(prov)
+                          ? 'bg-[#061534] text-white'
+                          : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                      }`}
+                    >
+                      {prov}
+                    </button>
+                  ))}
                 </div>
-                <div className="mt-1 text-base font-black text-[#061534]">
-                  {enrichedProjects.length}
+              )}
+
+              {/* Dropdowns + Search + Lacking Filter */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+                <div>
+                  <label className="block text-[11px] font-bold uppercase text-slate-500 mb-1">
+                    Province
+                  </label>
+                  <select
+                    value={selectedProvince}
+                    onChange={(e) => {
+                      setSelectedProvince(e.target.value);
+                      setSelectedMunicipality('All');
+                    }}
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-900 focus:border-[#061534] focus:outline-none"
+                  >
+                    <option value="All">All Provinces</option>
+                    {provinceOptions.map((prov) => (
+                      <option key={prov} value={prov}>
+                        {prov}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold uppercase text-slate-500 mb-1">
+                    City / Municipality
+                  </label>
+                  <select
+                    value={selectedMunicipality}
+                    onChange={(e) => setSelectedMunicipality(e.target.value)}
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-900 focus:border-[#061534] focus:outline-none"
+                  >
+                    <option value="All">All Municipalities</option>
+                    {municipalityOptions.map((muni) => (
+                      <option key={muni} value={muni}>
+                        {muni}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold uppercase text-slate-500 mb-1">
+                    Status (PULSE)
+                  </label>
+                  <select
+                    value={selectedStatus}
+                    onChange={(e) => setSelectedStatus(e.target.value)}
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-900 focus:border-[#061534] focus:outline-none"
+                  >
+                    <option value="All">All Statuses</option>
+                    {statusOptions.map((st) => (
+                      <option key={st} value={st}>
+                        {st}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold uppercase text-slate-500 mb-1">
+                    Search Project / Code
+                  </label>
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Code, title, LGU..."
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 focus:border-[#061534] focus:outline-none"
+                  />
+                </div>
+
+                <div className="flex items-end pb-1">
+                  <label className="inline-flex items-center gap-2 text-xs font-bold text-slate-800 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={onlyLacking}
+                      onChange={(e) => setOnlyLacking(e.target.checked)}
+                      className="rounded border-slate-300"
+                    />
+                    <span>With Lacking Docs Only</span>
+                  </label>
                 </div>
               </div>
+            </div>
+
+            {/* Summary KPI Cards */}
+            <div className="no-print grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                <div className="text-[11px] font-bold uppercase text-slate-400">
+                  Filtered Projects
+                </div>
+                <div className="mt-1 text-2xl font-black text-[#061534]">
+                  {briefData.totalProjects.toLocaleString('en-PH')}
+                </div>
+                <div className="text-[11px] text-slate-500 mt-0.5">
+                  Scope: {briefData.scopeLabel}
+                </div>
+              </div>
+
               <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
                 <div className="text-[11px] font-bold uppercase text-slate-400">
                   Projects With Lacking Docs
                 </div>
-                <div className="mt-1 text-base font-black text-amber-800">
-                  {totalLackingProjects}
+                <div className="mt-1 text-2xl font-black text-rose-700">
+                  {briefData.projectsWithLacking.length.toLocaleString('en-PH')}
+                </div>
+                <div className="text-[11px] text-slate-500 mt-0.5">
+                  {briefData.totalLackingEntries} total lacking document items
+                </div>
+              </div>
+
+              <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                <div className="text-[11px] font-bold uppercase text-slate-400">
+                  National Subsidy
+                </div>
+                <div className="mt-1 text-xl font-black text-slate-900">
+                  {formatCurrency(briefData.totalSubsidy)}
+                </div>
+                <div className="text-[11px] text-slate-500 mt-0.5">
+                  From Data Studio / PULSE
+                </div>
+              </div>
+
+              <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                <div className="text-[11px] font-bold uppercase text-slate-400">
+                  Financial Accomplishment (FA2)
+                </div>
+                <div className="mt-1 text-xl font-black text-blue-900">
+                  {formatCurrency(briefData.totalFa2)}
+                </div>
+                <div className="text-[11px] text-slate-500 mt-0.5">
+                  Avg. Physical: {briefData.avgPhysical.toFixed(1)}%
                 </div>
               </div>
             </div>
 
-            {dataError && (
-              <div className="rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-xs font-semibold text-rose-800">
-                {dataError}
-              </div>
+            {/* Formal English Executive Summary Brief (Screen + Print) */}
+            {showExecutiveBrief && (
+              <section className="rounded-2xl border border-slate-300 bg-white p-6 sm:p-8 shadow-sm space-y-6">
+                <div className="flex flex-wrap items-start justify-between gap-4 border-b-2 border-[#061534] pb-4">
+                  <div>
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                      Department of the Interior and Local Government &bull; Caraga Region XIII
+                    </p>
+                    <h2 className="text-xl sm:text-2xl font-black text-[#061534] mt-0.5">
+                      Executive Summary Brief &mdash; Lacking Documents &amp; Status
+                    </h2>
+                    <p className="text-xs text-slate-600 mt-1">
+                      <strong>Scope / LGU:</strong> {briefData.scopeLabel} &bull;{' '}
+                      <strong>Prepared By:</strong> {activeAccount.label} &bull;{' '}
+                      <strong>Date:</strong> {generatedDateStr || 'Current'}
+                    </p>
+                  </div>
+
+                  <div className="no-print flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={handleCopySummary}
+                      className="rounded-lg border border-slate-300 bg-white hover:bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-800 cursor-pointer"
+                    >
+                      {copiedSummary ? 'Copied Summary!' : 'Copy Summary'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handlePrintBrief}
+                      className="rounded-lg bg-[#061534] hover:bg-[#0d2558] text-white px-3.5 py-1.5 text-xs font-bold cursor-pointer"
+                    >
+                      Print Formal Brief
+                    </button>
+                  </div>
+                </div>
+
+                {/* Executive Metrics Table */}
+                <div>
+                  <h3 className="text-xs font-black uppercase tracking-wider text-[#061534] mb-2">
+                    1. Portfolio &amp; Accomplishment Summary (PULSE / Data Studio)
+                  </h3>
+                  <div className="overflow-x-auto border border-slate-200 rounded-xl">
+                    <table className="w-full text-left border-collapse text-xs">
+                      <thead className="bg-slate-100 border-b border-slate-200">
+                        <tr>
+                          <th className="py-2 px-3 font-bold">Total Projects</th>
+                          <th className="py-2 px-3 font-bold">Projects w/ Lacking Docs</th>
+                          <th className="py-2 px-3 font-bold">Total Lacking Items</th>
+                          <th className="py-2 px-3 font-bold">National Subsidy</th>
+                          <th className="py-2 px-3 font-bold">FA2 Accomplishment</th>
+                          <th className="py-2 px-3 font-bold">Avg. Physical</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        <tr>
+                          <td className="py-2.5 px-3 font-bold">{briefData.totalProjects}</td>
+                          <td className="py-2.5 px-3 font-bold text-rose-700">
+                            {briefData.projectsWithLacking.length}
+                          </td>
+                          <td className="py-2.5 px-3 font-bold text-rose-700">
+                            {briefData.totalLackingEntries}
+                          </td>
+                          <td className="py-2.5 px-3">{formatCurrency(briefData.totalSubsidy)}</td>
+                          <td className="py-2.5 px-3">{formatCurrency(briefData.totalFa2)}</td>
+                          <td className="py-2.5 px-3">{briefData.avgPhysical.toFixed(1)}%</td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+
+                {/* Lacking Documents Frequency Table */}
+                <div>
+                  <h3 className="text-xs font-black uppercase tracking-wider text-[#061534] mb-2">
+                    2. Summary of Lacking Documents
+                  </h3>
+                  {briefData.topLackingDocuments.length === 0 ? (
+                    <p className="text-xs text-slate-600 rounded-xl border border-slate-200 bg-slate-50 p-3">
+                      No lacking documents recorded for the selected scope.
+                    </p>
+                  ) : (
+                    <div className="overflow-x-auto border border-slate-200 rounded-xl">
+                      <table className="w-full text-left border-collapse text-xs">
+                        <thead className="bg-slate-100 border-b border-slate-200">
+                          <tr>
+                            <th className="py-2 px-3 font-bold">Document Checklist Item</th>
+                            <th className="py-2 px-3 font-bold">Affected Projects</th>
+                            <th className="py-2 px-3 font-bold">Remarks</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {briefData.topLackingDocuments.map((item) => (
+                            <tr key={item.documentName}>
+                              <td className="py-2 px-3 font-semibold text-slate-900">
+                                {item.documentName}
+                              </td>
+                              <td className="py-2 px-3 font-bold text-rose-700">
+                                {item.projectCount}
+                              </td>
+                              <td className="py-2 px-3 text-slate-700">
+                                {item.remarks || 'Lacking'}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+
+                {/* Project-Level Lacking Docs Table */}
+                <div>
+                  <h3 className="text-xs font-black uppercase tracking-wider text-[#061534] mb-2">
+                    3. Action Items &mdash; Projects With Lacking Documents
+                  </h3>
+                  {briefData.projectsWithLacking.length === 0 ? (
+                    <p className="text-xs text-slate-600 rounded-xl border border-slate-200 bg-slate-50 p-3">
+                      All projects under this filter have complied with document requirements.
+                    </p>
+                  ) : (
+                    <div className="overflow-x-auto border border-slate-200 rounded-xl">
+                      <table className="w-full text-left border-collapse text-xs">
+                        <thead className="bg-slate-100 border-b border-slate-200">
+                          <tr>
+                            <th className="py-2 px-3 font-bold">Project Code</th>
+                            <th className="py-2 px-3 font-bold">Project Title</th>
+                            <th className="py-2 px-3 font-bold">Municipality / Province</th>
+                            <th className="py-2 px-3 font-bold">Status (PULSE)</th>
+                            <th className="py-2 px-3 font-bold">Lacking Documents</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {briefData.projectsWithLacking.map((proj) => (
+                            <tr key={proj.code}>
+                              <td className="py-2 px-3 font-mono font-bold whitespace-nowrap">
+                                {proj.code}
+                              </td>
+                              <td className="py-2 px-3 font-semibold text-slate-900">
+                                {proj.title}
+                              </td>
+                              <td className="py-2 px-3 text-slate-700 whitespace-nowrap">
+                                {[proj.municipality, proj.province].filter(Boolean).join(', ')}
+                              </td>
+                              <td className="py-2 px-3 font-semibold text-blue-950 whitespace-nowrap">
+                                {proj.status}
+                              </td>
+                              <td className="py-2 px-3 text-rose-800">
+                                {proj.lackingDocs
+                                  .map((d) => `${d.documentName} (${d.remark})`)
+                                  .join('; ')}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+              </section>
             )}
 
-            {lackingError && (
-              <div className="rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs font-semibold text-amber-950">
-                Lacking Docs Note: {lackingError}
-              </div>
-            )}
-
-            {/* Filter & Refresh Controls */}
-            <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
-              <div className="flex flex-1 flex-wrap items-center gap-3 min-w-[240px]">
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search Project Code/ID, title, municipality, or status..."
-                  className="flex-1 min-w-[220px] rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm focus:border-[#061534] focus:outline-none"
-                />
-                <label className="inline-flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer select-none">
-                  <input
-                    type="checkbox"
-                    checked={onlyLacking}
-                    onChange={(e) => setOnlyLacking(e.target.checked)}
-                    className="rounded border-slate-300"
-                  />
-                  <span>With Lacking Docs Only</span>
-                </label>
-              </div>
-
-              <button
-                type="button"
-                onClick={loadAllData}
-                className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"
-              >
-                {loadingData ? 'Refreshing...' : 'Refresh Data'}
-              </button>
-            </div>
-
-            {/* Split Master-Detail */}
-            <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-              {/* Left Project List */}
-              <div className="lg:col-span-6 max-h-[580px] overflow-y-auto pr-1 space-y-2.5">
-                {loadingData && enrichedProjects.length === 0 ? (
-                  <div className="rounded-2xl border border-slate-200 bg-white p-5 text-xs text-slate-500">
-                    Nag-load sa PULSE ug Lacking Docs data...
-                  </div>
-                ) : filteredProjects.length === 0 ? (
-                  <div className="rounded-2xl border border-slate-200 bg-white p-5 text-xs text-slate-500">
-                    Walay project nga nakit-an sa imong filter.
-                  </div>
-                ) : (
-                  filteredProjects.map((proj) => {
-                    const isSelected = activeProject?.code === proj.code;
-                    const lackingCount = proj.lackingDocs.length;
-
-                    return (
-                      <button
-                        key={proj.code}
-                        type="button"
-                        onClick={() => setSelectedProjectCode(proj.code)}
-                        className={`w-full text-left rounded-2xl border p-4 transition ${
-                          isSelected
-                            ? 'border-[#061534] bg-white ring-1 ring-[#061534] shadow-sm'
-                            : 'border-slate-200 bg-white hover:bg-slate-50'
-                        }`}
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="font-mono text-[11px] font-bold text-[#061534]">
-                            {proj.code}
-                          </span>
-
-                          <div className="flex items-center gap-1.5">
-                            {/* Project Status AS IS from PULSE */}
-                            <span className="rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-[10px] font-bold text-blue-950">
-                              {proj.status}
-                            </span>
-
-                            {/* Lacking Docs Badge */}
-                            {lackingCount > 0 ? (
-                              <span className="rounded-full border border-rose-200 bg-rose-100 px-2.5 py-0.5 text-[10px] font-bold text-rose-800">
-                                {lackingCount} Lacking
-                              </span>
-                            ) : (
-                              <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[10px] font-bold text-emerald-800">
-                                Complied
-                              </span>
-                            )}
-                          </div>
-                        </div>
-
-                        <div className="mt-1.5 text-sm font-bold text-slate-900 line-clamp-2">
-                          {proj.title}
-                        </div>
-
-                        <div className="mt-1 text-xs text-slate-500">
-                          {[proj.program, proj.year, proj.municipality, proj.province]
-                            .filter(Boolean)
-                            .join(' • ')}
-                        </div>
-                      </button>
-                    );
-                  })
+            {/* Municipality Cards: Clicking a Municipality immediately shows its projects below */}
+            <div className="no-print rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <div>
+                  <h2 className="text-sm font-black uppercase tracking-wider text-[#061534]">
+                    Municipalities ({municipalitySummaries.length})
+                  </h2>
+                  <p className="text-xs text-slate-500">
+                    Click any municipality (e.g., Buenavista) to view its project list directly below.
+                  </p>
+                </div>
+                {selectedMunicipality !== 'All' && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedMunicipality('All')}
+                    className="rounded-lg bg-slate-100 hover:bg-slate-200 px-3 py-1 text-xs font-bold text-slate-800 cursor-pointer"
+                  >
+                    Show All Municipalities
+                  </button>
                 )}
               </div>
 
-              {/* Right Detail & Lacking Documents Panel */}
-              <div className="lg:col-span-6">
-                <div className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 shadow-sm">
-                  {activeProject ? (
-                    <>
-                      <div className="border-b border-slate-100 pb-4">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="font-mono text-xs font-bold text-[#061534]">
-                            {activeProject.code}
-                          </span>
-                          <span className="rounded-full border border-blue-200 bg-blue-50 px-3 py-0.5 text-xs font-bold text-blue-950">
-                            Status: {activeProject.status}
-                          </span>
-                        </div>
-
-                        <h2 className="mt-2 text-lg font-black text-slate-900">
-                          {activeProject.title}
-                        </h2>
-                        <p className="mt-1 text-xs text-slate-600">
-                          {[
-                            activeProject.program,
-                            activeProject.year,
-                            activeProject.barangay,
-                            activeProject.municipality,
-                            activeProject.province,
-                          ]
-                            .filter(Boolean)
-                            .join(' • ')}
-                        </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 max-h-[260px] overflow-y-auto pr-1">
+                {municipalitySummaries.map((m) => {
+                  const isActive =
+                    selectedMunicipality.toLowerCase() === m.municipality.toLowerCase();
+                  return (
+                    <button
+                      key={`${m.municipality}-${m.province}`}
+                      type="button"
+                      onClick={() => {
+                        setSelectedMunicipality(m.municipality);
+                        if (m.province && selectedProvince === 'All') {
+                          setSelectedProvince(m.province);
+                        }
+                      }}
+                      className={`text-left rounded-xl border p-3 transition cursor-pointer ${
+                        isActive
+                          ? 'border-[#061534] bg-blue-50/60 ring-1 ring-[#061534]'
+                          : 'border-slate-200 bg-white hover:bg-slate-50'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-black text-slate-900 truncate">
+                          {m.municipality}
+                        </span>
+                        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-700 shrink-0">
+                          {m.totalProjects} proj
+                        </span>
                       </div>
-
-                      <div className="mt-4">
-                        <div className="flex items-center justify-between gap-2 mb-2.5">
-                          <h3 className="text-xs font-black uppercase tracking-wider text-[#061534]">
-                            Lacking Documents ({activeProject.lackingDocs.length})
-                          </h3>
-                          <span className="text-[11px] text-slate-400">
-                            Blank cells = Complied
-                          </span>
-                        </div>
-
-                        {activeProject.lackingDocs.length === 0 ? (
-                          <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-xs font-semibold text-emerald-900">
-                            Walay lacking document nga naka-marka para sa project nga kini (all checklist cells are blank / complied).
-                          </div>
-                        ) : (
-                          <div className="max-h-[340px] overflow-y-auto space-y-2 pr-1">
-                            {activeProject.lackingDocs.map((doc, i) => (
-                              <div
-                                key={`${doc.documentName}-${i}`}
-                                className="rounded-xl border border-rose-200/80 bg-rose-50/40 p-3"
-                              >
-                                <div className="text-xs font-bold text-slate-900">
-                                  {doc.documentName}
-                                </div>
-                                <div className="mt-0.5 text-[11px] font-semibold text-rose-800">
-                                  {doc.remark}
-                                </div>
-                              </div>
-                            ))}
-                          </div>
-                        )}
+                      <div className="text-[11px] text-slate-500 mt-0.5 truncate">
+                        {m.province}
                       </div>
-                    </>
-                  ) : (
+                      <div className="mt-1.5 flex items-center justify-between text-[11px] font-bold">
+                        <span
+                          className={
+                            m.lackingProjects > 0 ? 'text-rose-700' : 'text-emerald-700'
+                          }
+                        >
+                          {m.lackingProjects > 0
+                            ? `${m.lackingProjects} w/ lacking docs`
+                            : 'Complied'}
+                        </span>
+                        <span className="text-slate-600">
+                          {formatCurrency(m.totalSubsidy)}
+                        </span>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Direct Project List + Lacking Docs Detail Split */}
+            <div className="no-print grid grid-cols-1 gap-6 lg:grid-cols-12">
+              {/* Left: Project List for Selected Province / Municipality */}
+              <div className="lg:col-span-7 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                  <div>
+                    <h2 className="text-sm font-black uppercase tracking-wider text-[#061534]">
+                      Project List &mdash; {briefData.scopeLabel}
+                    </h2>
                     <p className="text-xs text-slate-500">
-                      Pag-select og project sa wala aron makita ang detalye ug lacking documents.
+                      {filteredProjects.length === 0
+                        ? 'Showing 0 projects'
+                        : `Showing ${startIdx + 1}–${endIdx} of ${filteredProjects.length} projects`}
                     </p>
-                  )}
+                  </div>
                 </div>
+
+                {loadingData && scopedProjects.length === 0 ? (
+                  <div className="py-8 text-center text-xs text-slate-500">
+                    Loading PULSE and Lacking Docs data...
+                  </div>
+                ) : paginatedProjects.length === 0 ? (
+                  <div className="py-8 text-center text-xs text-slate-500">
+                    No projects found for the selected filters.
+                  </div>
+                ) : (
+                  <div className="space-y-2.5">
+                    {paginatedProjects.map((proj) => {
+                      const isSelected = selectedProject?.code === proj.code;
+                      const lackingCount = proj.lackingDocs.length;
+
+                      return (
+                        <button
+                          key={proj.code}
+                          type="button"
+                          onClick={() => setSelectedProjectCode(proj.code)}
+                          className={`w-full text-left rounded-xl border p-3.5 transition cursor-pointer ${
+                            isSelected
+                              ? 'border-[#061534] bg-slate-50 ring-1 ring-[#061534]'
+                              : 'border-slate-200 bg-white hover:bg-slate-50'
+                          }`}
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="font-mono text-[11px] font-bold text-[#061534]">
+                              {proj.code}
+                            </span>
+                            <div className="flex items-center gap-1.5">
+                              {/* Status AS IS from PULSE */}
+                              <span className="rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-[10px] font-bold text-blue-950">
+                                {proj.status}
+                              </span>
+                              {/* Lacking Docs Badge */}
+                              {lackingCount > 0 ? (
+                                <span className="rounded-full border border-rose-200 bg-rose-100 px-2.5 py-0.5 text-[10px] font-bold text-rose-800">
+                                  {lackingCount} Lacking
+                                </span>
+                              ) : (
+                                <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[10px] font-bold text-emerald-800">
+                                  Complied
+                                </span>
+                              )}
+                            </div>
+                          </div>
+
+                          <div className="mt-1 text-xs sm:text-sm font-bold text-slate-900 line-clamp-2">
+                            {proj.title}
+                          </div>
+
+                          <div className="mt-1 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+                            <span>
+                              {[proj.municipality, proj.province, proj.program, proj.year]
+                                .filter(Boolean)
+                                .join(' • ')}
+                            </span>
+                            <span className="font-semibold text-slate-700">
+                              {formatCurrency(proj.subsidy)}
+                            </span>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {/* Pagination Controls */}
+                {filteredProjects.length > pageSize && (
+                  <div className="mt-4 flex items-center justify-between text-xs">
+                    <span className="text-slate-600">
+                      Page <strong>{safePage}</strong> of <strong>{totalPages}</strong>
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setProjectPage((p) => Math.max(1, p - 1))}
+                        disabled={safePage <= 1}
+                        className="rounded-lg border border-slate-300 bg-white px-3 py-1 font-bold text-slate-700 disabled:opacity-40 cursor-pointer"
+                      >
+                        &larr; Prev
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setProjectPage((p) => Math.min(totalPages, p + 1))}
+                        disabled={safePage >= totalPages}
+                        className="rounded-lg bg-[#061534] px-3 py-1 font-bold text-white disabled:opacity-40 cursor-pointer"
+                      >
+                        Next &rarr;
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Right: Selected Project Details & Lacking Documents */}
+              <div className="lg:col-span-5 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 shadow-sm">
+                {selectedProject ? (
+                  <>
+                    <div className="border-b border-slate-100 pb-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-mono text-xs font-bold text-[#061534]">
+                          {selectedProject.code}
+                        </span>
+                        <span className="rounded-full border border-blue-200 bg-blue-50 px-3 py-0.5 text-xs font-bold text-blue-950">
+                          {selectedProject.status}
+                        </span>
+                      </div>
+
+                      <h3 className="mt-2 text-base sm:text-lg font-black text-slate-900">
+                        {selectedProject.title}
+                      </h3>
+                      <p className="mt-1 text-xs text-slate-600">
+                        {[
+                          selectedProject.barangay,
+                          selectedProject.municipality,
+                          selectedProject.province,
+                          selectedProject.program,
+                          selectedProject.year,
+                        ]
+                          .filter(Boolean)
+                          .join(' • ')}
+                      </p>
+
+                      <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
+                        <div className="rounded-xl bg-slate-50 p-2.5">
+                          <div className="text-[10px] font-bold uppercase text-slate-400">
+                            National Subsidy
+                          </div>
+                          <div className="font-bold text-slate-900 mt-0.5">
+                            {formatCurrency(selectedProject.subsidy)}
+                          </div>
+                        </div>
+                        <div className="rounded-xl bg-slate-50 p-2.5">
+                          <div className="text-[10px] font-bold uppercase text-slate-400">
+                            FA2 Accomplishment
+                          </div>
+                          <div className="font-bold text-slate-900 mt-0.5">
+                            {formatCurrency(selectedProject.fa2)}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="mt-4">
+                      <div className="flex items-center justify-between gap-2 mb-2.5">
+                        <h4 className="text-xs font-black uppercase tracking-wider text-[#061534]">
+                          Lacking Documents ({selectedProject.lackingDocs.length})
+                        </h4>
+                        <span className="text-[11px] text-slate-400">
+                          Blank = Complied
+                        </span>
+                      </div>
+
+                      {selectedProject.lackingDocs.length === 0 ? (
+                        <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-xs font-semibold text-emerald-900">
+                          Complied — no lacking document entries recorded in the separate Lacking Docs sheet.
+                        </div>
+                      ) : (
+                        <div className="max-h-[340px] overflow-y-auto space-y-2 pr-1">
+                          {selectedProject.lackingDocs.map((doc, idx) => (
+                            <div
+                              key={`${doc.documentName}-${idx}`}
+                              className="rounded-xl border border-rose-200/80 bg-rose-50/40 p-3"
+                            >
+                              <div className="text-xs font-bold text-slate-900">
+                                {doc.documentName}
+                              </div>
+                              <div className="mt-0.5 text-[11px] font-semibold text-rose-800">
+                                {doc.remark}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </>
+                ) : (
+                  <p className="text-xs text-slate-500">
+                    Select a project to view details and lacking documents.
+                  </p>
+                )}
               </div>
             </div>
           </div>
