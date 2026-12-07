@@ -902,7 +902,7 @@ export default function TeamAccessPage() {
         <Navbar />
       </div>
 
-      <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 pb-24 print-only-container">
+      <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 print-only-container">
         <div className="no-print mb-4 flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-3">
             <Link href="/" className="text-xs font-semibold text-blue-900 hover:underline">
@@ -1788,7 +1788,6 @@ export default function TeamAccessPage() {
                           .join(' • ')}
                       </p>
 
-                      {/* Direct Executive Summary & Print buttons inside Project Details */}
                       <div className="mt-3 flex flex-wrap items-center gap-2">
                         <button
                           type="button"
@@ -1877,26 +1876,6 @@ export default function TeamAccessPage() {
           </div>
         )}
       </main>
-
-      {/* Floating Quick Bar so Executive Summary & Print stay reachable without scrolling up */}
-      {activeAccount && (
-        <div className="no-print fixed bottom-4 right-4 z-40 flex items-center gap-2 rounded-2xl border border-slate-300 bg-white/95 backdrop-blur px-3 py-2 shadow-lg">
-          <button
-            type="button"
-            onClick={() => setShowExecutiveBrief((prev) => !prev)}
-            className="rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 px-3 py-1.5 text-[11px] font-black uppercase tracking-wider transition cursor-pointer"
-          >
-            {showExecutiveBrief ? 'Hide Summary' : 'Executive Summary'}
-          </button>
-          <button
-            type="button"
-            onClick={handlePrintBrief}
-            className="rounded-xl bg-[#061534] hover:bg-[#0d2558] text-white px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider transition cursor-pointer"
-          >
-            Print Summary
-          </button>
-        </div>
-      )}
     </div>
   );
 }
