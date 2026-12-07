@@ -227,6 +227,7 @@ export default function TeamAccessPage() {
   const [showExecutiveBrief, setShowExecutiveBrief] = useState<boolean>(false);
   const [copiedSummary, setCopiedSummary] = useState<boolean>(false);
   const [generatedDateStr, setGeneratedDateStr] = useState<string>('');
+  const [logoLoadError, setLogoLoadError] = useState<boolean>(false);
 
   useEffect(() => {
     setGeneratedDateStr(
@@ -547,14 +548,21 @@ export default function TeamAccessPage() {
 
   const filteredProjects = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
+    const isSearchingSpecific = q.length > 0 || selectedProjectId !== 'All';
+
     return areaScopedProjects.filter((proj) => {
       if (
         selectedProgram !== 'All' &&
+        !isSearchingSpecific &&
         proj.program.toLowerCase() !== selectedProgram.toLowerCase()
       ) {
         return false;
       }
-      if (selectedYear !== 'All' && proj.year !== selectedYear) {
+      if (
+        selectedYear !== 'All' &&
+        !isSearchingSpecific &&
+        proj.year !== selectedYear
+      ) {
         return false;
       }
       if (
@@ -565,6 +573,7 @@ export default function TeamAccessPage() {
       }
       if (
         selectedStatus !== 'All' &&
+        !isSearchingSpecific &&
         proj.status.toLowerCase() !== selectedStatus.toLowerCase()
       ) {
         return false;
@@ -679,17 +688,42 @@ export default function TeamAccessPage() {
     const totalProjects = filteredProjects.length;
     const totalSubsidy = filteredProjects.reduce((acc, p) => acc + p.subsidy, 0);
     const totalFa2 = filteredProjects.reduce((acc, p) => acc + p.fa2, 0);
+    const financialUtilizationPct =
+      totalSubsidy > 0 ? (totalFa2 / totalSubsidy) * 100 : 0;
+
     const physValid = filteredProjects.filter((p) => p.physical > 0);
     const avgPhysical =
       physValid.length > 0
         ? physValid.reduce((acc, p) => acc + p.physical, 0) / physValid.length
         : 0;
 
-    const statusCounts: Record<string, number> = {};
+    const statusMap = new Map<string, { count: number; subsidy: number; fa2: number }>();
+    let completedCount = 0;
+
     filteredProjects.forEach((p) => {
       const st = p.status || 'Unspecified';
-      statusCounts[st] = (statusCounts[st] || 0) + 1;
+      if (st.toLowerCase().includes('complet')) {
+        completedCount += 1;
+      }
+      const existing = statusMap.get(st) || { count: 0, subsidy: 0, fa2: 0 };
+      existing.count += 1;
+      existing.subsidy += p.subsidy;
+      existing.fa2 += p.fa2;
+      statusMap.set(st, existing);
     });
+
+    const completionRatePct =
+      totalProjects > 0 ? (completedCount / totalProjects) * 100 : 0;
+
+    const statusBreakdown = Array.from(statusMap.entries())
+      .map(([status, info]) => ({
+        status,
+        count: info.count,
+        sharePct: totalProjects > 0 ? (info.count / totalProjects) * 100 : 0,
+        subsidy: info.subsidy,
+        fa2: info.fa2,
+      }))
+      .sort((a, b) => b.count - a.count);
 
     const projectsWithLacking = filteredProjects.filter((p) => p.lackingDocs.length > 0);
     const totalLackingEntries = projectsWithLacking.reduce(
@@ -739,10 +773,13 @@ export default function TeamAccessPage() {
     return {
       scopeLabel,
       totalProjects,
+      completedCount,
+      completionRatePct,
       totalSubsidy,
       totalFa2,
+      financialUtilizationPct,
       avgPhysical,
-      statusCounts,
+      statusBreakdown,
       projectsWithLacking,
       totalLackingEntries,
       topLackingDocuments,
@@ -760,23 +797,35 @@ export default function TeamAccessPage() {
 
   function buildPlainExecutiveText(): string {
     const lines: string[] = [
+      'REPUBLIC OF THE PHILIPPINES',
       'DEPARTMENT OF THE INTERIOR AND LOCAL GOVERNMENT - CARAGA REGION XIII',
       'PROJECT DEVELOPMENT AND MANAGEMENT UNIT (PDMU)',
-      'EXECUTIVE SUMMARY BRIEF — LACKING DOCUMENTS & PORTFOLIO STATUS',
-      `Scope / Area: ${briefData.scopeLabel}`,
+      'EXECUTIVE SUMMARY BRIEF — PORTFOLIO STATUS, ACCOMPLISHMENT & LACKING DOCUMENTS',
+      `Scope / Filters: ${briefData.scopeLabel}`,
       `Prepared By: ${activeAccount?.label || 'PDMU Focal'} (${activeAccount?.username || ''})`,
       `Date Generated: ${generatedDateStr || 'Current'}`,
       '',
-      '1. PORTFOLIO OVERVIEW (PULSE / DATA STUDIO)',
-      `- Total Projects in Scope: ${briefData.totalProjects}`,
-      `- Total National Subsidy / Allocation: ${formatCurrency(briefData.totalSubsidy)}`,
-      `- Total Financial Accomplishment (FA2): ${formatCurrency(briefData.totalFa2)}`,
+      '1. PORTFOLIO AT A GLANCE (PULSE / DATA STUDIO)',
+      `- Total Projects: ${briefData.totalProjects}`,
+      `- Completion Rate: ${briefData.completionRatePct.toFixed(1)}% (${briefData.completedCount} Completed)`,
       `- Average Physical Accomplishment: ${briefData.avgPhysical.toFixed(1)}%`,
+      `- Financial Utilization: ${briefData.financialUtilizationPct.toFixed(1)}% (${formatCurrency(briefData.totalFa2)} FA2 of ${formatCurrency(briefData.totalSubsidy)} Subsidy)`,
       `- Projects with Lacking Documents: ${briefData.projectsWithLacking.length} (${briefData.totalLackingEntries} lacking entries)`,
       '',
-      '2. LACKING DOCUMENTS SUMMARY',
+      '2. PORTFOLIO STATUS BREAKDOWN (PULSE)',
     ];
 
+    if (briefData.statusBreakdown.length === 0) {
+      lines.push('- No projects under current filter.');
+    } else {
+      briefData.statusBreakdown.forEach((st) => {
+        lines.push(
+          `- ${st.status}: ${st.count} project(s) (${st.sharePct.toFixed(1)}%) | Subsidy: ${formatCurrency(st.subsidy)} | FA2: ${formatCurrency(st.fa2)}`
+        );
+      });
+    }
+
+    lines.push('', '3. LACKING DOCUMENTS SUMMARY');
     if (briefData.topLackingDocuments.length === 0) {
       lines.push('- No lacking documents recorded under the current filter.');
     } else {
@@ -789,7 +838,7 @@ export default function TeamAccessPage() {
       });
     }
 
-    lines.push('', '3. PROJECT-LEVEL LACKING DOCUMENTS ACTION LIST');
+    lines.push('', '4. PROJECT-LEVEL LACKING DOCUMENTS ACTION LIST');
     if (briefData.projectsWithLacking.length === 0) {
       lines.push('- All projects in this scope have complied (no lacking document remarks).');
     } else {
@@ -798,7 +847,7 @@ export default function TeamAccessPage() {
           .map((d) => `${d.documentName} (${d.remark})`)
           .join('; ');
         lines.push(
-          `- [${p.code}] ${p.title} | Program: ${p.program || 'N/A'} | Year: ${p.year || 'N/A'} | LGU: ${p.municipality || 'N/A'}, ${p.province || 'N/A'} | Status: ${p.status} | Lacking: ${docList}`
+          `- [${p.code}] ${p.title} | Program: ${p.program || 'N/A'} | Year: ${p.year || 'N/A'} | LGU: ${p.municipality || 'N/A'}, ${p.province || 'N/A'} | Status: ${p.status} | Physical: ${p.physical.toFixed(1)}% | FA2: ${formatCurrency(p.fa2)} | Lacking: ${docList}`
         );
       });
     }
@@ -832,6 +881,8 @@ export default function TeamAccessPage() {
           }
           body {
             background: #ffffff !important;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
           }
           .print-only-container {
             width: 100% !important;
@@ -1071,7 +1122,6 @@ export default function TeamAccessPage() {
                 </div>
               )}
 
-              {/* Row 1: Area & Program / Year / Project ID */}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
                 <div>
                   <label className="block text-[11px] font-bold uppercase text-slate-500 mb-1">
@@ -1182,7 +1232,6 @@ export default function TeamAccessPage() {
                 </div>
               </div>
 
-              {/* Row 2: Status, Keyword Search & Lacking Docs Toggle */}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-1 border-t border-slate-100">
                 <div>
                   <label className="block text-[11px] font-bold uppercase text-slate-500 mb-1">
@@ -1209,7 +1258,16 @@ export default function TeamAccessPage() {
                   <input
                     type="text"
                     value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setSearchQuery(val);
+                      if (val.trim().length > 0) {
+                        setSelectedYear('All');
+                        setSelectedProgram('All');
+                        setSelectedStatus('All');
+                        setSelectedProjectId('All');
+                      }
+                    }}
                     placeholder="Type Project ID, title, program, or year..."
                     className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 focus:border-[#061534] focus:outline-none"
                   />
@@ -1229,6 +1287,7 @@ export default function TeamAccessPage() {
               </div>
             </div>
 
+            {/* KPI Cards */}
             <div className="no-print grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
                 <div className="text-[11px] font-bold uppercase text-slate-400">
@@ -1237,8 +1296,8 @@ export default function TeamAccessPage() {
                 <div className="mt-1 text-2xl font-black text-[#061534]">
                   {briefData.totalProjects.toLocaleString('en-PH')}
                 </div>
-                <div className="text-[11px] text-slate-500 mt-0.5 truncate">
-                  {briefData.scopeLabel}
+                <div className="text-[11px] text-emerald-700 font-semibold mt-0.5">
+                  Completion Rate: {briefData.completionRatePct.toFixed(1)}% ({briefData.completedCount} Completed)
                 </div>
               </div>
 
@@ -1262,7 +1321,7 @@ export default function TeamAccessPage() {
                   {formatCurrency(briefData.totalSubsidy)}
                 </div>
                 <div className="text-[11px] text-slate-500 mt-0.5">
-                  From Data Studio / PULSE
+                  Financial Utilization: {briefData.financialUtilizationPct.toFixed(1)}%
                 </div>
               </div>
 
@@ -1279,21 +1338,36 @@ export default function TeamAccessPage() {
               </div>
             </div>
 
+            {/* Executive Summary Brief (Screen + Print) */}
             {showExecutiveBrief && (
               <section className="rounded-2xl border border-slate-300 bg-white p-6 sm:p-8 shadow-sm space-y-6">
+                {/* Official DILG Header with Left Logo */}
                 <div className="flex flex-wrap items-start justify-between gap-4 border-b-2 border-[#061534] pb-4">
-                  <div>
-                    <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                      Department of the Interior and Local Government &bull; Caraga Region XIII
-                    </p>
-                    <h2 className="text-xl sm:text-2xl font-black text-[#061534] mt-0.5">
-                      Executive Summary Brief &mdash; Lacking Documents &amp; Status
-                    </h2>
-                    <p className="text-xs text-slate-600 mt-1">
-                      <strong>Scope / Filters:</strong> {briefData.scopeLabel} &bull;{' '}
-                      <strong>Prepared By:</strong> {activeAccount.label} &bull;{' '}
-                      <strong>Date:</strong> {generatedDateStr || 'Current'}
-                    </p>
+                  <div className="flex items-start gap-3.5">
+                    {!logoLoadError && (
+                      <img
+                        src="/logo/dilg-logo.png"
+                        alt="DILG Caraga Logo"
+                        onError={() => setLogoLoadError(true)}
+                        className="h-16 w-16 sm:h-20 sm:w-20 object-contain shrink-0"
+                      />
+                    )}
+                    <div>
+                      <p className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                        Republic of the Philippines &bull; Department of the Interior and Local Government
+                      </p>
+                      <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#061534]">
+                        Caraga Region (Region XIII) &bull; Project Development and Management Unit (PDMU)
+                      </p>
+                      <h2 className="text-xl sm:text-2xl font-black text-[#061534] mt-1">
+                        Executive Summary Brief &mdash; Portfolio Status &amp; Lacking Documents
+                      </h2>
+                      <p className="text-xs text-slate-600 mt-1">
+                        <strong>Scope / Filters:</strong> {briefData.scopeLabel} &bull;{' '}
+                        <strong>Prepared By:</strong> {activeAccount.label} &bull;{' '}
+                        <strong>Date:</strong> {generatedDateStr || 'Current'}
+                      </p>
+                    </div>
                   </div>
 
                   <div className="no-print flex flex-wrap items-center gap-2">
@@ -1314,43 +1388,110 @@ export default function TeamAccessPage() {
                   </div>
                 </div>
 
+                {/* 1. Portfolio Accomplishment & Completion At a Glance */}
                 <div>
                   <h3 className="text-xs font-black uppercase tracking-wider text-[#061534] mb-2">
-                    1. Portfolio &amp; Accomplishment Summary (PULSE / Data Studio)
+                    1. Portfolio Accomplishment &amp; Completion Rate (PULSE / Data Studio)
                   </h3>
-                  <div className="overflow-x-auto border border-slate-200 rounded-xl">
-                    <table className="w-full text-left border-collapse text-xs">
-                      <thead className="bg-slate-100 border-b border-slate-200">
-                        <tr>
-                          <th className="py-2 px-3 font-bold">Total Projects</th>
-                          <th className="py-2 px-3 font-bold">Projects w/ Lacking Docs</th>
-                          <th className="py-2 px-3 font-bold">Total Lacking Items</th>
-                          <th className="py-2 px-3 font-bold">National Subsidy</th>
-                          <th className="py-2 px-3 font-bold">FA2 Accomplishment</th>
-                          <th className="py-2 px-3 font-bold">Avg. Physical</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        <tr>
-                          <td className="py-2.5 px-3 font-bold">{briefData.totalProjects}</td>
-                          <td className="py-2.5 px-3 font-bold text-rose-700">
-                            {briefData.projectsWithLacking.length}
-                          </td>
-                          <td className="py-2.5 px-3 font-bold text-rose-700">
-                            {briefData.totalLackingEntries}
-                          </td>
-                          <td className="py-2.5 px-3">{formatCurrency(briefData.totalSubsidy)}</td>
-                          <td className="py-2.5 px-3">{formatCurrency(briefData.totalFa2)}</td>
-                          <td className="py-2.5 px-3">{briefData.avgPhysical.toFixed(1)}%</td>
-                        </tr>
-                      </tbody>
-                    </table>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+                    <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+                      <div className="text-[10px] font-bold uppercase text-slate-500">
+                        Total Projects
+                      </div>
+                      <div className="text-base font-black text-[#061534] mt-0.5">
+                        {briefData.totalProjects}
+                      </div>
+                    </div>
+                    <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+                      <div className="text-[10px] font-bold uppercase text-slate-500">
+                        Completion Rate
+                      </div>
+                      <div className="text-base font-black text-emerald-700 mt-0.5">
+                        {briefData.completionRatePct.toFixed(1)}%
+                      </div>
+                      <div className="text-[10px] text-slate-500">
+                        {briefData.completedCount} Completed
+                      </div>
+                    </div>
+                    <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+                      <div className="text-[10px] font-bold uppercase text-slate-500">
+                        Avg. Physical Acc.
+                      </div>
+                      <div className="text-base font-black text-blue-900 mt-0.5">
+                        {briefData.avgPhysical.toFixed(1)}%
+                      </div>
+                    </div>
+                    <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+                      <div className="text-[10px] font-bold uppercase text-slate-500">
+                        Financial Utilization
+                      </div>
+                      <div className="text-base font-black text-slate-900 mt-0.5">
+                        {briefData.financialUtilizationPct.toFixed(1)}%
+                      </div>
+                    </div>
+                    <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+                      <div className="text-[10px] font-bold uppercase text-slate-500">
+                        National Subsidy
+                      </div>
+                      <div className="text-xs sm:text-sm font-black text-slate-900 mt-0.5">
+                        {formatCurrency(briefData.totalSubsidy)}
+                      </div>
+                    </div>
+                    <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+                      <div className="text-[10px] font-bold uppercase text-slate-500">
+                        FA2 Accomplishment
+                      </div>
+                      <div className="text-xs sm:text-sm font-black text-blue-900 mt-0.5">
+                        {formatCurrency(briefData.totalFa2)}
+                      </div>
+                    </div>
                   </div>
                 </div>
 
+                {/* 2. All Portfolio Statuses at a Glance */}
                 <div>
                   <h3 className="text-xs font-black uppercase tracking-wider text-[#061534] mb-2">
-                    2. Summary of Lacking Documents
+                    2. Portfolio Status Breakdown (All PULSE Statuses)
+                  </h3>
+                  {briefData.statusBreakdown.length === 0 ? (
+                    <p className="text-xs text-slate-600 rounded-xl border border-slate-200 bg-slate-50 p-3">
+                      No status records under the selected filter.
+                    </p>
+                  ) : (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                      {briefData.statusBreakdown.map((st) => (
+                        <div
+                          key={st.status}
+                          className="rounded-xl border border-slate-200 bg-white p-3.5"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-black text-slate-900">
+                              {st.status}
+                            </span>
+                            <span className="rounded-full bg-blue-50 border border-blue-200 px-2.5 py-0.5 text-[11px] font-bold text-blue-950">
+                              {st.count} ({st.sharePct.toFixed(1)}%)
+                            </span>
+                          </div>
+                          <div className="mt-2 h-2 w-full rounded-full bg-slate-100 overflow-hidden">
+                            <div
+                              className="h-full bg-[#061534] rounded-full"
+                              style={{ width: `${Math.min(100, Math.max(2, st.sharePct))}%` }}
+                            />
+                          </div>
+                          <div className="mt-2 flex items-center justify-between text-[11px] text-slate-600">
+                            <span>Subsidy: <strong>{formatCurrency(st.subsidy)}</strong></span>
+                            <span>FA2: <strong>{formatCurrency(st.fa2)}</strong></span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* 3. Summary of Lacking Documents */}
+                <div>
+                  <h3 className="text-xs font-black uppercase tracking-wider text-[#061534] mb-2">
+                    3. Summary of Lacking Documents ({briefData.projectsWithLacking.length} Projects &bull; {briefData.totalLackingEntries} Items)
                   </h3>
                   {briefData.topLackingDocuments.length === 0 ? (
                     <p className="text-xs text-slate-600 rounded-xl border border-slate-200 bg-slate-50 p-3">
@@ -1386,9 +1527,10 @@ export default function TeamAccessPage() {
                   )}
                 </div>
 
+                {/* 4. Action Items — Projects With Lacking Documents */}
                 <div>
                   <h3 className="text-xs font-black uppercase tracking-wider text-[#061534] mb-2">
-                    3. Action Items &mdash; Projects With Lacking Documents
+                    4. Action Items &mdash; Projects With Lacking Documents
                   </h3>
                   {briefData.projectsWithLacking.length === 0 ? (
                     <p className="text-xs text-slate-600 rounded-xl border border-slate-200 bg-slate-50 p-3">
@@ -1403,7 +1545,7 @@ export default function TeamAccessPage() {
                             <th className="py-2 px-3 font-bold">Project Title</th>
                             <th className="py-2 px-3 font-bold">Program / Year</th>
                             <th className="py-2 px-3 font-bold">Municipality / Province</th>
-                            <th className="py-2 px-3 font-bold">Status (PULSE)</th>
+                            <th className="py-2 px-3 font-bold">Status / Physical / FA2</th>
                             <th className="py-2 px-3 font-bold">Lacking Documents</th>
                           </tr>
                         </thead>
@@ -1422,8 +1564,11 @@ export default function TeamAccessPage() {
                               <td className="py-2 px-3 text-slate-700 whitespace-nowrap">
                                 {[proj.municipality, proj.province].filter(Boolean).join(', ')}
                               </td>
-                              <td className="py-2 px-3 font-semibold text-blue-950 whitespace-nowrap">
-                                {proj.status}
+                              <td className="py-2 px-3 text-blue-950 whitespace-nowrap">
+                                <div className="font-bold">{proj.status}</div>
+                                <div className="text-[11px] text-slate-600">
+                                  Phys: {proj.physical.toFixed(1)}% &bull; FA2: {formatCurrency(proj.fa2)}
+                                </div>
                               </td>
                               <td className="py-2 px-3 text-rose-800">
                                 {proj.lackingDocs
@@ -1440,6 +1585,7 @@ export default function TeamAccessPage() {
               </section>
             )}
 
+            {/* Municipality Quick Selector Cards */}
             <div className="no-print rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
               <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
                 <div>
@@ -1516,6 +1662,7 @@ export default function TeamAccessPage() {
               </div>
             </div>
 
+            {/* Project List + Detail Panel */}
             <div className="no-print grid grid-cols-1 gap-6 lg:grid-cols-12">
               <div className="lg:col-span-7 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
@@ -1651,21 +1798,29 @@ export default function TeamAccessPage() {
                           .join(' • ')}
                       </p>
 
-                      <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
+                      <div className="mt-3 grid grid-cols-3 gap-2 text-xs">
                         <div className="rounded-xl bg-slate-50 p-2.5">
                           <div className="text-[10px] font-bold uppercase text-slate-400">
-                            National Subsidy
+                            Subsidy
                           </div>
-                          <div className="font-bold text-slate-900 mt-0.5">
+                          <div className="font-bold text-slate-900 mt-0.5 truncate">
                             {formatCurrency(selectedProject.subsidy)}
                           </div>
                         </div>
                         <div className="rounded-xl bg-slate-50 p-2.5">
                           <div className="text-[10px] font-bold uppercase text-slate-400">
-                            FA2 Accomplishment
+                            FA2
                           </div>
-                          <div className="font-bold text-slate-900 mt-0.5">
+                          <div className="font-bold text-slate-900 mt-0.5 truncate">
                             {formatCurrency(selectedProject.fa2)}
+                          </div>
+                        </div>
+                        <div className="rounded-xl bg-slate-50 p-2.5">
+                          <div className="text-[10px] font-bold uppercase text-slate-400">
+                            Physical
+                          </div>
+                          <div className="font-bold text-blue-900 mt-0.5">
+                            {selectedProject.physical.toFixed(1)}%
                           </div>
                         </div>
                       </div>
