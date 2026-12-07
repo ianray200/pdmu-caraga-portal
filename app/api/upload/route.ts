@@ -175,7 +175,7 @@ export async function POST(req: NextRequest) {
         const errorText = await r2Response.text();
         return NextResponse.json(
           {
-            error: `R2 upload failed (${r2Response.status}): ${errorText}`,
+            error: `R2 upload failed (${r2Response.status}) on "${file.name}": ${errorText}`,
           },
           { status: r2Response.status }
         );
