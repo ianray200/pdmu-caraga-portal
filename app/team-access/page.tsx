@@ -100,9 +100,7 @@ function normalizeProvince(raw: string): string {
 }
 
 export default function TeamAccessPage() {
-  const [selectedPreset, setSelectedPreset] = useState<string>(FOCAL_ACCOUNTS[0].code);
   const [passcodeInput, setPasscodeInput] = useState<string>('');
-  const [showPasscode, setShowPasscode] = useState<boolean>(false);
   const [activeAccount, setActiveAccount] = useState<FocalAccount | null>(null);
   const [authError, setAuthError] = useState<string | null>(null);
 
@@ -180,12 +178,6 @@ export default function TeamAccessPage() {
     setAuthError(null);
     setActiveAccount(matched);
     setPasscodeInput('');
-  }
-
-  function handleQuickFill(code: string) {
-    setSelectedPreset(code);
-    setPasscodeInput(code);
-    setAuthError(null);
   }
 
   const enrichedProjects = useMemo(() => {
@@ -322,82 +314,48 @@ export default function TeamAccessPage() {
         </div>
 
         {!activeAccount ? (
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-            <div className="lg:col-span-6 rounded-2xl border-2 border-slate-200 bg-white p-6 shadow-sm">
-              <h2 className="text-lg font-black text-[#061534]">Focal / Regional Sign-In</h2>
+          <div className="max-w-md mx-auto rounded-2xl border border-slate-200/90 bg-white p-6 sm:p-8 shadow-sm">
+            <div className="mb-5">
+              <span className="inline-block rounded-full bg-blue-50 border border-blue-200 px-3 py-0.5 text-[10px] font-bold uppercase tracking-wider text-blue-900">
+                Restricted Area Access
+              </span>
+              <h2 className="mt-2.5 text-xl font-black text-[#061534]">
+                Focal / Regional Sign-In
+              </h2>
               <p className="text-xs text-slate-500 mt-1">
                 Isulod ang access code para sa imong probinsya o regional level.
               </p>
-
-              <form onSubmit={handleLogin} className="mt-5 space-y-4">
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                    Access Code
-                  </label>
-                  <div className="relative">
-                    <input
-                      type={showPasscode ? 'text' : 'password'}
-                      value={passcodeInput}
-                      onChange={(e) => setPasscodeInput(e.target.value)}
-                      required
-                      placeholder="e.g., PDMU-REG-2026 or PDMU-ADN-2026"
-                      className="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 pr-12 text-sm bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#061534]"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPasscode((prev) => !prev)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-500 hover:text-[#061534]"
-                    >
-                      {showPasscode ? 'Hide' : 'Show'}
-                    </button>
-                  </div>
-                </div>
-
-                {authError && (
-                  <div className="rounded-xl bg-rose-50 border border-rose-200 px-3.5 py-2.5 text-xs font-semibold text-rose-800">
-                    {authError}
-                  </div>
-                )}
-
-                <button
-                  type="submit"
-                  className="w-full bg-[#061534] hover:bg-[#0d2558] text-white text-xs font-extrabold uppercase tracking-wider py-3 rounded-xl shadow-sm transition cursor-pointer"
-                >
-                  Open Area Dashboard &rarr;
-                </button>
-              </form>
             </div>
 
-            <div className="lg:col-span-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-3">
-              <h3 className="text-sm font-black text-[#061534]">
-                Temporary Access Codes per Area
-              </h3>
-              <p className="text-xs text-slate-500">
-                I-click ang bisan unsang area aron ma-prefill ang temporary code sa testing:
-              </p>
-              <div className="space-y-2">
-                {FOCAL_ACCOUNTS.map((acc) => (
-                  <button
-                    key={acc.code}
-                    type="button"
-                    onClick={() => handleQuickFill(acc.code)}
-                    className={`w-full flex items-center justify-between rounded-xl border px-3.5 py-2.5 text-left text-xs transition ${
-                      selectedPreset === acc.code
-                        ? 'border-[#061534] bg-slate-50'
-                        : 'border-slate-200 hover:bg-slate-50'
-                    }`}
-                  >
-                    <div>
-                      <div className="font-bold text-slate-900">{acc.label}</div>
-                      <div className="text-[11px] text-slate-500">{acc.email}</div>
-                    </div>
-                    <span className="font-mono text-[11px] font-bold text-[#061534]">
-                      {acc.code}
-                    </span>
-                  </button>
-                ))}
+            <form onSubmit={handleLogin} className="space-y-4">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                  Access Code
+                </label>
+                <input
+                  type="password"
+                  autoComplete="current-password"
+                  value={passcodeInput}
+                  onChange={(e) => setPasscodeInput(e.target.value)}
+                  required
+                  placeholder="Enter your area access code"
+                  className="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#061534] transition"
+                />
               </div>
-            </div>
+
+              {authError && (
+                <div className="rounded-xl bg-rose-50 border border-rose-200 px-3.5 py-2.5 text-xs font-semibold text-rose-800">
+                  {authError}
+                </div>
+              )}
+
+              <button
+                type="submit"
+                className="w-full bg-[#061534] hover:bg-[#0d2558] text-white text-xs font-extrabold uppercase tracking-wider py-3 rounded-xl shadow-sm transition cursor-pointer"
+              >
+                Sign In to Area Dashboard &rarr;
+              </button>
+            </form>
           </div>
         ) : (
           <div className="space-y-6">
