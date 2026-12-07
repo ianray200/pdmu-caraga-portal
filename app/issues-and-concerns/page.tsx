@@ -27,6 +27,19 @@ const CATEGORIES = [
 
 const PRIORITIES = ['Low', 'Normal', 'High', 'Urgent'];
 
+function priorityBadgeClass(priority: string) {
+  switch (priority.toLowerCase()) {
+    case 'urgent':
+      return 'bg-red-100 text-red-800 border-red-200';
+    case 'high':
+      return 'bg-amber-100 text-amber-900 border-amber-200';
+    case 'low':
+      return 'bg-slate-100 text-slate-600 border-slate-200';
+    default:
+      return 'bg-blue-50 text-blue-900 border-blue-200';
+  }
+}
+
 export default function IssuesAndConcernsPage() {
   const [activeTab, setActiveTab] = useState<'submit' | 'inbox'>('submit');
 
@@ -41,20 +54,20 @@ export default function IssuesAndConcernsPage() {
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitSuccess, setSubmitSuccess] = useState<{
     id: string;
-    savedToSupabase: boolean;
-    emailSent: boolean;
-    emailWarning?: string | null;
   } | null>(null);
 
   // Inbox state
   const [issues, setIssues] = useState<IssueRecord[]>([]);
   const [loadingInbox, setLoadingInbox] = useState(false);
   const [inboxError, setInboxError] = useState<string | null>(null);
+  const [inboxNotice, setInboxNotice] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [priorityFilter, setPriorityFilter] = useState('All');
-  const [selectedIssue, setSelectedIssue] = useState<IssueRecord | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
-  async function fetchInbox(selectFirstIfEmpty = false) {
+  async function fetchInbox(preferredSelectId?: string | null) {
     setLoadingInbox(true);
     setInboxError(null);
     try {
@@ -65,10 +78,13 @@ export default function IssuesAndConcernsPage() {
       }
       const list: IssueRecord[] = Array.isArray(data.issues) ? data.issues : [];
       setIssues(list);
-      if (list.length > 0 && (selectFirstIfEmpty || !selectedIssue)) {
-        setSelectedIssue(list[0]);
-      } else if (list.length === 0) {
-        setSelectedIssue(null);
+
+      if (list.length === 0) {
+        setSelectedId(null);
+      } else if (preferredSelectId && list.some((i) => i.id === preferredSelectId)) {
+        setSelectedId(preferredSelectId);
+      } else if (!selectedId || !list.some((i) => i.id === selectedId)) {
+        setSelectedId(list[0].id);
       }
     } catch (err) {
       setInboxError(
@@ -80,13 +96,15 @@ export default function IssuesAndConcernsPage() {
   }
 
   useEffect(() => {
-    fetchInbox(true);
+    fetchInbox(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
     if (activeTab === 'inbox') {
-      fetchInbox(false);
+      setInboxNotice(null);
+      setConfirmDeleteId(null);
+      fetchInbox(selectedId);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeTab]);
@@ -111,13 +129,20 @@ export default function IssuesAndConcernsPage() {
     });
   }, [issues, searchQuery, priorityFilter]);
 
+  const selectedIssue = useMemo(() => {
+    if (!filteredIssues.length) return null;
+    return filteredIssues.find((i) => i.id === selectedId) || filteredIssues[0];
+  }, [filteredIssues, selectedId]);
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setSubmitError(null);
     setSubmitSuccess(null);
 
     if (!name.trim() || !email.trim() || !message.trim()) {
-      setSubmitError('Palihug isulod ang Full Name, Email Address, ug Issue / Concern Details.');
+      setSubmitError(
+        'Palihug isulod ang Full Name, Email Address, ug Issue / Concern Details.'
+      );
       return;
     }
 
@@ -151,7 +176,6 @@ export default function IssuesAndConcernsPage() {
         throw new Error(data?.error || 'Napakyas ang pag-submit sa concern.');
       }
 
-      // Optional local backup copy
       try {
         const existing = JSON.parse(localStorage.getItem(LOCAL_STORAGE_KEY) || '[]');
         const nextList = Array.isArray(existing) ? [payload, ...existing] : [payload];
@@ -160,12 +184,8 @@ export default function IssuesAndConcernsPage() {
         // Ignore storage errors
       }
 
-      setSubmitSuccess({
-        id: data.id || generatedId,
-        savedToSupabase: Boolean(data.savedToSupabase),
-        emailSent: Boolean(data.emailSent),
-        emailWarning: data.emailWarning || null,
-      });
+      const finalId = data.id || generatedId;
+      setSubmitSuccess({ id: finalId });
 
       setName('');
       setEmail('');
@@ -174,8 +194,7 @@ export default function IssuesAndConcernsPage() {
       setPriority('Normal');
       setMessage('');
 
-      // Refresh inbox list in background so it's ready anytime
-      await fetchInbox(false);
+      await fetchInbox(finalId);
     } catch (err) {
       setSubmitError(
         err instanceof Error ? err.message : 'May sayop sa pagpadala sa concern.'
@@ -185,9 +204,42 @@ export default function IssuesAndConcernsPage() {
     }
   }
 
+  async function handleDelete(issueId: string) {
+    setDeletingId(issueId);
+    setInboxError(null);
+    setInboxNotice(null);
+
+    try {
+      const res = await fetch(`/api/issues?id=${encodeURIComponent(issueId)}`, {
+        method: 'DELETE',
+      });
+      const data = await res.json();
+      if (!res.ok || !data?.ok) {
+        throw new Error(data?.error || 'Napakyas ang pag-delete sa concern.');
+      }
+
+      const remaining = issues.filter((item) => item.id !== issueId);
+      setIssues(remaining);
+      setConfirmDeleteId(null);
+
+      if (selectedId === issueId) {
+        setSelectedId(remaining.length > 0 ? remaining[0].id : null);
+      }
+
+      setInboxNotice(`Na-delete na ang concern (${issueId}).`);
+    } catch (err) {
+      setInboxError(
+        err instanceof Error ? err.message : 'May sayop sa pag-delete.'
+      );
+    } finally {
+      setDeletingId(null);
+    }
+  }
+
   return (
     <div className="min-h-screen bg-[#f4f6fb] text-slate-900">
       <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+        {/* Top Bar */}
         <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
           <Link
             href="/"
@@ -217,7 +269,7 @@ export default function IssuesAndConcernsPage() {
                   : 'text-slate-700 hover:bg-slate-100'
               }`}
             >
-              <span>Concerns Inbox</span>
+              <span>Inbox</span>
               <span
                 className={`rounded-full px-2 py-0.5 text-xs ${
                   activeTab === 'inbox'
@@ -231,6 +283,7 @@ export default function IssuesAndConcernsPage() {
           </div>
         </div>
 
+        {/* Header */}
         <div className="mb-8 text-center">
           <span className="inline-block rounded-full bg-amber-100 px-3.5 py-1 text-[11px] font-bold uppercase tracking-wider text-amber-900">
             DILG CARAGA &bull; PDMU SUPPORT DESK
@@ -246,7 +299,7 @@ export default function IssuesAndConcernsPage() {
 
         {activeTab === 'submit' ? (
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-            {/* Left Form Card */}
+            {/* Form Card */}
             <div className="lg:col-span-8 rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm sm:p-8">
               <h2 className="text-xl font-bold text-[#0b1736]">
                 Submit an issue or concern
@@ -268,13 +321,16 @@ export default function IssuesAndConcernsPage() {
                     Na-log na ang imong concern! Reference ID: {submitSuccess.id}
                   </div>
                   <p className="mt-1 text-emerald-800">
-                    Naka-save na kini sa database (`public.issues`) ug makita dayon sa{' '}
+                    Naka-save na kini sa inbox.{' '}
                     <button
                       type="button"
-                      onClick={() => setActiveTab('inbox')}
+                      onClick={() => {
+                        setSelectedId(submitSuccess.id);
+                        setActiveTab('inbox');
+                      }}
                       className="font-semibold underline hover:text-emerald-950"
                     >
-                      Concerns Inbox
+                      Ablihi ang Inbox
                     </button>
                     .
                   </p>
@@ -437,7 +493,7 @@ export default function IssuesAndConcernsPage() {
                           onClick={() => setActiveTab('inbox')}
                           className="font-semibold text-amber-300 hover:underline"
                         >
-                          &rarr; View Concerns Inbox ({issues.length})
+                          &rarr; Open Concerns Inbox ({issues.length})
                         </button>
                       </li>
                       <li>
@@ -452,43 +508,44 @@ export default function IssuesAndConcernsPage() {
             </div>
           </div>
         ) : (
-          /* Built-in Inbox View */
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-            <div className="mb-5 flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 pb-4">
+          /* Clean, Organized Inbox View */
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+            {/* Toolbar */}
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
               <div>
-                <h2 className="text-xl font-bold text-[#0b1736]">
-                  Submitted Issues &amp; Concerns Inbox
+                <h2 className="text-lg font-bold text-[#0b1736]">
+                  Concerns Inbox ({filteredIssues.length})
                 </h2>
                 <p className="text-xs text-slate-500">
-                  Live records gikan sa Supabase (`public.issues`) — accessible across all
-                  devices.
+                  Pilia ang bisan unsang item sa wala aron mabasa o ma-delete.
                 </p>
               </div>
-              <div className="flex items-center gap-2.5">
+              <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => fetchInbox(false)}
-                  className="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                  onClick={() => fetchInbox(selectedId)}
+                  className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
                 >
                   {loadingInbox ? 'Refreshing...' : 'Refresh'}
                 </button>
                 <button
                   type="button"
                   onClick={() => setActiveTab('submit')}
-                  className="rounded-lg bg-[#0b1736] px-4 py-2 text-xs font-semibold text-white hover:bg-[#162859]"
+                  className="rounded-lg bg-[#0b1736] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#162859]"
                 >
-                  + Submit Concern
+                  + New Concern
                 </button>
               </div>
             </div>
 
-            <div className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
+            {/* Filter Row */}
+            <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-4">
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search ID, sender, LGU, category, or message..."
-                className="sm:col-span-2 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm focus:border-blue-900 focus:outline-none"
+                placeholder="Search ID, name, LGU, or message..."
+                className="sm:col-span-3 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm focus:border-blue-900 focus:outline-none"
               />
               <select
                 value={priorityFilter}
@@ -505,54 +562,67 @@ export default function IssuesAndConcernsPage() {
             </div>
 
             {inboxError && (
-              <div className="mb-4 rounded-xl border border-red-200 bg-red-50 p-3.5 text-sm text-red-700">
+              <div className="mt-4 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700">
                 {inboxError}
               </div>
             )}
 
-            <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-              <div className="lg:col-span-7 space-y-3">
+            {inboxNotice && (
+              <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs font-medium text-emerald-800">
+                {inboxNotice}
+              </div>
+            )}
+
+            {/* Split Master-Detail */}
+            <div className="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-12">
+              {/* Compact List */}
+              <div className="lg:col-span-5 max-h-[540px] overflow-y-auto pr-1 space-y-2">
                 {loadingInbox && issues.length === 0 ? (
-                  <div className="rounded-xl border border-slate-200 p-6 text-sm text-slate-500">
-                    Nag-load sa mga submitted concerns...
+                  <div className="rounded-xl border border-slate-200 p-5 text-xs text-slate-500">
+                    Nag-load sa inbox...
                   </div>
                 ) : filteredIssues.length === 0 ? (
-                  <div className="rounded-xl border border-slate-200 p-6 text-sm text-slate-500">
-                    Walay nakit-an nga concerns sa inbox.
+                  <div className="rounded-xl border border-slate-200 p-5 text-xs text-slate-500">
+                    Walay concerns nga nakit-an.
                   </div>
                 ) : (
                   filteredIssues.map((item) => {
-                    const active = selectedIssue?.id === item.id;
+                    const isSelected = selectedIssue?.id === item.id;
                     return (
                       <button
                         key={item.id}
                         type="button"
-                        onClick={() => setSelectedIssue(item)}
-                        className={`w-full text-left rounded-xl border p-4 transition ${
-                          active
-                            ? 'border-[#0b1736] bg-blue-50/40 ring-1 ring-[#0b1736]'
-                            : 'border-slate-200 bg-white hover:border-slate-300'
+                        onClick={() => {
+                          setSelectedId(item.id);
+                          setConfirmDeleteId(null);
+                        }}
+                        className={`w-full text-left rounded-xl border p-3.5 transition ${
+                          isSelected
+                            ? 'border-[#0b1736] bg-slate-50 ring-1 ring-[#0b1736]'
+                            : 'border-slate-200 bg-white hover:bg-slate-50/60'
                         }`}
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <span className="font-mono text-xs font-bold text-[#0b1736]">
+                          <span className="font-mono text-[11px] font-bold text-slate-700">
                             {item.id}
                           </span>
-                          <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700">
+                          <span
+                            className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${priorityBadgeClass(
+                              item.priority
+                            )}`}
+                          >
                             {item.priority}
                           </span>
                         </div>
-                        <div className="mt-1 text-sm font-bold text-slate-900">
-                          {item.category} &mdash; {item.lgu_or_office}
+                        <div className="mt-1 truncate text-sm font-bold text-slate-900">
+                          {item.category}
                         </div>
-                        <p className="mt-1 line-clamp-2 text-xs text-slate-600">
-                          {item.message}
-                        </p>
-                        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
-                          <span>
-                            {item.name} ({item.email})
-                          </span>
-                          <span>{item.submitted_at}</span>
+                        <div className="truncate text-xs text-slate-500">
+                          {item.name} &bull; {item.lgu_or_office}
+                        </div>
+                        <div className="mt-1.5 flex items-center justify-between text-[11px] text-slate-400">
+                          <span className="truncate pr-2">{item.message}</span>
+                          <span className="shrink-0">{item.submitted_at}</span>
                         </div>
                       </button>
                     );
@@ -560,56 +630,106 @@ export default function IssuesAndConcernsPage() {
                 )}
               </div>
 
-              <div className="lg:col-span-5">
-                <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-5">
+              {/* Detail Pane */}
+              <div className="lg:col-span-7">
+                <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-5">
                   {selectedIssue ? (
                     <>
-                      <div className="border-b border-slate-200 pb-3">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-mono text-xs font-bold text-[#0b1736]">
-                            {selectedIssue.id}
-                          </span>
-                          <span className="rounded bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-900">
-                            {selectedIssue.priority}
-                          </span>
+                      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 pb-3.5">
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <span className="font-mono text-xs font-bold text-[#0b1736]">
+                              {selectedIssue.id}
+                            </span>
+                            <span
+                              className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${priorityBadgeClass(
+                                selectedIssue.priority
+                              )}`}
+                            >
+                              {selectedIssue.priority}
+                            </span>
+                          </div>
+                          <h3 className="mt-1.5 text-lg font-bold text-slate-900">
+                            {selectedIssue.category}
+                          </h3>
+                          <p className="text-xs text-slate-600">
+                            {selectedIssue.lgu_or_office}
+                          </p>
                         </div>
-                        <h3 className="mt-2 text-base font-bold text-slate-900">
-                          {selectedIssue.category}
-                        </h3>
-                        <p className="text-xs text-slate-600">
-                          {selectedIssue.lgu_or_office}
-                        </p>
+
+                        {/* Delete Controls */}
+                        <div className="flex items-center gap-2">
+                          {confirmDeleteId === selectedIssue.id ? (
+                            <>
+                              <button
+                                type="button"
+                                disabled={deletingId === selectedIssue.id}
+                                onClick={() => handleDelete(selectedIssue.id)}
+                                className="rounded-lg bg-red-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-700 disabled:opacity-60"
+                              >
+                                {deletingId === selectedIssue.id
+                                  ? 'Deleting...'
+                                  : 'Confirm Delete'}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteId(null)}
+                                className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
+                              >
+                                Cancel
+                              </button>
+                            </>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteId(selectedIssue.id)}
+                              className="rounded-lg border border-red-200 bg-white px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50"
+                            >
+                              Delete
+                            </button>
+                          )}
+                        </div>
                       </div>
 
-                      <dl className="mt-3 space-y-2 text-xs">
-                        <div>
-                          <dt className="font-semibold text-slate-500">Submitted By</dt>
-                          <dd className="text-sm text-slate-900">{selectedIssue.name}</dd>
+                      <div className="mt-4 grid grid-cols-1 gap-3 text-xs sm:grid-cols-3">
+                        <div className="rounded-lg border border-slate-200 bg-white p-3">
+                          <div className="text-[10px] font-bold uppercase text-slate-400">
+                            Submitted By
+                          </div>
+                          <div className="mt-0.5 font-semibold text-slate-900">
+                            {selectedIssue.name}
+                          </div>
                         </div>
-                        <div>
-                          <dt className="font-semibold text-slate-500">Sender Email</dt>
-                          <dd className="text-sm text-slate-900">{selectedIssue.email}</dd>
+                        <div className="rounded-lg border border-slate-200 bg-white p-3">
+                          <div className="text-[10px] font-bold uppercase text-slate-400">
+                            Email
+                          </div>
+                          <div className="mt-0.5 truncate font-semibold text-slate-900">
+                            {selectedIssue.email}
+                          </div>
                         </div>
-                        <div>
-                          <dt className="font-semibold text-slate-500">Submitted At</dt>
-                          <dd className="text-sm text-slate-900">
+                        <div className="rounded-lg border border-slate-200 bg-white p-3">
+                          <div className="text-[10px] font-bold uppercase text-slate-400">
+                            Date Submitted
+                          </div>
+                          <div className="mt-0.5 font-semibold text-slate-900">
                             {selectedIssue.submitted_at}
-                          </dd>
+                          </div>
                         </div>
-                      </dl>
+                      </div>
 
                       <div className="mt-4">
                         <div className="mb-1.5 text-xs font-bold text-slate-700">
-                          Issue / Concern Details
+                          Concern Details
                         </div>
-                        <div className="whitespace-pre-wrap rounded-lg border border-slate-200 bg-white p-3 text-xs leading-relaxed text-slate-800">
+                        <div className="whitespace-pre-wrap rounded-xl border border-slate-200 bg-white p-4 text-sm leading-relaxed text-slate-800">
                           {selectedIssue.message}
                         </div>
                       </div>
                     </>
                   ) : (
                     <p className="text-xs text-slate-500">
-                      Pag-select og concern sa wala aron mabasa ang tibuok detalye.
+                      Walay napili nga concern.
                     </p>
                   )}
                 </div>
