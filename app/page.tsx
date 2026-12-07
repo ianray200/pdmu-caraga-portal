@@ -69,7 +69,6 @@ function getActivityTitle(caption?: string): string {
 
   if (!firstLine) return 'PDMU Recent Activity';
 
-  // If the first line is a long paragraph without line breaks, take the first sentence or truncate cleanly
   const sentenceMatch = firstLine.match(/^(.+?[.!?])(\s|$)/);
   const candidate =
     sentenceMatch && sentenceMatch[1].length >= 12 && sentenceMatch[1].length <= 95
@@ -111,7 +110,7 @@ function FacebookPhotoCollage({
 
   const count = photos.length;
 
-  // 1 PHOTO: Full square frame, zero empty/dark space
+  // 1 PHOTO: Full square frame
   if (count === 1) {
     return (
       <div className="aspect-square w-full bg-slate-100 overflow-hidden border-b border-slate-200">
@@ -130,7 +129,7 @@ function FacebookPhotoCollage({
     );
   }
 
-  // 2 PHOTOS: 50% / 50% side-by-side, full fill
+  // 2 PHOTOS: 50% / 50% side-by-side
   if (count === 2) {
     return (
       <div className="aspect-square w-full grid grid-cols-2 gap-0.5 bg-white overflow-hidden border-b border-slate-200">
@@ -160,7 +159,7 @@ function FacebookPhotoCollage({
     );
   }
 
-  // 3 PHOTOS: 1 large left (2 cols) + 2 stacked right, full fill
+  // 3 PHOTOS: 1 large left + 2 stacked right
   if (count === 3) {
     return (
       <div className="aspect-square w-full grid grid-cols-3 gap-0.5 bg-white overflow-hidden border-b border-slate-200">
@@ -556,93 +555,81 @@ export default function Home() {
         </section>
       </main>
 
-      {/* Facebook-style Lightbox Viewer (100% Uncropped & Fit) */}
+      {/* Facebook-style Post & Photo Modal (Stacked & Scrollable, Zero Overlap) */}
       {lightbox && (
         <div
           onClick={() => setLightbox(null)}
-          className="fixed inset-0 z-50 bg-slate-950/92 backdrop-blur-xs flex flex-col justify-between p-3 sm:p-6 overflow-y-auto"
+          className="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-xs overflow-y-auto py-4 px-3 sm:py-8 sm:px-6"
         >
-          {/* Top Bar: Counter & Close */}
           <div
             onClick={(e) => e.stopPropagation()}
-            className="flex items-center justify-between text-white px-1 sm:px-2 shrink-0"
+            className="max-w-3xl mx-auto bg-slate-900 text-white border border-white/15 rounded-2xl shadow-2xl overflow-hidden"
           >
-            <span className="text-xs sm:text-sm font-bold bg-white/10 px-3 py-1 rounded-full">
-              Photo {lightbox.index + 1} of {lightbox.photos.length}
-            </span>
-            <button
-              type="button"
-              onClick={() => setLightbox(null)}
-              aria-label="Close photo viewer"
-              className="w-9 h-9 rounded-full bg-white/15 hover:bg-white/25 text-white font-bold flex items-center justify-center cursor-pointer transition"
-            >
-              ✕
-            </button>
-          </div>
+            {/* Modal Header */}
+            <div className="flex items-center justify-between px-4 py-3 bg-slate-950/70 border-b border-white/10">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <span className="text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-400/30 px-2.5 py-0.5 rounded-full shrink-0">
+                  Photo {lightbox.index + 1} / {lightbox.photos.length}
+                </span>
+                <span className="text-xs text-slate-300 truncate">
+                  {lightbox.author} • {lightbox.dateLabel}
+                </span>
+              </div>
 
-          {/* Middle: Full Uncropped Photo + Prev / Next */}
-          <div className="relative flex-1 flex items-center justify-center my-2 sm:my-3 min-h-[260px]">
-            {lightbox.photos.length > 1 && (
               <button
                 type="button"
-                onClick={goPrevPhoto}
-                aria-label="Previous photo"
-                className="
-                  z-10 w-10 h-10 sm:w-12 sm:h-12 rounded-full
-                  bg-slate-900/85 hover:bg-slate-800 text-white border border-white/20
-                  flex items-center justify-center text-xl font-black
-                  mr-2 sm:mr-4 shrink-0 cursor-pointer transition
-                "
+                onClick={() => setLightbox(null)}
+                aria-label="Close photo viewer"
+                className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white font-bold flex items-center justify-center cursor-pointer transition shrink-0"
               >
-                ‹
+                ✕
               </button>
-            )}
+            </div>
 
-            <div
-              onClick={(e) => e.stopPropagation()}
-              className="flex items-center justify-center max-w-[82vw] sm:max-w-[78vw] max-h-[62vh]"
-            >
+            {/* Dedicated Photo Stage (Never Overlaps Caption Below) */}
+            <div className="relative bg-black flex items-center justify-center px-12 sm:px-14 py-4 min-h-[260px] sm:min-h-[340px] max-h-[58vh]">
+              {lightbox.photos.length > 1 && (
+                <button
+                  type="button"
+                  onClick={goPrevPhoto}
+                  aria-label="Previous photo"
+                  className="
+                    absolute left-2.5 sm:left-4 top-1/2 -translate-y-1/2 z-10
+                    w-10 h-10 rounded-full bg-slate-900/90 hover:bg-slate-800
+                    text-white border border-white/20 flex items-center justify-center
+                    text-xl font-black cursor-pointer transition
+                  "
+                >
+                  ‹
+                </button>
+              )}
+
               <img
                 src={lightbox.photos[lightbox.index]}
                 alt={`${lightbox.title} - Photo ${lightbox.index + 1}`}
-                className="max-h-[62vh] max-w-full w-auto h-auto object-contain rounded-xl shadow-2xl"
+                className="max-h-[52vh] max-w-full w-auto h-auto object-contain rounded-lg"
               />
+
+              {lightbox.photos.length > 1 && (
+                <button
+                  type="button"
+                  onClick={goNextPhoto}
+                  aria-label="Next photo"
+                  className="
+                    absolute right-2.5 sm:right-4 top-1/2 -translate-y-1/2 z-10
+                    w-10 h-10 rounded-full bg-slate-900/90 hover:bg-slate-800
+                    text-white border border-white/20 flex items-center justify-center
+                    text-xl font-black cursor-pointer transition
+                  "
+                >
+                  ›
+                </button>
+              )}
             </div>
 
+            {/* Thumbnails Strip */}
             {lightbox.photos.length > 1 && (
-              <button
-                type="button"
-                onClick={goNextPhoto}
-                aria-label="Next photo"
-                className="
-                  z-10 w-10 h-10 sm:w-12 sm:h-12 rounded-full
-                  bg-slate-900/85 hover:bg-slate-800 text-white border border-white/20
-                  flex items-center justify-center text-xl font-black
-                  ml-2 sm:ml-4 shrink-0 cursor-pointer transition
-                "
-              >
-                ›
-              </button>
-            )}
-          </div>
-
-          {/* Bottom: Full Caption, Author & Thumbnails */}
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="max-w-3xl w-full mx-auto bg-slate-900/90 border border-white/10 rounded-2xl p-3 sm:p-4 text-white space-y-2.5 shrink-0"
-          >
-            {lightbox.caption && (
-              <p className="text-xs sm:text-sm text-slate-100 leading-relaxed whitespace-pre-line">
-                {lightbox.caption}
-              </p>
-            )}
-            <div className="flex items-center justify-between text-[11px] text-slate-400">
-              <span className="font-bold text-amber-300">{lightbox.author}</span>
-              <span>{lightbox.dateLabel}</span>
-            </div>
-
-            {lightbox.photos.length > 1 && (
-              <div className="flex items-center gap-2 overflow-x-auto pt-1">
+              <div className="flex items-center gap-2 overflow-x-auto px-4 py-2.5 bg-slate-950/50 border-t border-white/10">
                 {lightbox.photos.map((src, idx) => (
                   <button
                     key={idx}
@@ -665,6 +652,20 @@ export default function Home() {
                 ))}
               </div>
             )}
+
+            {/* Full Caption & Post Details Below Photo */}
+            <div className="p-4 sm:p-5 bg-slate-900 border-t border-white/10 max-h-[36vh] overflow-y-auto space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
+                <span className="font-bold text-amber-300">{lightbox.author}</span>
+                <span>{lightbox.dateLabel}</span>
+              </div>
+
+              {lightbox.caption && (
+                <p className="text-xs sm:text-sm text-slate-100 leading-relaxed whitespace-pre-line">
+                  {lightbox.caption}
+                </p>
+              )}
+            </div>
           </div>
         </div>
       )}
