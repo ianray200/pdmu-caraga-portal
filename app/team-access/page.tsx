@@ -365,7 +365,6 @@ export default function TeamAccessPage() {
           'municipality',
         ]);
         const barangay = getField(row, ['Barangay', 'barangay']);
-        // Status & accomplishments from PULSE / Data Studio as is
         const status =
           getField(row, [
             'Status',
@@ -523,7 +522,6 @@ export default function TeamAccessPage() {
     );
   }, [filteredProjects, selectedProjectCode]);
 
-  // Municipality summary cards for quick click -> shows projects immediately
   const municipalitySummaries = useMemo(() => {
     const map = new Map<
       string,
@@ -570,7 +568,6 @@ export default function TeamAccessPage() {
     );
   }, [scopedProjects, selectedProvince]);
 
-  // Executive Summary metrics & lacking docs breakdown for current selection
   const briefData = useMemo(() => {
     const totalProjects = filteredProjects.length;
     const totalSubsidy = filteredProjects.reduce((acc, p) => acc + p.subsidy, 0);
@@ -730,7 +727,6 @@ export default function TeamAccessPage() {
       </div>
 
       <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 print-only-container">
-        {/* Top Action Bar */}
         <div className="no-print mb-4 flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-3">
             <Link href="/" className="text-xs font-semibold text-blue-900 hover:underline">
@@ -770,7 +766,6 @@ export default function TeamAccessPage() {
           )}
         </div>
 
-        {/* Hero Banner */}
         <div className="no-print w-full bg-[#061534] text-white rounded-2xl p-6 sm:p-7 border-b-4 border-amber-500 shadow-md mb-6 flex flex-wrap items-center justify-between gap-4">
           <div>
             <span className="inline-block bg-amber-500 text-slate-950 text-[11px] font-black uppercase tracking-wider px-3 py-1 rounded-full mb-2">
@@ -805,7 +800,6 @@ export default function TeamAccessPage() {
         </div>
 
         {!activeAccount ? (
-          /* Modern Single Login Card (Masked Password, No Exposed Credentials) */
           <div className="max-w-md mx-auto rounded-2xl border border-slate-200/90 bg-white p-6 sm:p-8 shadow-sm">
             <div className="mb-5">
               <span className="inline-block rounded-full bg-blue-50 border border-blue-200 px-3 py-0.5 text-[10px] font-bold uppercase tracking-wider text-blue-900">
@@ -866,7 +860,6 @@ export default function TeamAccessPage() {
           </div>
         ) : (
           <div className="space-y-6">
-            {/* Alerts */}
             {dataError && (
               <div className="no-print rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-xs font-semibold text-rose-800">
                 {dataError}
@@ -878,7 +871,6 @@ export default function TeamAccessPage() {
               </div>
             )}
 
-            {/* Province & Municipality Dropdown Filter Bar */}
             <div className="no-print rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 shadow-sm space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2">
@@ -908,7 +900,6 @@ export default function TeamAccessPage() {
                 </div>
               </div>
 
-              {/* Quick Province Pills for Regional or Multi-Province View */}
               {provinceOptions.length > 1 && (
                 <div className="flex flex-wrap items-center gap-1.5">
                   <button
@@ -945,7 +936,6 @@ export default function TeamAccessPage() {
                 </div>
               )}
 
-              {/* Dropdowns + Search + Lacking Filter */}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
                 <div>
                   <label className="block text-[11px] font-bold uppercase text-slate-500 mb-1">
@@ -1031,7 +1021,6 @@ export default function TeamAccessPage() {
               </div>
             </div>
 
-            {/* Summary KPI Cards */}
             <div className="no-print grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
                 <div className="text-[11px] font-bold uppercase text-slate-400">
@@ -1082,7 +1071,6 @@ export default function TeamAccessPage() {
               </div>
             </div>
 
-            {/* Formal English Executive Summary Brief (Screen + Print) */}
             {showExecutiveBrief && (
               <section className="rounded-2xl border border-slate-300 bg-white p-6 sm:p-8 shadow-sm space-y-6">
                 <div className="flex flex-wrap items-start justify-between gap-4 border-b-2 border-[#061534] pb-4">
@@ -1118,7 +1106,6 @@ export default function TeamAccessPage() {
                   </div>
                 </div>
 
-                {/* Executive Metrics Table */}
                 <div>
                   <h3 className="text-xs font-black uppercase tracking-wider text-[#061534] mb-2">
                     1. Portfolio &amp; Accomplishment Summary (PULSE / Data Studio)
@@ -1153,7 +1140,6 @@ export default function TeamAccessPage() {
                   </div>
                 </div>
 
-                {/* Lacking Documents Frequency Table */}
                 <div>
                   <h3 className="text-xs font-black uppercase tracking-wider text-[#061534] mb-2">
                     2. Summary of Lacking Documents
@@ -1192,7 +1178,6 @@ export default function TeamAccessPage() {
                   )}
                 </div>
 
-                {/* Project-Level Lacking Docs Table */}
                 <div>
                   <h3 className="text-xs font-black uppercase tracking-wider text-[#061534] mb-2">
                     3. Action Items &mdash; Projects With Lacking Documents
@@ -1243,7 +1228,6 @@ export default function TeamAccessPage() {
               </section>
             )}
 
-            {/* Municipality Cards: Clicking a Municipality immediately shows its projects below */}
             <div className="no-print rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
               <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
                 <div>
@@ -1316,9 +1300,7 @@ export default function TeamAccessPage() {
               </div>
             </div>
 
-            {/* Direct Project List + Lacking Docs Detail Split */}
             <div className="no-print grid grid-cols-1 gap-6 lg:grid-cols-12">
-              {/* Left: Project List for Selected Province / Municipality */}
               <div className="lg:col-span-7 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
                   <div>
@@ -1363,11 +1345,9 @@ export default function TeamAccessPage() {
                               {proj.code}
                             </span>
                             <div className="flex items-center gap-1.5">
-                              {/* Status AS IS from PULSE */}
                               <span className="rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-[10px] font-bold text-blue-950">
                                 {proj.status}
                               </span>
-                              {/* Lacking Docs Badge */}
                               {lackingCount > 0 ? (
                                 <span className="rounded-full border border-rose-200 bg-rose-100 px-2.5 py-0.5 text-[10px] font-bold text-rose-800">
                                   {lackingCount} Lacking
@@ -1400,7 +1380,6 @@ export default function TeamAccessPage() {
                   </div>
                 )}
 
-                {/* Pagination Controls */}
                 {filteredProjects.length > pageSize && (
                   <div className="mt-4 flex items-center justify-between text-xs">
                     <span className="text-slate-600">
@@ -1428,7 +1407,6 @@ export default function TeamAccessPage() {
                 )}
               </div>
 
-              {/* Right: Selected Project Details & Lacking Documents */}
               <div className="lg:col-span-5 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 shadow-sm">
                 {selectedProject ? (
                   <>
