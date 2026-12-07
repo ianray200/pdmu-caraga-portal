@@ -17,6 +17,7 @@ interface ActivityPost {
 interface LightboxState {
   photos: string[];
   index: number;
+  title: string;
   caption: string;
   author: string;
   dateLabel: string;
@@ -57,6 +58,27 @@ const moreFunding = [
   { name: 'RLIP', href: '/funding-programs/rlip' },
   { name: 'RAPID', href: '/funding-programs/rapid' },
 ];
+
+function getActivityTitle(caption?: string): string {
+  if (!caption) return 'PDMU Recent Activity';
+
+  const firstLine = caption
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .find((line) => line.length > 0);
+
+  if (!firstLine) return 'PDMU Recent Activity';
+
+  // If the first line is a long paragraph without line breaks, take the first sentence or truncate cleanly
+  const sentenceMatch = firstLine.match(/^(.+?[.!?])(\s|$)/);
+  const candidate =
+    sentenceMatch && sentenceMatch[1].length >= 12 && sentenceMatch[1].length <= 95
+      ? sentenceMatch[1].trim()
+      : firstLine;
+
+  if (candidate.length <= 90) return candidate;
+  return `${candidate.slice(0, 87).trimEnd()}...`;
+}
 
 function getPostPhotos(post: ActivityPost): string[] {
   if (Array.isArray(post.photos) && post.photos.length > 0) {
@@ -321,6 +343,7 @@ export default function Home() {
     setLightbox({
       photos,
       index,
+      title: getActivityTitle(post.caption),
       caption: post.caption || '',
       author: post.author || 'PDMU Admin',
       dateLabel: post.updatedAt ? `Updated ${formatted}` : formatted,
@@ -491,6 +514,7 @@ export default function Home() {
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
               {posts.map((post) => {
                 const postPhotos = getPostPhotos(post);
+                const activityTitle = getActivityTitle(post.caption);
                 const formattedDate = formatDateLabel(post.updatedAt || post.createdAt);
 
                 return (
@@ -500,14 +524,21 @@ export default function Home() {
                   >
                     <FacebookPhotoCollage
                       photos={postPhotos}
-                      altText={post.caption || 'PDMU Recent Activity'}
+                      altText={activityTitle}
                       onPhotoClick={(idx) => openLightbox(postPhotos, idx, post)}
                     />
 
                     <div className="p-4 flex-1 flex flex-col justify-between">
-                      <p className="text-sm text-slate-800 leading-relaxed whitespace-pre-line">
-                        {post.caption}
-                      </p>
+                      <button
+                        type="button"
+                        onClick={() => openLightbox(postPhotos, 0, post)}
+                        className="text-left group cursor-pointer focus:outline-none"
+                      >
+                        <h3 className="text-sm sm:text-base font-extrabold text-slate-900 group-hover:text-blue-900 transition line-clamp-2">
+                          {activityTitle}
+                        </h3>
+                      </button>
+
                       <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between gap-2 text-[11px] text-slate-500">
                         <span className="font-bold text-blue-950">
                           {post.author || 'PDMU Admin'}
@@ -573,7 +604,7 @@ export default function Home() {
             >
               <img
                 src={lightbox.photos[lightbox.index]}
-                alt={`${lightbox.caption || 'Activity'} photo ${lightbox.index + 1}`}
+                alt={`${lightbox.title} - Photo ${lightbox.index + 1}`}
                 className="max-h-[62vh] max-w-full w-auto h-auto object-contain rounded-xl shadow-2xl"
               />
             </div>
@@ -595,13 +626,13 @@ export default function Home() {
             )}
           </div>
 
-          {/* Bottom: Caption, Author & Thumbnails */}
+          {/* Bottom: Full Caption, Author & Thumbnails */}
           <div
             onClick={(e) => e.stopPropagation()}
             className="max-w-3xl w-full mx-auto bg-slate-900/90 border border-white/10 rounded-2xl p-3 sm:p-4 text-white space-y-2.5 shrink-0"
           >
             {lightbox.caption && (
-              <p className="text-xs sm:text-sm text-slate-100 whitespace-pre-line">
+              <p className="text-xs sm:text-sm text-slate-100 leading-relaxed whitespace-pre-line">
                 {lightbox.caption}
               </p>
             )}
