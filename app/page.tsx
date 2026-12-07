@@ -24,7 +24,6 @@ interface LightboxState {
 }
 
 const STORAGE_KEY = 'pdmu_recent_activities_v1';
-const FALLBACK_IMAGE = '/logo/dilg-logo.png';
 
 const quickLinks = [
   {
@@ -105,36 +104,6 @@ function formatDateLabel(rawDate?: string): string {
   });
 }
 
-function SafeActivityImage({
-  src,
-  alt,
-  className,
-}: {
-  src: string;
-  alt: string;
-  className?: string;
-}) {
-  const [imgSrc, setImgSrc] = useState<string>(src || FALLBACK_IMAGE);
-
-  useEffect(() => {
-    setImgSrc(src || FALLBACK_IMAGE);
-  }, [src]);
-
-  return (
-    <img
-      src={imgSrc}
-      alt={alt}
-      loading="lazy"
-      onError={() => {
-        if (imgSrc !== FALLBACK_IMAGE) {
-          setImgSrc(FALLBACK_IMAGE);
-        }
-      }}
-      className={className}
-    />
-  );
-}
-
 function FacebookPhotoCollage({
   photos,
   altText,
@@ -157,7 +126,7 @@ function FacebookPhotoCollage({
           onClick={() => onPhotoClick(0)}
           className="w-full h-full block cursor-pointer focus:outline-none"
         >
-          <SafeActivityImage
+          <img
             src={photos[0]}
             alt={`${altText} - Photo 1`}
             className="w-full h-full object-cover hover:scale-[1.02] transition"
@@ -176,7 +145,7 @@ function FacebookPhotoCollage({
           onClick={() => onPhotoClick(0)}
           className="w-full h-full overflow-hidden bg-slate-100 block cursor-pointer focus:outline-none"
         >
-          <SafeActivityImage
+          <img
             src={photos[0]}
             alt={`${altText} - Photo 1`}
             className="w-full h-full object-cover hover:scale-[1.02] transition"
@@ -187,7 +156,7 @@ function FacebookPhotoCollage({
           onClick={() => onPhotoClick(1)}
           className="w-full h-full overflow-hidden bg-slate-100 block cursor-pointer focus:outline-none"
         >
-          <SafeActivityImage
+          <img
             src={photos[1]}
             alt={`${altText} - Photo 2`}
             className="w-full h-full object-cover hover:scale-[1.02] transition"
@@ -206,7 +175,7 @@ function FacebookPhotoCollage({
           onClick={() => onPhotoClick(0)}
           className="col-span-2 h-full overflow-hidden bg-slate-100 block cursor-pointer focus:outline-none"
         >
-          <SafeActivityImage
+          <img
             src={photos[0]}
             alt={`${altText} - Photo 1`}
             className="w-full h-full object-cover hover:scale-[1.02] transition"
@@ -218,7 +187,7 @@ function FacebookPhotoCollage({
             onClick={() => onPhotoClick(1)}
             className="w-full h-full overflow-hidden bg-slate-100 block cursor-pointer focus:outline-none"
           >
-            <SafeActivityImage
+            <img
               src={photos[1]}
               alt={`${altText} - Photo 2`}
               className="w-full h-full object-cover hover:scale-[1.02] transition"
@@ -229,7 +198,7 @@ function FacebookPhotoCollage({
             onClick={() => onPhotoClick(2)}
             className="w-full h-full overflow-hidden bg-slate-100 block cursor-pointer focus:outline-none"
           >
-            <SafeActivityImage
+            <img
               src={photos[2]}
               alt={`${altText} - Photo 3`}
               className="w-full h-full object-cover hover:scale-[1.02] transition"
@@ -250,7 +219,7 @@ function FacebookPhotoCollage({
         onClick={() => onPhotoClick(0)}
         className="col-span-2 h-full overflow-hidden bg-slate-100 block cursor-pointer focus:outline-none"
       >
-        <SafeActivityImage
+        <img
           src={photos[0]}
           alt={`${altText} - Photo 1`}
           className="w-full h-full object-cover hover:scale-[1.02] transition"
@@ -263,7 +232,7 @@ function FacebookPhotoCollage({
           onClick={() => onPhotoClick(1)}
           className="w-full h-full overflow-hidden bg-slate-100 block cursor-pointer focus:outline-none"
         >
-          <SafeActivityImage
+          <img
             src={photos[1]}
             alt={`${altText} - Photo 2`}
             className="w-full h-full object-cover hover:scale-[1.02] transition"
@@ -275,7 +244,7 @@ function FacebookPhotoCollage({
           onClick={() => onPhotoClick(2)}
           className="relative w-full h-full overflow-hidden bg-slate-100 block cursor-pointer focus:outline-none"
         >
-          <SafeActivityImage
+          <img
             src={photos[2]}
             alt={`${altText} - Photo 3`}
             className="w-full h-full object-cover hover:scale-[1.02] transition"
@@ -648,7 +617,7 @@ export default function Home() {
                 </button>
               )}
 
-              <SafeActivityImage
+              <img
                 src={lightbox.photos[lightbox.index]}
                 alt={`${lightbox.title} - Photo ${lightbox.index + 1}`}
                 className="max-h-[52vh] max-w-full w-auto h-auto object-contain rounded-lg"
@@ -687,7 +656,7 @@ export default function Home() {
                         : 'border-transparent opacity-55 hover:opacity-90'
                     }`}
                   >
-                    <SafeActivityImage
+                    <img
                       src={src}
                       alt={`Thumbnail ${idx + 1}`}
                       className="w-full h-full object-cover"
