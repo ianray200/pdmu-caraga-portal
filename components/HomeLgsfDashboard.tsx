@@ -3,6 +3,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 
+const PULSE_CSV_URL =
+  'https://docs.google.com/spreadsheets/d/e/2PACX-1vQ8qk4T4Bt77oLrAjGYk6dLuWlG_Ychn0DZYbzpISNW_1itj8OTB1-09OxxqTryDgalIE4Qq27SQoCm/pub?gid=0&single=true&output=csv';
+
 interface LgsfProgramBreakdownItem {
   name: string;
   projects: number;
@@ -256,6 +259,41 @@ function formatCompactCurrency(amount: number): string {
   return `₱${amount.toLocaleString('en-PH', { maximumFractionDigits: 2 })}`;
 }
 
+async function fetchCsvWithFallback(): Promise<string> {
+  let lastError = 'Unknown error';
+
+  // 1. Try server route first if deployed
+  try {
+    const apiRes = await fetch('/api/lgsf-pulse', { cache: 'no-store' });
+    if (apiRes.ok) {
+      const text = await apiRes.text();
+      if (text && text.trim().length > 0 && !text.trim().startsWith('<!DOCTYPE')) {
+        return text;
+      }
+    } else {
+      lastError = `API ${apiRes.status}`;
+    }
+  } catch (err) {
+    lastError = err instanceof Error ? err.message : 'API fetch failed';
+  }
+
+  // 2. Fallback directly to published Google Sheet CSV URL
+  try {
+    const directRes = await fetch(PULSE_CSV_URL, { cache: 'no-store' });
+    if (!directRes.ok) {
+      throw new Error(`Sheet HTTP ${directRes.status} (${lastError})`);
+    }
+    const directText = await directRes.text();
+    if (!directText || directText.trim().length === 0) {
+      throw new Error('Empty CSV returned from sheet');
+    }
+    return directText;
+  } catch (err) {
+    const directErr = err instanceof Error ? err.message : 'Direct fetch failed';
+    throw new Error(`Dili ma-fetch ang LGSF PULSE sheet: ${directErr}`);
+  }
+}
+
 export default function HomeLgsfDashboard() {
   const [snapshot, setSnapshot] = useState<LgsfSummarySnapshot>({
     scopeLabel: 'Caraga Region XIII • PULSE LGSF Sheet',
@@ -285,18 +323,14 @@ export default function HomeLgsfDashboard() {
       setLoading(true);
       setErrorMsg(null);
       try {
-        const res = await fetch('/api/lgsf-pulse', { cache: 'no-store' });
-        if (!res.ok) {
-          throw new Error('Dili ma-fetch ang LGSF PULSE sheet.');
-        }
-        const csvText = await res.text();
+        const csvText = await fetchCsvWithFallback();
         if (!active) return;
         const computed = buildSnapshotFromCsv(csvText);
         setSnapshot(computed);
       } catch (err) {
         if (!active) return;
         setErrorMsg(
-          err instanceof Error ? err.message : 'Error sa pag-load sa LGSF data.'
+          err instanceof Error ? err.message : 'Dili ma-fetch ang LGSF PULSE sheet.'
         );
       } finally {
         if (active) setLoading(false);
