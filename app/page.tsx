@@ -24,6 +24,7 @@ interface LightboxState {
 }
 
 const STORAGE_KEY = 'pdmu_recent_activities_v1';
+const DEFAULT_R2_BASE = 'https://pub-72467614935f416d90c8edd327bafe6f.r2.dev';
 
 const quickLinks = [
   {
@@ -59,6 +60,39 @@ const moreFunding = [
   { name: 'RAPID', href: '/funding-programs/rapid' },
 ];
 
+function repairPhotoUrl(rawUrl?: string): string {
+  if (!rawUrl || typeof rawUrl !== 'string') return '';
+
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return '';
+
+  if (trimmed.startsWith('blob:') || trimmed.startsWith('data:')) {
+    return trimmed;
+  }
+
+  const urlMatch = trimmed.match(/https?:\/\/[^\s\]\)"'`]+/i);
+  const candidate = (urlMatch ? urlMatch[0] : trimmed)
+    .replace(/^["'`]+|["'`]+$/g, '')
+    .trim();
+
+  if (/^https?:\/\//i.test(candidate)) {
+    return candidate;
+  }
+
+  if (/^pub-[a-z0-9]+\.r2\.dev\//i.test(candidate)) {
+    return `https://${candidate}`;
+  }
+
+  const normalizedKey = candidate.replace(/^\/+/, '');
+  if (!normalizedKey) return '';
+
+  if (normalizedKey.startsWith('activities/')) {
+    return `${DEFAULT_R2_BASE}/${normalizedKey}`;
+  }
+
+  return `${DEFAULT_R2_BASE}/activities/${normalizedKey}`;
+}
+
 function getActivityTitle(caption?: string): string {
   if (!caption) return 'PDMU Recent Activity';
 
@@ -85,12 +119,16 @@ function getActivityTitle(caption?: string): string {
 }
 
 function getPostPhotos(post: ActivityPost): string[] {
-  if (Array.isArray(post.photos) && post.photos.length > 0) {
-    return post.photos.filter(
-      (src): src is string => typeof src === 'string' && src.trim().length > 0
-    );
-  }
-  return post.imageUrl && post.imageUrl.trim().length > 0 ? [post.imageUrl.trim()] : [];
+  const rawList =
+    Array.isArray(post.photos) && post.photos.length > 0
+      ? post.photos
+      : post.imageUrl
+        ? [post.imageUrl]
+        : [];
+
+  return rawList
+    .map((src) => repairPhotoUrl(src))
+    .filter((src) => src.length > 0);
 }
 
 function formatDateLabel(rawDate?: string): string {
@@ -283,9 +321,18 @@ export default function Home() {
               : null;
 
           if (active && Array.isArray(list)) {
-            setPosts(list);
+            const cleanedList: ActivityPost[] = list.map((item: ActivityPost) => {
+              const repairedPhotos = getPostPhotos(item);
+              return {
+                ...item,
+                photos: repairedPhotos,
+                imageUrl: repairedPhotos[0],
+              };
+            });
+
+            setPosts(cleanedList);
             try {
-              window.localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+              window.localStorage.setItem(STORAGE_KEY, JSON.stringify(cleanedList));
             } catch {
               // Ignore storage quota errors
             }
@@ -301,7 +348,17 @@ export default function Home() {
         const raw = window.localStorage.getItem(STORAGE_KEY);
         const parsed = raw ? JSON.parse(raw) : [];
         if (active) {
-          setPosts(Array.isArray(parsed) ? parsed : []);
+          const cleanedFallback: ActivityPost[] = Array.isArray(parsed)
+            ? parsed.map((item: ActivityPost) => {
+                const repairedPhotos = getPostPhotos(item);
+                return {
+                  ...item,
+                  photos: repairedPhotos,
+                  imageUrl: repairedPhotos[0],
+                };
+              })
+            : [];
+          setPosts(cleanedFallback);
         }
       } catch {
         if (active) setPosts([]);
