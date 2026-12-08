@@ -85,15 +85,13 @@ const FOCAL_ACCOUNTS: FocalAccount[] = [
   },
 ];
 
-// Idugang diri ang eksaktong path sa imong DILG logo sa public/ folder kon lahi ang ngalan
 const DILG_LOGO_CANDIDATES = [
+  '/logo/dilg-logo.png',
+  '/logo/dilg-logo.webp',
+  '/logo/pdmu-logo.png',
   '/dilg-logo.png',
   '/dilg-caraga-logo.png',
   '/dilg.png',
-  '/dilg-logo.jpg',
-  '/dilg-caraga.png',
-  '/images/dilg-logo.png',
-  '/images/dilg.png',
 ];
 
 function parseCsvRows(csvText: string): string[][] {
