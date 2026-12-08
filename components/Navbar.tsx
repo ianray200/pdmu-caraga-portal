@@ -5,10 +5,10 @@ import { usePathname } from 'next/navigation';
 import { useState } from 'react';
 
 const programLinks = [
-  { label: 'Publication', href: '/programs/publication' },
+  { label: 'PUBLICATION', href: '/programs/publication' },
   { label: 'LRBI', href: '/programs/lrbi' },
   { label: 'LMPC', href: '/programs/lmpc' },
-  { label: 'Infrastructure Audit', href: '/programs/infrastructure-audit' },
+  { label: 'INFRASTRUCTURE AUDIT', href: '/programs/infrastructure-audit' },
 ];
 
 const fundingLinks = [
