@@ -3,9 +3,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 
-const PULSE_CSV_URL =
-  'https://docs.google.com/spreadsheets/d/e/2PACX-1vQ8qk4T4Bt77oLrAjGYk6dLuWlG_Ychn0DZYbzpISNW_1itj8OTB1-09OxxqTryDgalIE4Qq27SQoCm/pub?gid=0&single=true&output=csv';
-
 interface LgsfProgramBreakdownItem {
   name: string;
   projects: number;
@@ -18,6 +15,7 @@ interface LgsfSummarySnapshot {
   scopeLabel: string;
   totalProjects: number;
   completedProjects: number;
+  ongoingProjects: number;
   completionRatePct: number;
   totalSubsidy: number;
   totalFa2: number;
@@ -105,42 +103,10 @@ function parseCsvRows(csvText: string): string[][] {
   return rows;
 }
 
-function parseAmount(raw?: string): number {
+function parseNumber(raw?: string): number {
   if (!raw) return 0;
-  const cleaned = raw.replace(/[^0-9.-]+/g, '');
-  const num = Number(cleaned);
+  const num = parseFloat(raw.replace(/[^0-9.-]+/g, ''));
   return Number.isFinite(num) ? num : 0;
-}
-
-function parsePercent(raw?: string): number {
-  if (!raw) return 0;
-  const cleaned = raw.replace(/[^0-9.-]+/g, '');
-  const num = Number(cleaned);
-  if (!Number.isFinite(num)) return 0;
-  // Handle decimal ratio like 0.85 -> 85% if <= 1 and string has % or decimal
-  if (num > 0 && num <= 1 && !raw.includes('%')) {
-    return num * 100;
-  }
-  return num;
-}
-
-function findHeaderIndex(
-  headers: string[],
-  candidates: string[],
-  fallback = -1
-): number {
-  const normalized = headers.map((h) => h.toLowerCase().replace(/[^a-z0-9]+/g, ' '));
-  for (const cand of candidates) {
-    const cNorm = cand.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
-    const exactIdx = normalized.findIndex((h) => h.trim() === cNorm);
-    if (exactIdx !== -1) return exactIdx;
-  }
-  for (const cand of candidates) {
-    const cNorm = cand.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
-    const partialIdx = normalized.findIndex((h) => h.includes(cNorm));
-    if (partialIdx !== -1) return partialIdx;
-  }
-  return fallback;
 }
 
 function buildSnapshotFromCsv(csvText: string): LgsfSummarySnapshot {
@@ -158,6 +124,7 @@ function buildSnapshotFromCsv(csvText: string): LgsfSummarySnapshot {
       scopeLabel: 'Caraga Region XIII • PULSE LGSF Sheet',
       totalProjects: 0,
       completedProjects: 0,
+      ongoingProjects: 0,
       completionRatePct: 0,
       totalSubsidy: 0,
       totalFa2: 0,
@@ -170,40 +137,23 @@ function buildSnapshotFromCsv(csvText: string): LgsfSummarySnapshot {
   const headers = parsed[0];
   const dataRows = parsed.slice(1);
 
-  const progIdx = findHeaderIndex(headers, [
-    'program',
-    'funding program',
-    'sub program',
-    'fund source',
-  ]);
-  const statusIdx = findHeaderIndex(headers, [
-    'status',
-    'project status',
-    'implementation status',
-  ]);
-  const subsidyIdx = findHeaderIndex(headers, [
-    'national subsidy',
-    'subsidy',
-    'allocation',
-    'project cost',
-    'budget',
-    'amount',
-  ]);
-  const fa2Idx = findHeaderIndex(headers, [
-    'fa2',
-    'financial accomplishment',
-    'disbursed',
-    'obligation',
-  ]);
-  const physIdx = findHeaderIndex(headers, [
-    'physical accomplishment',
-    'physical',
-    'accomplishment',
-    'progress',
-  ]);
+  const colIndex: Record<string, number> = {};
+  headers.forEach((h, idx) => {
+    colIndex[h.trim()] = idx;
+  });
 
-  let totalProjects = 0;
+  const progIdx = colIndex['Program'];
+  const statusIdx = colIndex['Status'];
+  const subsidyIdx = colIndex['National Subsidy'];
+  const fa2Idx =
+    colIndex['Financial Accomplishment 2'] !== undefined
+      ? colIndex['Financial Accomplishment 2']
+      : colIndex['Financial Accomplishment'];
+  const physIdx = colIndex['Actual Physical Accomplishment'];
+
+  const totalProjects = dataRows.length;
   let completedProjects = 0;
+  let ongoingProjects = 0;
   let totalSubsidy = 0;
   let totalFa2 = 0;
   let physSum = 0;
@@ -223,40 +173,47 @@ function buildSnapshotFromCsv(csvText: string): LgsfSummarySnapshot {
   }
 
   for (const row of dataRows) {
-    const hasAnyValue = row.some((c) => c.trim().length > 0);
-    if (!hasAnyValue) continue;
-
-    totalProjects += 1;
-
-    const progRaw = progIdx >= 0 ? (row[progIdx] || '').toUpperCase() : '';
-    const statusRaw = statusIdx >= 0 ? (row[statusIdx] || '').toLowerCase() : '';
-    const subsidyVal = subsidyIdx >= 0 ? parseAmount(row[subsidyIdx]) : 0;
-    const fa2Val = fa2Idx >= 0 ? parseAmount(row[fa2Idx]) : 0;
-    const physVal = physIdx >= 0 ? parsePercent(row[physIdx]) : 0;
-
-    if (statusRaw.includes('complet')) {
-      completedProjects += 1;
+    if (subsidyIdx !== undefined && row[subsidyIdx]) {
+      totalSubsidy += parseNumber(row[subsidyIdx]);
+    }
+    if (fa2Idx !== undefined && row[fa2Idx]) {
+      totalFa2 += parseNumber(row[fa2Idx]);
     }
 
-    totalSubsidy += subsidyVal;
-    totalFa2 += fa2Val;
-
-    if (physVal > 0) {
-      physSum += physVal;
-      physCount += 1;
+    let physPct = 0;
+    if (physIdx !== undefined && row[physIdx]) {
+      const rawVal = parseNumber(row[physIdx]);
+      if (rawVal > 0) {
+        const ratio = rawVal > 1 ? rawVal / 100 : rawVal;
+        physSum += ratio;
+        physCount += 1;
+        physPct = Math.min(100, ratio * 100);
+      }
     }
 
+    if (statusIdx !== undefined && row[statusIdx]) {
+      const st = row[statusIdx].toLowerCase();
+      if (st.includes('completed')) completedProjects += 1;
+      else if (st.includes('on-going') || st.includes('ongoing')) ongoingProjects += 1;
+    }
+
+    const progRaw =
+      progIdx !== undefined ? (row[progIdx] || '').toUpperCase() : '';
     const matchedSub = SUB_PROGRAMS_CONFIG.find((sp) => sp.match(progRaw));
     if (matchedSub) {
       const st = statsByKey.get(matchedSub.key)!;
       st.projects += 1;
-      st.allocation += subsidyVal;
-      if (physVal > 0) {
-        st.physSum += physVal;
+      st.allocation += subsidyIdx !== undefined ? parseNumber(row[subsidyIdx]) : 0;
+      if (physPct > 0) {
+        st.physSum += physPct;
         st.physCount += 1;
       }
     }
   }
+
+  const avgPhysicalPct = physCount > 0 ? (physSum / physCount) * 100 : 0;
+  const completionRatePct =
+    totalProjects > 0 ? (completedProjects / totalProjects) * 100 : 0;
 
   const programs: LgsfProgramBreakdownItem[] = SUB_PROGRAMS_CONFIG.map((sp) => {
     const st = statsByKey.get(sp.key)!;
@@ -274,13 +231,13 @@ function buildSnapshotFromCsv(csvText: string): LgsfSummarySnapshot {
     scopeLabel: 'Caraga Region XIII • Live PULSE LGSF Data',
     totalProjects,
     completedProjects,
-    completionRatePct:
-      totalProjects > 0 ? (completedProjects / totalProjects) * 100 : 0,
+    ongoingProjects,
+    completionRatePct,
     totalSubsidy,
     totalFa2,
     financialUtilizationPct:
       totalSubsidy > 0 ? Math.min(100, (totalFa2 / totalSubsidy) * 100) : 0,
-    avgPhysicalPct: physCount > 0 ? Math.min(100, physSum / physCount) : 0,
+    avgPhysicalPct,
     programs,
   };
 }
@@ -304,6 +261,7 @@ export default function HomeLgsfDashboard() {
     scopeLabel: 'Caraga Region XIII • PULSE LGSF Sheet',
     totalProjects: 0,
     completedProjects: 0,
+    ongoingProjects: 0,
     completionRatePct: 0,
     totalSubsidy: 0,
     totalFa2: 0,
@@ -327,7 +285,7 @@ export default function HomeLgsfDashboard() {
       setLoading(true);
       setErrorMsg(null);
       try {
-        const res = await fetch(PULSE_CSV_URL, { cache: 'no-store' });
+        const res = await fetch('/api/lgsf-pulse', { cache: 'no-store' });
         if (!res.ok) {
           throw new Error('Dili ma-fetch ang LGSF PULSE sheet.');
         }
@@ -395,7 +353,7 @@ export default function HomeLgsfDashboard() {
               {loading ? '...' : snapshot.totalProjects.toLocaleString('en-PH')}
             </span>
             <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-[11px] font-bold text-blue-900">
-              LGSF Hub
+              On-Going: {loading ? '—' : snapshot.ongoingProjects}
             </span>
           </div>
           <p className="mt-2 text-xs text-slate-500">
