@@ -14,12 +14,12 @@ const SUPABASE_PHOTOS_BASE =
 const DEFAULT_HERO_SLIDES: HeroSlideItem[] = [
   {
     id: 'slide-1',
-    src: `${SUPABASE_PHOTOS_BASE}/6ba835ba-7363-4ba9-8f2a-8d5a5f7368fd.jpeg`,
+    src: `${SUPABASE_PHOTOS_BASE}/6db5f83c-0c58-4d89-9028-8bfffbc2727f.jpeg`,
     alt: 'DILG Caraga PDMU Field Photo 1',
   },
   {
     id: 'slide-2',
-    src: `${SUPABASE_PHOTOS_BASE}/6db5f83c-0c58-4d89-9028-8bfffbc2727f.jpeg`,
+    src: `${SUPABASE_PHOTOS_BASE}/6ba835ba-7363-4ba9-8f2a-8d5a5f7368fd.jpeg`,
     alt: 'DILG Caraga PDMU Field Photo 2',
   },
   {
