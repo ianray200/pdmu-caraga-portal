@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 
 const PULSE_CSV_URL =
@@ -25,6 +25,7 @@ interface LgsfSummarySnapshot {
   financialUtilizationPct: number;
   avgPhysicalPct: number;
   programs: LgsfProgramBreakdownItem[];
+  isFallback?: boolean;
 }
 
 const SUB_PROGRAMS_CONFIG: Array<{
@@ -64,6 +65,27 @@ const SUB_PROGRAMS_CONFIG: Array<{
     match: (v) => v.includes('G3P') || v.includes('GREEN GREEN GREEN'),
   },
 ];
+
+// Default overview shown when sheet returns 404/unreachable so cards stay clean & informative
+const FALLBACK_LGSF_SNAPSHOT: LgsfSummarySnapshot = {
+  scopeLabel: 'Caraga Region XIII • LGSF Regional Overview (Awaiting Sheet Sync)',
+  totalProjects: 0,
+  completedProjects: 0,
+  ongoingProjects: 0,
+  completionRatePct: 0,
+  totalSubsidy: 0,
+  totalFa2: 0,
+  financialUtilizationPct: 0,
+  avgPhysicalPct: 0,
+  isFallback: true,
+  programs: SUB_PROGRAMS_CONFIG.map((sp) => ({
+    name: sp.label,
+    projects: 0,
+    allocation: 0,
+    accomplishmentPct: 0,
+    href: sp.href,
+  })),
+};
 
 function parseCsvRows(csvText: string): string[][] {
   const rows: string[][] = [];
@@ -114,26 +136,11 @@ function parseNumber(raw?: string): number {
 
 function buildSnapshotFromCsv(csvText: string): LgsfSummarySnapshot {
   const parsed = parseCsvRows(csvText).filter((r) => r.some((c) => c !== ''));
-  const emptyPrograms: LgsfProgramBreakdownItem[] = SUB_PROGRAMS_CONFIG.map((sp) => ({
-    name: sp.label,
-    projects: 0,
-    allocation: 0,
-    accomplishmentPct: 0,
-    href: sp.href,
-  }));
-
   if (parsed.length <= 1) {
     return {
-      scopeLabel: 'Caraga Region XIII • PULSE LGSF Sheet',
-      totalProjects: 0,
-      completedProjects: 0,
-      ongoingProjects: 0,
-      completionRatePct: 0,
-      totalSubsidy: 0,
-      totalFa2: 0,
-      financialUtilizationPct: 0,
-      avgPhysicalPct: 0,
-      programs: emptyPrograms,
+      ...FALLBACK_LGSF_SNAPSHOT,
+      scopeLabel: 'Caraga Region XIII • PULSE LGSF Sheet (Empty Rows)',
+      isFallback: false,
     };
   }
 
@@ -242,6 +249,7 @@ function buildSnapshotFromCsv(csvText: string): LgsfSummarySnapshot {
       totalSubsidy > 0 ? Math.min(100, (totalFa2 / totalSubsidy) * 100) : 0,
     avgPhysicalPct,
     programs,
+    isFallback: false,
   };
 }
 
@@ -259,89 +267,67 @@ function formatCompactCurrency(amount: number): string {
   return `₱${amount.toLocaleString('en-PH', { maximumFractionDigits: 2 })}`;
 }
 
-async function fetchCsvWithFallback(): Promise<string> {
-  let lastError = 'Unknown error';
-
-  // 1. Try server route first if deployed
+async function tryFetchCsv(): Promise<string | null> {
   try {
     const apiRes = await fetch('/api/lgsf-pulse', { cache: 'no-store' });
     if (apiRes.ok) {
       const text = await apiRes.text();
-      if (text && text.trim().length > 0 && !text.trim().startsWith('<!DOCTYPE')) {
+      if (
+        text &&
+        text.trim().length > 0 &&
+        !text.trim().startsWith('<!DOCTYPE') &&
+        !text.trim().startsWith('<html')
+      ) {
         return text;
       }
-    } else {
-      lastError = `API ${apiRes.status}`;
     }
-  } catch (err) {
-    lastError = err instanceof Error ? err.message : 'API fetch failed';
+  } catch {
+    // Ignore and try direct CSV URL
   }
 
-  // 2. Fallback directly to published Google Sheet CSV URL
   try {
     const directRes = await fetch(PULSE_CSV_URL, { cache: 'no-store' });
-    if (!directRes.ok) {
-      throw new Error(`Sheet HTTP ${directRes.status} (${lastError})`);
+    if (directRes.ok) {
+      const directText = await directRes.text();
+      if (
+        directText &&
+        directText.trim().length > 0 &&
+        !directText.trim().startsWith('<!DOCTYPE') &&
+        !directText.trim().startsWith('<html')
+      ) {
+        return directText;
+      }
     }
-    const directText = await directRes.text();
-    if (!directText || directText.trim().length === 0) {
-      throw new Error('Empty CSV returned from sheet');
-    }
-    return directText;
-  } catch (err) {
-    const directErr = err instanceof Error ? err.message : 'Direct fetch failed';
-    throw new Error(`Dili ma-fetch ang LGSF PULSE sheet: ${directErr}`);
+  } catch {
+    // Ignore and fall back cleanly
   }
+
+  return null;
 }
 
 export default function HomeLgsfDashboard() {
-  const [snapshot, setSnapshot] = useState<LgsfSummarySnapshot>({
-    scopeLabel: 'Caraga Region XIII • PULSE LGSF Sheet',
-    totalProjects: 0,
-    completedProjects: 0,
-    ongoingProjects: 0,
-    completionRatePct: 0,
-    totalSubsidy: 0,
-    totalFa2: 0,
-    financialUtilizationPct: 0,
-    avgPhysicalPct: 0,
-    programs: SUB_PROGRAMS_CONFIG.map((sp) => ({
-      name: sp.label,
-      projects: 0,
-      allocation: 0,
-      accomplishmentPct: 0,
-      href: sp.href,
-    })),
-  });
+  const [snapshot, setSnapshot] = useState<LgsfSummarySnapshot>(
+    FALLBACK_LGSF_SNAPSHOT
+  );
   const [loading, setLoading] = useState<boolean>(true);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const loadFromLgsfSheet = useCallback(async () => {
+    setLoading(true);
+    try {
+      const csvText = await tryFetchCsv();
+      if (csvText) {
+        setSnapshot(buildSnapshotFromCsv(csvText));
+      } else {
+        setSnapshot(FALLBACK_LGSF_SNAPSHOT);
+      }
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
-    let active = true;
-
-    async function loadFromLgsfSheet() {
-      setLoading(true);
-      setErrorMsg(null);
-      try {
-        const csvText = await fetchCsvWithFallback();
-        if (!active) return;
-        const computed = buildSnapshotFromCsv(csvText);
-        setSnapshot(computed);
-      } catch (err) {
-        if (!active) return;
-        setErrorMsg(
-          err instanceof Error ? err.message : 'Dili ma-fetch ang LGSF PULSE sheet.'
-        );
-      } finally {
-        if (active) setLoading(false);
-      }
-    }
-
     loadFromLgsfSheet();
-    return () => {
-      active = false;
-    };
-  }, []);
+  }, [loadFromLgsfSheet]);
 
   const maxProgramBasis = useMemo(() => {
     const vals = snapshot.programs.map((p) => p.allocation || p.projects || 0);
@@ -360,12 +346,19 @@ export default function HomeLgsfDashboard() {
           <h2 className="mt-2 text-lg sm:text-2xl font-black tracking-tight text-[#061534]">
             LGSF Regional Snapshot
           </h2>
-          <p className="text-xs text-slate-500 mt-0.5">
-            {errorMsg ? errorMsg : snapshot.scopeLabel}
-          </p>
+          <p className="text-xs text-slate-500 mt-0.5">{snapshot.scopeLabel}</p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            onClick={loadFromLgsfSheet}
+            disabled={loading}
+            className="cursor-pointer inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-800 text-xs font-bold px-3.5 py-2.5 transition disabled:opacity-60"
+          >
+            <span>{loading ? 'Syncing...' : 'Sync Sheet'}</span>
+          </button>
+
           <Link
             href="/funding-programs/lgsf"
             className="inline-flex items-center gap-1.5 rounded-xl bg-[#061534] hover:bg-[#0d2558] text-white text-xs font-extrabold uppercase tracking-wider px-4 py-2.5 shadow-sm transition"
@@ -444,7 +437,7 @@ export default function HomeLgsfDashboard() {
               {loading ? '...' : `${snapshot.avgPhysicalPct.toFixed(1)}%`}
             </span>
             <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-bold text-slate-700">
-              {loading ? 'Syncing' : 'Live Sheet'}
+              {loading ? 'Syncing' : snapshot.isFallback ? 'Standby' : 'Live Sheet'}
             </span>
           </div>
           <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-200">
