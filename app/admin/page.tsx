@@ -14,6 +14,20 @@ export interface ActivityPost {
   updatedAt?: string;
 }
 
+export interface IssueConcernItem {
+  id: string;
+  name?: string;
+  email?: string;
+  lguOrOffice?: string;
+  lgu?: string;
+  category?: string;
+  priority?: string;
+  status?: string;
+  message?: string;
+  createdAt?: string;
+  submittedAt?: string;
+}
+
 const STORAGE_KEY = 'pdmu_recent_activities_v1';
 const ADMIN_TEMP_PASSCODE = 'PDMU-ADMIN-2026';
 const TARGET_MAX_BYTES = 2.5 * 1024 * 1024;
@@ -233,13 +247,14 @@ async function uploadFilesToStorage(files: File[]): Promise<string[]> {
   return uploadedUrls;
 }
 
-export default function AdminActivitiesPage() {
+export default function AdminPortalPage() {
   const [passcode, setPasscode] = useState('');
   const [showPasscode, setShowPasscode] = useState(false);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<'activities' | 'inbox'>('activities');
 
-  // New Post State
+  // New Activity Post State
   const [author, setAuthor] = useState('PDMU Caraga Admin');
   const [caption, setCaption] = useState('');
   const [newPhotoUrls, setNewPhotoUrls] = useState<string[]>([]);
@@ -248,7 +263,7 @@ export default function AdminActivitiesPage() {
   const [posting, setPosting] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
 
-  // Edit Post State
+  // Edit Activity Post State
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editAuthor, setEditAuthor] = useState('');
   const [editCaption, setEditCaption] = useState('');
@@ -259,6 +274,13 @@ export default function AdminActivitiesPage() {
 
   const [posts, setPosts] = useState<ActivityPost[]>([]);
   const [loadingPosts, setLoadingPosts] = useState(true);
+
+  // Issues & Concerns Inbox State
+  const [issues, setIssues] = useState<IssueConcernItem[]>([]);
+  const [loadingIssues, setLoadingIssues] = useState(false);
+  const [issuesError, setIssuesError] = useState<string | null>(null);
+  const [issueSearch, setIssueSearch] = useState('');
+  const [deletingIssueId, setDeletingIssueId] = useState<string | null>(null);
 
   const saveLocalCache = (updated: ActivityPost[]) => {
     try {
@@ -316,10 +338,43 @@ export default function AdminActivitiesPage() {
     }
   };
 
+  const loadIssuesInbox = async () => {
+    setLoadingIssues(true);
+    setIssuesError(null);
+    try {
+      const res = await fetch('/api/issues', { cache: 'no-store' });
+      if (!res.ok) {
+        throw new Error(`Failed to load issues inbox (${res.status})`);
+      }
+      const data = await res.json();
+      const rawList = Array.isArray(data?.issues)
+        ? data.issues
+        : Array.isArray(data?.data)
+          ? data.data
+          : Array.isArray(data)
+            ? data
+            : [];
+
+      setIssues(rawList);
+    } catch (err) {
+      setIssuesError(
+        err instanceof Error ? err.message : 'Unable to load issues & concerns.'
+      );
+    } finally {
+      setLoadingIssues(false);
+    }
+  };
+
   useEffect(() => {
     loadActivities();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => {
+    if (isAuthenticated) {
+      loadIssuesInbox();
+    }
+  }, [isAuthenticated]);
 
   const handleLogin = (e: React.FormEvent) => {
     e.preventDefault();
@@ -579,6 +634,54 @@ export default function AdminActivitiesPage() {
     }
   };
 
+  const handleDeleteIssue = async (issueId: string) => {
+    setDeletingIssueId(issueId);
+    setIssuesError(null);
+    try {
+      const res = await fetch(`/api/issues/${encodeURIComponent(issueId)}`, {
+        method: 'DELETE',
+      });
+
+      if (!res.ok) {
+        // Fallback query delete if route uses /api/issues?id=...
+        const fallbackRes = await fetch(
+          `/api/issues?id=${encodeURIComponent(issueId)}`,
+          { method: 'DELETE' }
+        );
+        if (!fallbackRes.ok) {
+          throw new Error('Failed to delete concern message.');
+        }
+      }
+
+      setIssues((prev) => prev.filter((item) => item.id !== issueId));
+      setStatusMsg('Concern message removed from inbox.');
+    } catch (err) {
+      setIssuesError(
+        err instanceof Error ? err.message : 'Unable to delete concern message.'
+      );
+    } finally {
+      setDeletingIssueId(null);
+    }
+  };
+
+  const filteredIssues = issues.filter((item) => {
+    const q = issueSearch.trim().toLowerCase();
+    if (!q) return true;
+    const haystack = [
+      item.name,
+      item.email,
+      item.lguOrOffice,
+      item.lgu,
+      item.category,
+      item.priority,
+      item.message,
+    ]
+      .filter(Boolean)
+      .join(' ')
+      .toLowerCase();
+    return haystack.includes(q);
+  });
+
   return (
     <div className="min-h-screen bg-slate-100 text-slate-900">
       <Navbar />
@@ -586,11 +689,11 @@ export default function AdminActivitiesPage() {
       <main className="mx-auto max-w-6xl px-4 py-8">
         <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-bold text-slate-900">
-              Admin — Recent Activities Manager
+            <h1 className="text-2xl font-bold text-[#061534]">
+              Admin Portal — Activities &amp; Concerns Inbox
             </h1>
             <p className="text-sm text-slate-600">
-              Publish, edit, and manage activity posts and photos stored in Supabase.
+              Manage recent activity posts on Supabase Storage and review submitted issues &amp; concerns.
             </p>
           </div>
           <Link
@@ -611,10 +714,10 @@ export default function AdminActivitiesPage() {
                     DILG Caraga • Region XIII
                   </span>
                   <h2 className="mt-4 text-2xl font-extrabold leading-snug sm:text-3xl">
-                    Simplify activity updates with PDMU Admin
+                    Simplify management with PDMU Admin
                   </h2>
                   <p className="mt-2.5 text-xs leading-relaxed text-blue-100/90 sm:text-sm">
-                    Publish field updates, manage event photos, and keep Recent Activities synced on Supabase.
+                    Publish activity updates and check incoming messages from the Issues &amp; Concerns inbox.
                   </p>
                 </div>
 
@@ -626,35 +729,67 @@ export default function AdminActivitiesPage() {
                     role="img"
                     aria-label="PDMU Admin Desk Illustration"
                   >
-                    <ellipse cx="130" cy="158" rx="88" ry="8" fill="rgba(15, 23, 42, 0.25)" />
-                    {/* Monitor */}
-                    <rect x="44" y="42" width="68" height="46" rx="6" fill="#1e293b" stroke="#93c5fd" strokeWidth="2" />
-                    <rect x="49" y="47" width="58" height="34" rx="3" fill="#dbeafe" />
+                    <ellipse
+                      cx="130"
+                      cy="158"
+                      rx="88"
+                      ry="8"
+                      fill="rgba(15, 23, 42, 0.25)"
+                    />
+                    <rect
+                      x="44"
+                      y="42"
+                      width="68"
+                      height="46"
+                      rx="6"
+                      fill="#1e293b"
+                      stroke="#93c5fd"
+                      strokeWidth="2"
+                    />
+                    <rect
+                      x="49"
+                      y="47"
+                      width="58"
+                      height="34"
+                      rx="3"
+                      fill="#dbeafe"
+                    />
                     <rect x="55" y="53" width="28" height="4" rx="2" fill="#3b82f6" />
                     <rect x="55" y="61" width="44" height="3" rx="1.5" fill="#93c5fd" />
                     <rect x="55" y="67" width="36" height="3" rx="1.5" fill="#93c5fd" />
                     <rect x="73" y="88" width="10" height="8" fill="#475569" />
                     <rect x="64" y="95" width="28" height="4" rx="2" fill="#64748b" />
 
-                    {/* Laptop */}
-                    <rect x="148" y="64" width="52" height="32" rx="4" fill="#1e293b" stroke="#fde68a" strokeWidth="2" />
+                    <rect
+                      x="148"
+                      y="64"
+                      width="52"
+                      height="32"
+                      rx="4"
+                      fill="#1e293b"
+                      stroke="#fde68a"
+                      strokeWidth="2"
+                    />
                     <rect x="152" y="68" width="44" height="22" rx="2" fill="#fef3c7" />
                     <rect x="142" y="96" width="64" height="4" rx="2" fill="#e2e8f0" />
 
-                    {/* Character */}
                     <circle cx="130" cy="54" r="14" fill="#fed7aa" />
                     <path d="M114 48 Q130 33 146 48 Z" fill="#fbbf24" />
                     <circle cx="125" cy="54" r="1.8" fill="#1e293b" />
                     <circle cx="135" cy="54" r="1.8" fill="#1e293b" />
-                    <path d="M126 60 Q130 64 134 60" stroke="#9a3412" strokeWidth="1.8" fill="none" strokeLinecap="round" />
+                    <path
+                      d="M126 60 Q130 64 134 60"
+                      stroke="#9a3412"
+                      strokeWidth="1.8"
+                      fill="none"
+                      strokeLinecap="round"
+                    />
                     <path d="M112 72 Q130 66 148 72 L152 99 L108 99 Z" fill="#ffffff" />
 
-                    {/* Desk */}
                     <rect x="30" y="99" width="200" height="8" rx="4" fill="#0f172a" />
                     <rect x="46" y="107" width="7" height="48" rx="3" fill="#1e293b" />
                     <rect x="207" y="107" width="7" height="48" rx="3" fill="#1e293b" />
 
-                    {/* Small Plant */}
                     <rect x="206" y="83" width="14" height="16" rx="3" fill="#f59e0b" />
                     <circle cx="210" cy="77" r="6" fill="#4ade80" />
                     <circle cx="217" cy="79" r="5" fill="#22c55e" />
@@ -673,7 +808,7 @@ export default function AdminActivitiesPage() {
                     Admin Access
                   </h2>
                   <p className="mt-1 text-sm text-slate-500">
-                    Enter your admin passcode to manage activity posts.
+                    Enter your admin passcode to manage activities and view the concerns inbox.
                   </p>
                 </div>
 
@@ -708,7 +843,7 @@ export default function AdminActivitiesPage() {
 
                   <button
                     type="submit"
-                    className="w-full rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-4 py-3 text-sm font-bold text-white shadow-md transition hover:from-blue-700 hover:to-indigo-700 cursor-pointer"
+                    className="w-full cursor-pointer rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-4 py-3 text-sm font-bold text-white shadow-md transition hover:from-blue-700 hover:to-indigo-700"
                   >
                     Unlock Admin Portal
                   </button>
@@ -721,281 +856,437 @@ export default function AdminActivitiesPage() {
             </div>
           </section>
         ) : (
-          <div className="space-y-8">
+          <div className="space-y-6">
             {statusMsg && (
-              <div className="rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-900">
+              <div className="rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm font-medium text-blue-900">
                 {statusMsg}
               </div>
             )}
 
-            {/* Create New Activity Post */}
-            <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-              <h2 className="mb-4 text-lg font-semibold text-slate-900">
-                Create New Activity Post
-              </h2>
-              <form onSubmit={handleCreatePost} className="space-y-4">
-                <div>
-                  <label className="mb-1 block text-sm font-medium text-slate-700">
-                    Author
-                  </label>
-                  <input
-                    type="text"
-                    value={author}
-                    onChange={(e) => setAuthor(e.target.value)}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                  />
-                </div>
-
-                <div>
-                  <label className="mb-1 block text-sm font-medium text-slate-700">
-                    Caption / Title &amp; Details
-                  </label>
-                  <textarea
-                    rows={4}
-                    value={caption}
-                    onChange={(e) => setCaption(e.target.value)}
-                    placeholder="Write activity headline and summary..."
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                  />
-                </div>
-
-                <div>
-                  <label className="mb-2 block text-sm font-medium text-slate-700">
-                    Photos
-                  </label>
-                  <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800">
-                    <span>{uploadingNew ? 'Uploading...' : '+ Choose Photos'}</span>
-                    <input
-                      type="file"
-                      accept="image/*"
-                      multiple
-                      disabled={uploadingNew || posting}
-                      onChange={handleNewPhotosSelect}
-                      className="hidden"
-                    />
-                  </label>
-
-                  {fileNames.length > 0 && (
-                    <p className="mt-2 text-xs text-slate-500">
-                      Selected: {fileNames.join(', ')}
-                    </p>
-                  )}
-
-                  {newPhotoUrls.length > 0 && (
-                    <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-                      {newPhotoUrls.map((url, idx) => (
-                        <div
-                          key={`${url}-${idx}`}
-                          className="relative overflow-hidden rounded-lg border border-slate-200 bg-slate-100"
-                        >
-                          <img
-                            src={url}
-                            alt={`New photo ${idx + 1}`}
-                            className="h-32 w-full object-cover"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => removeNewPhoto(idx)}
-                            aria-label={`Remove photo ${idx + 1}`}
-                            className="absolute right-2 top-2 flex h-6 w-6 items-center justify-center rounded-full bg-rose-600 text-xs font-bold text-white shadow hover:bg-rose-700"
-                          >
-                            &times;
-                          </button>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={posting || uploadingNew}
-                  className="rounded-lg bg-amber-500 px-5 py-2.5 text-sm font-semibold text-slate-950 hover:bg-amber-400 disabled:opacity-50"
-                >
-                  {posting ? 'Publishing...' : 'Publish Activity'}
-                </button>
-              </form>
-            </section>
-
-            {/* Existing Activity Posts */}
-            <section className="space-y-4">
-              <div className="flex items-center justify-between">
-                <h2 className="text-lg font-semibold text-slate-900">
-                  Published Activities ({posts.length})
-                </h2>
+            {/* Admin Workspace Switcher Tabs */}
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
+              <div className="flex flex-wrap gap-2">
                 <button
                   type="button"
-                  onClick={loadActivities}
-                  className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
+                  onClick={() => setActiveTab('activities')}
+                  className={`cursor-pointer rounded-xl px-4 py-2 text-xs font-bold uppercase tracking-wider transition ${
+                    activeTab === 'activities'
+                      ? 'bg-[#061534] text-amber-300 shadow'
+                      : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                  }`}
                 >
-                  Refresh List
+                  Recent Activities ({posts.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveTab('inbox');
+                    loadIssuesInbox();
+                  }}
+                  className={`cursor-pointer rounded-xl px-4 py-2 text-xs font-bold uppercase tracking-wider transition ${
+                    activeTab === 'inbox'
+                      ? 'bg-[#061534] text-amber-300 shadow'
+                      : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                  }`}
+                >
+                  Issues &amp; Concerns Inbox ({issues.length})
                 </button>
               </div>
 
-              {loadingPosts ? (
-                <p className="text-sm text-slate-500">Loading activities...</p>
-              ) : posts.length === 0 ? (
-                <div className="rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-500">
-                  No activity posts found.
-                </div>
-              ) : (
-                <div className="space-y-4">
-                  {posts.map((post) => {
-                    const isEditing = editingId === post.id;
-                    const displayPhotos = getPostPhotos(post);
+              <button
+                type="button"
+                onClick={() => {
+                  setIsAuthenticated(false);
+                  setPasscode('');
+                }}
+                className="cursor-pointer rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100"
+              >
+                Lock Portal
+              </button>
+            </div>
 
-                    return (
-                      <article
-                        key={post.id}
-                        className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
-                      >
-                        {isEditing ? (
-                          <div className="space-y-4">
-                            <div>
-                              <label className="mb-1 block text-xs font-semibold uppercase text-slate-600">
-                                Author
-                              </label>
-                              <input
-                                type="text"
-                                value={editAuthor}
-                                onChange={(e) => setEditAuthor(e.target.value)}
-                                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+            {activeTab === 'activities' ? (
+              <div className="space-y-8">
+                {/* Create New Activity Post */}
+                <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+                  <h2 className="mb-4 text-lg font-bold text-[#061534]">
+                    Create New Activity Post
+                  </h2>
+                  <form onSubmit={handleCreatePost} className="space-y-4">
+                    <div>
+                      <label className="mb-1 block text-sm font-medium text-slate-700">
+                        Author
+                      </label>
+                      <input
+                        type="text"
+                        value={author}
+                        onChange={(e) => setAuthor(e.target.value)}
+                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="mb-1 block text-sm font-medium text-slate-700">
+                        Caption / Title &amp; Details
+                      </label>
+                      <textarea
+                        rows={4}
+                        value={caption}
+                        onChange={(e) => setCaption(e.target.value)}
+                        placeholder="Write activity headline and summary..."
+                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="mb-2 block text-sm font-medium text-slate-700">
+                        Photos
+                      </label>
+                      <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-[#061534] px-4 py-2 text-sm font-medium text-white hover:bg-[#0d2558]">
+                        <span>{uploadingNew ? 'Uploading...' : '+ Choose Photos'}</span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          multiple
+                          disabled={uploadingNew || posting}
+                          onChange={handleNewPhotosSelect}
+                          className="hidden"
+                        />
+                      </label>
+
+                      {fileNames.length > 0 && (
+                        <p className="mt-2 text-xs text-slate-500">
+                          Selected: {fileNames.join(', ')}
+                        </p>
+                      )}
+
+                      {newPhotoUrls.length > 0 && (
+                        <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                          {newPhotoUrls.map((url, idx) => (
+                            <div
+                              key={`${url}-${idx}`}
+                              className="relative overflow-hidden rounded-lg border border-slate-200 bg-slate-100"
+                            >
+                              <img
+                                src={url}
+                                alt={`New photo ${idx + 1}`}
+                                className="h-32 w-full object-cover"
                               />
-                            </div>
-
-                            <div>
-                              <label className="mb-1 block text-xs font-semibold uppercase text-slate-600">
-                                Caption
-                              </label>
-                              <textarea
-                                rows={5}
-                                value={editCaption}
-                                onChange={(e) => setEditCaption(e.target.value)}
-                                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                              />
-                            </div>
-
-                            <div>
-                              <p className="mb-2 text-sm font-medium text-slate-700">
-                                Photos in this Post ({editPhotos.length})
-                              </p>
-
-                              {editPhotos.length > 0 && (
-                                <div className="mb-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
-                                  {editPhotos.map((photoUrl, idx) => (
-                                    <div
-                                      key={`${photoUrl}-${idx}`}
-                                      className="relative overflow-hidden rounded-lg border border-slate-200 bg-slate-100"
-                                    >
-                                      <img
-                                        src={photoUrl}
-                                        alt={`Post photo ${idx + 1}`}
-                                        className="h-32 w-full object-cover"
-                                      />
-                                      <button
-                                        type="button"
-                                        onClick={() => removeEditPhoto(idx)}
-                                        aria-label={`Delete post photo ${idx + 1}`}
-                                        className="absolute right-2 top-2 flex h-6 w-6 items-center justify-center rounded-full bg-rose-600 text-xs font-bold text-white shadow hover:bg-rose-700"
-                                      >
-                                        &times;
-                                      </button>
-                                    </div>
-                                  ))}
-                                </div>
-                              )}
-
-                              <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800">
-                                <span>
-                                  {uploadingEdit ? 'Uploading...' : '+ Add More Photos'}
-                                </span>
-                                <input
-                                  type="file"
-                                  accept="image/*"
-                                  multiple
-                                  disabled={uploadingEdit || savingEdit}
-                                  onChange={handleEditPhotosAdd}
-                                  className="hidden"
-                                />
-                              </label>
-                            </div>
-
-                            {editError && (
-                              <p className="text-sm text-red-600">{editError}</p>
-                            )}
-
-                            <div className="flex flex-wrap gap-2 pt-2">
                               <button
                                 type="button"
-                                disabled={savingEdit || uploadingEdit}
-                                onClick={() => handleSaveEdit(post.id)}
-                                className="rounded-lg bg-amber-500 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-amber-400 disabled:opacity-50"
+                                onClick={() => removeNewPhoto(idx)}
+                                aria-label={`Remove photo ${idx + 1}`}
+                                className="absolute right-2 top-2 flex h-6 w-6 items-center justify-center rounded-full bg-rose-600 text-xs font-bold text-white shadow hover:bg-rose-700"
                               >
-                                {savingEdit ? 'SAVING...' : 'SAVE CHANGES'}
-                              </button>
-                              <button
-                                type="button"
-                                disabled={savingEdit || uploadingEdit}
-                                onClick={cancelEditing}
-                                className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100"
-                              >
-                                Cancel
+                                &times;
                               </button>
                             </div>
-                          </div>
-                        ) : (
-                          <div className="space-y-3">
-                            <div className="flex items-start justify-between gap-4">
-                              <div>
-                                <p className="whitespace-pre-line text-sm font-medium text-slate-900">
-                                  {post.caption}
-                                </p>
-                                <p className="mt-1 text-xs text-slate-500">
-                                  {post.author} &bull; Created{' '}
-                                  {formatDisplayDate(post.createdAt)}
-                                  {post.updatedAt
-                                    ? ` • Updated ${formatDisplayDate(post.updatedAt)}`
-                                    : ''}
-                                </p>
-                              </div>
-                              <div className="flex shrink-0 gap-2">
-                                <button
-                                  type="button"
-                                  onClick={() => startEditing(post)}
-                                  className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
-                                >
-                                  Edit
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => handleDeletePost(post.id)}
-                                  className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-medium text-rose-700 hover:bg-rose-100"
-                                >
-                                  Delete
-                                </button>
-                              </div>
-                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
 
-                            {displayPhotos.length > 0 && (
-                              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                                {displayPhotos.map((photoUrl, idx) => (
-                                  <img
-                                    key={`${photoUrl}-${idx}`}
-                                    src={photoUrl}
-                                    alt={`Activity photo ${idx + 1}`}
-                                    className="h-32 w-full rounded-lg border border-slate-200 object-cover"
+                    <button
+                      type="submit"
+                      disabled={posting || uploadingNew}
+                      className="cursor-pointer rounded-lg bg-amber-500 px-5 py-2.5 text-sm font-bold text-slate-950 hover:bg-amber-400 disabled:opacity-50"
+                    >
+                      {posting ? 'Publishing...' : 'Publish Activity'}
+                    </button>
+                  </form>
+                </section>
+
+                {/* Existing Activity Posts */}
+                <section className="space-y-4">
+                  <div className="flex items-center justify-between">
+                    <h2 className="text-lg font-bold text-[#061534]">
+                      Published Activities ({posts.length})
+                    </h2>
+                    <button
+                      type="button"
+                      onClick={loadActivities}
+                      className="cursor-pointer rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
+                    >
+                      Refresh List
+                    </button>
+                  </div>
+
+                  {loadingPosts ? (
+                    <p className="text-sm text-slate-500">Loading activities...</p>
+                  ) : posts.length === 0 ? (
+                    <div className="rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-500">
+                      No activity posts found.
+                    </div>
+                  ) : (
+                    <div className="space-y-4">
+                      {posts.map((post) => {
+                        const isEditing = editingId === post.id;
+                        const displayPhotos = getPostPhotos(post);
+
+                        return (
+                          <article
+                            key={post.id}
+                            className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
+                          >
+                            {isEditing ? (
+                              <div className="space-y-4">
+                                <div>
+                                  <label className="mb-1 block text-xs font-semibold uppercase text-slate-600">
+                                    Author
+                                  </label>
+                                  <input
+                                    type="text"
+                                    value={editAuthor}
+                                    onChange={(e) => setEditAuthor(e.target.value)}
+                                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                                   />
-                                ))}
+                                </div>
+
+                                <div>
+                                  <label className="mb-1 block text-xs font-semibold uppercase text-slate-600">
+                                    Caption
+                                  </label>
+                                  <textarea
+                                    rows={5}
+                                    value={editCaption}
+                                    onChange={(e) => setEditCaption(e.target.value)}
+                                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                                  />
+                                </div>
+
+                                <div>
+                                  <p className="mb-2 text-sm font-medium text-slate-700">
+                                    Photos in this Post ({editPhotos.length})
+                                  </p>
+
+                                  {editPhotos.length > 0 && (
+                                    <div className="mb-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                                      {editPhotos.map((photoUrl, idx) => (
+                                        <div
+                                          key={`${photoUrl}-${idx}`}
+                                          className="relative overflow-hidden rounded-lg border border-slate-200 bg-slate-100"
+                                        >
+                                          <img
+                                            src={photoUrl}
+                                            alt={`Post photo ${idx + 1}`}
+                                            className="h-32 w-full object-cover"
+                                          />
+                                          <button
+                                            type="button"
+                                            onClick={() => removeEditPhoto(idx)}
+                                            aria-label={`Delete post photo ${idx + 1}`}
+                                            className="absolute right-2 top-2 flex h-6 w-6 items-center justify-center rounded-full bg-rose-600 text-xs font-bold text-white shadow hover:bg-rose-700"
+                                          >
+                                            &times;
+                                          </button>
+                                        </div>
+                                      ))}
+                                    </div>
+                                  )}
+
+                                  <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-[#061534] px-4 py-2 text-sm font-medium text-white hover:bg-[#0d2558]">
+                                    <span>
+                                      {uploadingEdit ? 'Uploading...' : '+ Add More Photos'}
+                                    </span>
+                                    <input
+                                      type="file"
+                                      accept="image/*"
+                                      multiple
+                                      disabled={uploadingEdit || savingEdit}
+                                      onChange={handleEditPhotosAdd}
+                                      className="hidden"
+                                    />
+                                  </label>
+                                </div>
+
+                                {editError && (
+                                  <p className="text-sm text-red-600">{editError}</p>
+                                )}
+
+                                <div className="flex flex-wrap gap-2 pt-2">
+                                  <button
+                                    type="button"
+                                    disabled={savingEdit || uploadingEdit}
+                                    onClick={() => handleSaveEdit(post.id)}
+                                    className="cursor-pointer rounded-lg bg-amber-500 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-amber-400 disabled:opacity-50"
+                                  >
+                                    {savingEdit ? 'SAVING...' : 'SAVE CHANGES'}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={savingEdit || uploadingEdit}
+                                    onClick={cancelEditing}
+                                    className="cursor-pointer rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100"
+                                  >
+                                    Cancel
+                                  </button>
+                                </div>
+                              </div>
+                            ) : (
+                              <div className="space-y-3">
+                                <div className="flex items-start justify-between gap-4">
+                                  <div>
+                                    <p className="whitespace-pre-line text-sm font-medium text-slate-900">
+                                      {post.caption}
+                                    </p>
+                                    <p className="mt-1 text-xs text-slate-500">
+                                      {post.author} &bull; Created{' '}
+                                      {formatDisplayDate(post.createdAt)}
+                                      {post.updatedAt
+                                        ? ` • Updated ${formatDisplayDate(post.updatedAt)}`
+                                        : ''}
+                                    </p>
+                                  </div>
+                                  <div className="flex shrink-0 gap-2">
+                                    <button
+                                      type="button"
+                                      onClick={() => startEditing(post)}
+                                      className="cursor-pointer rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
+                                    >
+                                      Edit
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleDeletePost(post.id)}
+                                      className="cursor-pointer rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-medium text-rose-700 hover:bg-rose-100"
+                                    >
+                                      Delete
+                                    </button>
+                                  </div>
+                                </div>
+
+                                {displayPhotos.length > 0 && (
+                                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                                    {displayPhotos.map((photoUrl, idx) => (
+                                      <img
+                                        key={`${photoUrl}-${idx}`}
+                                        src={photoUrl}
+                                        alt={`Activity photo ${idx + 1}`}
+                                        className="h-32 w-full rounded-lg border border-slate-200 object-cover"
+                                      />
+                                    ))}
+                                  </div>
+                                )}
                               </div>
                             )}
-                          </div>
-                        )}
-                      </article>
-                    );
-                  })}
+                          </article>
+                        );
+                      })}
+                    </div>
+                  )}
+                </section>
+              </div>
+            ) : (
+              /* Issues & Concerns Inbox Section */
+              <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+                <div className="mb-5 flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-4">
+                  <div>
+                    <p className="text-xs font-bold uppercase tracking-wider text-amber-600">
+                      Portal Submissions
+                    </p>
+                    <h2 className="mt-0.5 text-xl font-bold text-[#061534]">
+                      Issues &amp; Concerns Inbox ({filteredIssues.length})
+                    </h2>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <input
+                      type="text"
+                      value={issueSearch}
+                      onChange={(e) => setIssueSearch(e.target.value)}
+                      placeholder="Search sender, LGU, category..."
+                      className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs text-slate-800 focus:border-[#061534] focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={loadIssuesInbox}
+                      className="cursor-pointer rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                    >
+                      Refresh Inbox
+                    </button>
+                  </div>
                 </div>
-              )}
-            </section>
+
+                {issuesError && (
+                  <div className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-700">
+                    {issuesError}
+                  </div>
+                )}
+
+                {loadingIssues ? (
+                  <p className="text-sm text-slate-500">Loading concerns inbox...</p>
+                ) : filteredIssues.length === 0 ? (
+                  <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-8 text-center text-sm text-slate-500">
+                    No issues or concerns found in the inbox.
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    {filteredIssues.map((item) => {
+                      const lguLabel =
+                        item.lguOrOffice || item.lgu || 'DILG Caraga / LGU Stakeholder';
+                      const submittedDate = formatDisplayDate(
+                        item.submittedAt || item.createdAt
+                      );
+
+                      return (
+                        <article
+                          key={item.id}
+                          className="rounded-xl border border-slate-200 bg-slate-50/60 p-4 transition hover:bg-white hover:shadow-xs"
+                        >
+                          <div className="flex flex-wrap items-start justify-between gap-3">
+                            <div>
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="text-sm font-bold text-[#061534]">
+                                  {item.name || 'Anonymous / Stakeholder'}
+                                </span>
+                                {item.email && (
+                                  <span className="text-xs text-slate-500">
+                                    ({item.email})
+                                  </span>
+                                )}
+                                <span className="rounded-full bg-[#061534]/10 px-2.5 py-0.5 text-[11px] font-semibold text-[#061534]">
+                                  {lguLabel}
+                                </span>
+                                {item.category && (
+                                  <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-semibold text-amber-900">
+                                    {item.category}
+                                  </span>
+                                )}
+                                {item.priority && (
+                                  <span className="rounded-full border border-slate-300 bg-white px-2.5 py-0.5 text-[11px] font-semibold text-slate-700">
+                                    {item.priority}
+                                  </span>
+                                )}
+                              </div>
+                              {submittedDate && (
+                                <p className="mt-1 text-xs text-slate-400">
+                                  Submitted: {submittedDate}
+                                </p>
+                              )}
+                            </div>
+
+                            <button
+                              type="button"
+                              disabled={deletingIssueId === item.id}
+                              onClick={() => handleDeleteIssue(item.id)}
+                              className="cursor-pointer rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-100 disabled:opacity-50"
+                            >
+                              {deletingIssueId === item.id ? 'Removing...' : 'Delete'}
+                            </button>
+                          </div>
+
+                          {item.message && (
+                            <p className="mt-3 whitespace-pre-line rounded-lg border border-slate-200/80 bg-white p-3.5 text-sm leading-relaxed text-slate-700">
+                              {item.message}
+                            </p>
+                          )}
+                        </article>
+                      );
+                    })}
+                  </div>
+                )}
+              </section>
+            )}
           </div>
         )}
       </main>
