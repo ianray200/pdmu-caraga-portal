@@ -34,7 +34,6 @@ export default function Page() {
       <div className="mx-auto max-w-6xl space-y-8 py-2">
         {/* Clean Modern Split Leadership Card */}
         <section className="relative overflow-hidden rounded-3xl border border-slate-200/90 bg-white p-4 shadow-[0_20px_50px_rgba(6,21,52,0.08)] sm:p-6 lg:p-8">
-          {/* Subtle Navy & Amber Ambient Accents */}
           <div className="pointer-events-none absolute -top-24 -right-24 h-72 w-72 rounded-full bg-blue-950/10 blur-3xl" />
           <div className="pointer-events-none absolute -bottom-24 -left-24 h-64 w-64 rounded-full bg-amber-300/20 blur-3xl" />
 
@@ -73,23 +72,18 @@ export default function Page() {
                 )}
               </div>
 
-              <div className="mt-5 flex items-center justify-between border-t border-white/15 pt-4">
-                <div>
-                  <p className="text-sm font-bold tracking-tight text-white">
-                    JOJO A. SERENADO
-                  </p>
-                  <p className="text-xs text-slate-300">
-                    LGOO VI • PDMU Head, DILG Caraga
-                  </p>
-                </div>
-                <span className="rounded-full border border-amber-400/30 bg-amber-400/15 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-amber-300">
-                  Leadership
-                </span>
+              <div className="mt-5 border-t border-white/15 pt-4">
+                <p className="text-sm font-bold tracking-tight text-white">
+                  JOJO A. SERENADO
+                </p>
+                <p className="text-xs text-slate-300">
+                  LGOO VI • PDMU Head, DILG Caraga
+                </p>
               </div>
             </div>
 
             {/* Right Column: Minimal Editorial Message */}
-            <div className="flex flex-col justify-between py-1 lg:col-span-7 lg:py-3">
+            <div className="flex flex-col justify-center py-1 lg:col-span-7 lg:py-3">
               <div>
                 <div className="mb-5">
                   <p className="text-xs font-semibold uppercase tracking-widest text-amber-600">
@@ -121,17 +115,10 @@ export default function Page() {
                     This PDMU web portal stands as both a window into our operations and a testament to our enduring commitment. It reflects our resolve to uphold transparency, strengthen LGU capacities, and champion excellence in infrastructure governance across every province, city, and municipality in Caraga.
                   </p>
 
-                  <p className="rounded-2xl border border-slate-200/90 border-l-4 border-l-[#061534] bg-slate-50/90 p-4 font-medium text-slate-800">
+                  <p className="font-semibold text-[#061534]">
                     Together—powered by technology, driven by competent people, and anchored on public service—we remain steadfast in building resilient and progressive communities across the region.
                   </p>
                 </div>
-              </div>
-
-              <div className="mt-7 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-4 text-xs text-slate-500">
-                <span className="font-semibold text-[#061534]">
-                  JOJO A. SERENADO • LGOO VI, PDMU Head
-                </span>
-                <span>DILG Region XIII (Caraga)</span>
               </div>
             </div>
           </div>
