@@ -310,6 +310,9 @@ export default function AdminPortalPage() {
   const [uploadingEdit, setUploadingEdit] = useState(false);
   const [savingEdit, setSavingEdit] = useState(false);
 
+  // View more / Show less state for long captions
+  const [expandedPostIds, setExpandedPostIds] = useState<Record<string, boolean>>({});
+
   const [posts, setPosts] = useState<ActivityPost[]>([]);
   const [loadingPosts, setLoadingPosts] = useState(true);
 
@@ -318,6 +321,13 @@ export default function AdminPortalPage() {
   const [loadingIssues, setLoadingIssues] = useState(false);
   const [issuesError, setIssuesError] = useState<string | null>(null);
   const [deletingIssueId, setDeletingIssueId] = useState<string | null>(null);
+
+  const toggleExpandPost = (postId: string) => {
+    setExpandedPostIds((prev) => ({
+      ...prev,
+      [postId]: !prev[postId],
+    }));
+  };
 
   const saveLocalCache = (updated: ActivityPost[]) => {
     try {
@@ -1126,6 +1136,11 @@ export default function AdminPortalPage() {
                         {filteredPosts.map((post) => {
                           const isEditing = editingId === post.id;
                           const displayPhotos = getPostPhotos(post);
+                          const fullCaption = post.caption || '';
+                          const isLongCaption =
+                            fullCaption.length > 180 ||
+                            fullCaption.split('\n').length > 3;
+                          const isExpanded = Boolean(expandedPostIds[post.id]);
 
                           return (
                             <article
@@ -1231,11 +1246,24 @@ export default function AdminPortalPage() {
                               ) : (
                                 <div className="space-y-3">
                                   <div className="flex items-start justify-between gap-3">
-                                    <div>
-                                      <p className="whitespace-pre-line text-sm font-semibold text-slate-900">
-                                        {post.caption}
+                                    <div className="min-w-0 flex-1">
+                                      <p
+                                        className={`whitespace-pre-line text-sm font-semibold text-slate-900 ${
+                                          !isExpanded && isLongCaption ? 'line-clamp-3' : ''
+                                        }`}
+                                      >
+                                        {fullCaption}
                                       </p>
-                                      <p className="mt-1 text-xs text-slate-500">
+                                      {isLongCaption && (
+                                        <button
+                                          type="button"
+                                          onClick={() => toggleExpandPost(post.id)}
+                                          className="mt-1 cursor-pointer text-xs font-bold text-amber-700 hover:underline"
+                                        >
+                                          {isExpanded ? 'Show less' : 'View more'}
+                                        </button>
+                                      )}
+                                      <p className="mt-1.5 text-xs text-slate-500">
                                         {post.author} &bull;{' '}
                                         {formatDisplayDate(post.createdAt)}
                                         {post.updatedAt
