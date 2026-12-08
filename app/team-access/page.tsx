@@ -857,8 +857,8 @@ export default function TeamAccessPage() {
       'REPUBLIC OF THE PHILIPPINES',
       'DEPARTMENT OF THE INTERIOR AND LOCAL GOVERNMENT - CARAGA REGION XIII',
       'PROJECT DEVELOPMENT AND MANAGEMENT UNIT (PDMU)',
-      'EXECUTIVE SUMMARY BRIEF — PORTFOLIO STATUS, ACCOMPLISHMENT & LACKING DOCUMENTS',
-      `Scope / Filters: ${briefData.scopeLabel}`,
+      'EXECUTIVE SUMMARY BRIEF (FILTERED PORTFOLIO) — STATUS, ACCOMPLISHMENT & LACKING DOCUMENTS',
+      `Scope / Filters: ${briefData.scopeLabel} (${briefData.totalProjects} filtered projects)`,
       `Prepared By: ${activeAccount?.label || 'PDMU Focal'} (${activeAccount?.username || ''})`,
       `Date Generated: ${generatedDateStr || 'Current'}`,
       '',
@@ -1044,14 +1044,16 @@ export default function TeamAccessPage() {
                 onClick={handleToggleExecutiveBrief}
                 className="rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 px-4 py-2.5 text-xs font-black uppercase tracking-wider shadow transition cursor-pointer"
               >
-                {showExecutiveBrief ? 'Hide Executive Summary' : 'Executive Summary Brief'}
+                {showExecutiveBrief
+                  ? 'Hide Filtered Brief'
+                  : `Filtered Brief (${filteredProjects.length})`}
               </button>
               <button
                 type="button"
                 onClick={handlePrintBrief}
                 className="rounded-xl bg-white/10 hover:bg-white/20 border border-white/25 text-white px-4 py-2.5 text-xs font-bold uppercase tracking-wider transition cursor-pointer"
               >
-                Print Summary
+                Print Filtered Brief
               </button>
             </div>
           )}
@@ -1519,14 +1521,16 @@ export default function TeamAccessPage() {
                       onClick={handleToggleExecutiveBrief}
                       className="cursor-pointer rounded-xl bg-amber-500 px-3 py-1.5 text-[11px] font-black uppercase tracking-wider text-slate-950 shadow-xs transition hover:bg-amber-400"
                     >
-                      {showExecutiveBrief ? 'Hide Brief' : 'Executive Brief'}
+                      {showExecutiveBrief
+                        ? 'Hide Filtered Brief'
+                        : `Filtered Brief (${filteredProjects.length})`}
                     </button>
                     <button
                       type="button"
                       onClick={handlePrintBrief}
                       className="cursor-pointer rounded-xl bg-[#061534] px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-amber-300 shadow-xs transition hover:bg-[#0c2456]"
                     >
-                      Print Summary
+                      Print Filtered Brief
                     </button>
                   </div>
                 </div>
@@ -1716,7 +1720,7 @@ export default function TeamAccessPage() {
               </div>
             </section>
 
-            {/* Bottom Section: Formal Print-Ready Executive Summary Brief */}
+            {/* Bottom Section: Formal Print-Ready Executive Summary Brief (Filtered Scope) */}
             {showExecutiveBrief && (
               <section
                 ref={briefSectionRef}
@@ -1748,11 +1752,11 @@ export default function TeamAccessPage() {
                         Project Development and Management Unit (PDMU)
                       </p>
                       <h2 className="mt-2 text-lg sm:text-xl font-black uppercase tracking-tight text-[#061534]">
-                        Executive Summary Brief &mdash; Status, Accomplishment &amp; Lacking Docs
+                        Executive Summary Brief (Filtered Portfolio) &mdash; Status, Accomplishment &amp; Lacking Docs
                       </h2>
                       <p className="mt-1 text-xs text-slate-600">
                         <span className="font-bold text-slate-800">Scope / Filters:</span>{' '}
-                        {briefData.scopeLabel}
+                        {briefData.scopeLabel} ({briefData.totalProjects} filtered projects)
                       </p>
                       <p className="text-xs text-slate-500">
                         <span className="font-semibold text-slate-700">Prepared by:</span>{' '}
@@ -1776,7 +1780,7 @@ export default function TeamAccessPage() {
                       onClick={handlePrintBrief}
                       className="cursor-pointer rounded-xl bg-[#061534] px-3.5 py-2 text-xs font-bold text-amber-300 hover:bg-[#0c2456]"
                     >
-                      Print Summary
+                      Print Filtered Brief
                     </button>
                   </div>
                 </div>
