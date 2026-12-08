@@ -25,7 +25,7 @@ interface LgsfSummarySnapshot {
   financialUtilizationPct: number;
   avgPhysicalPct: number;
   programs: LgsfProgramBreakdownItem[];
-  isFallback?: boolean;
+  isLive: boolean;
 }
 
 const SUB_PROGRAMS_CONFIG: Array<{
@@ -66,9 +66,8 @@ const SUB_PROGRAMS_CONFIG: Array<{
   },
 ];
 
-// Default overview shown when sheet returns 404/unreachable so cards stay clean & informative
-const FALLBACK_LGSF_SNAPSHOT: LgsfSummarySnapshot = {
-  scopeLabel: 'Caraga Region XIII • LGSF Regional Overview (Awaiting Sheet Sync)',
+const INITIAL_SNAPSHOT: LgsfSummarySnapshot = {
+  scopeLabel: 'Caraga Region XIII • PULSE LGSF Snapshot',
   totalProjects: 0,
   completedProjects: 0,
   ongoingProjects: 0,
@@ -77,7 +76,7 @@ const FALLBACK_LGSF_SNAPSHOT: LgsfSummarySnapshot = {
   totalFa2: 0,
   financialUtilizationPct: 0,
   avgPhysicalPct: 0,
-  isFallback: true,
+  isLive: false,
   programs: SUB_PROGRAMS_CONFIG.map((sp) => ({
     name: sp.label,
     projects: 0,
@@ -134,32 +133,35 @@ function parseNumber(raw?: string): number {
   return Number.isFinite(num) ? num : 0;
 }
 
+function findColumn(headers: string[], candidates: string[]): number {
+  const normalizedHeaders = headers.map((h) => h.trim().toLowerCase());
+  for (const cand of candidates) {
+    const idx = normalizedHeaders.indexOf(cand.trim().toLowerCase());
+    if (idx !== -1) return idx;
+  }
+  return -1;
+}
+
 function buildSnapshotFromCsv(csvText: string): LgsfSummarySnapshot {
   const parsed = parseCsvRows(csvText).filter((r) => r.some((c) => c !== ''));
   if (parsed.length <= 1) {
-    return {
-      ...FALLBACK_LGSF_SNAPSHOT,
-      scopeLabel: 'Caraga Region XIII • PULSE LGSF Sheet (Empty Rows)',
-      isFallback: false,
-    };
+    return INITIAL_SNAPSHOT;
   }
 
   const headers = parsed[0];
   const dataRows = parsed.slice(1);
 
-  const colIndex: Record<string, number> = {};
-  headers.forEach((h, idx) => {
-    colIndex[h.trim()] = idx;
-  });
-
-  const progIdx = colIndex['Program'];
-  const statusIdx = colIndex['Status'];
-  const subsidyIdx = colIndex['National Subsidy'];
+  const progIdx = findColumn(headers, ['Program', 'Funding Program']);
+  const statusIdx = findColumn(headers, ['Status', 'Project Status']);
+  const subsidyIdx = findColumn(headers, ['National Subsidy', 'Subsidy', 'Allocation']);
   const fa2Idx =
-    colIndex['Financial Accomplishment 2'] !== undefined
-      ? colIndex['Financial Accomplishment 2']
-      : colIndex['Financial Accomplishment'];
-  const physIdx = colIndex['Actual Physical Accomplishment'];
+    findColumn(headers, ['Financial Accomplishment 2']) !== -1
+      ? findColumn(headers, ['Financial Accomplishment 2'])
+      : findColumn(headers, ['Financial Accomplishment']);
+  const physIdx = findColumn(headers, [
+    'Actual Physical Accomplishment',
+    'Physical Accomplishment',
+  ]);
 
   const totalProjects = dataRows.length;
   let completedProjects = 0;
@@ -183,15 +185,15 @@ function buildSnapshotFromCsv(csvText: string): LgsfSummarySnapshot {
   }
 
   for (const row of dataRows) {
-    if (subsidyIdx !== undefined && row[subsidyIdx]) {
+    if (subsidyIdx !== -1 && row[subsidyIdx]) {
       totalSubsidy += parseNumber(row[subsidyIdx]);
     }
-    if (fa2Idx !== undefined && row[fa2Idx]) {
+    if (fa2Idx !== -1 && row[fa2Idx]) {
       totalFa2 += parseNumber(row[fa2Idx]);
     }
 
     let physPct = 0;
-    if (physIdx !== undefined && row[physIdx]) {
+    if (physIdx !== -1 && row[physIdx]) {
       const rawVal = parseNumber(row[physIdx]);
       if (rawVal > 0) {
         const ratio = rawVal > 1 ? rawVal / 100 : rawVal;
@@ -201,19 +203,19 @@ function buildSnapshotFromCsv(csvText: string): LgsfSummarySnapshot {
       }
     }
 
-    if (statusIdx !== undefined && row[statusIdx]) {
+    if (statusIdx !== -1 && row[statusIdx]) {
       const st = row[statusIdx].toLowerCase();
       if (st.includes('completed')) completedProjects += 1;
       else if (st.includes('on-going') || st.includes('ongoing')) ongoingProjects += 1;
     }
 
     const progRaw =
-      progIdx !== undefined ? (row[progIdx] || '').toUpperCase() : '';
+      progIdx !== -1 ? (row[progIdx] || '').toUpperCase() : '';
     const matchedSub = SUB_PROGRAMS_CONFIG.find((sp) => sp.match(progRaw));
     if (matchedSub) {
       const st = statsByKey.get(matchedSub.key)!;
       st.projects += 1;
-      st.allocation += subsidyIdx !== undefined ? parseNumber(row[subsidyIdx]) : 0;
+      st.allocation += subsidyIdx !== -1 ? parseNumber(row[subsidyIdx]) : 0;
       if (physPct > 0) {
         st.physSum += physPct;
         st.physCount += 1;
@@ -249,7 +251,7 @@ function buildSnapshotFromCsv(csvText: string): LgsfSummarySnapshot {
       totalSubsidy > 0 ? Math.min(100, (totalFa2 / totalSubsidy) * 100) : 0,
     avgPhysicalPct,
     programs,
-    isFallback: false,
+    isLive: true,
   };
 }
 
@@ -267,59 +269,34 @@ function formatCompactCurrency(amount: number): string {
   return `₱${amount.toLocaleString('en-PH', { maximumFractionDigits: 2 })}`;
 }
 
-async function tryFetchCsv(): Promise<string | null> {
-  try {
-    const apiRes = await fetch('/api/lgsf-pulse', { cache: 'no-store' });
-    if (apiRes.ok) {
-      const text = await apiRes.text();
-      if (
-        text &&
-        text.trim().length > 0 &&
-        !text.trim().startsWith('<!DOCTYPE') &&
-        !text.trim().startsWith('<html')
-      ) {
-        return text;
-      }
-    }
-  } catch {
-    // Ignore and try direct CSV URL
-  }
-
-  try {
-    const directRes = await fetch(PULSE_CSV_URL, { cache: 'no-store' });
-    if (directRes.ok) {
-      const directText = await directRes.text();
-      if (
-        directText &&
-        directText.trim().length > 0 &&
-        !directText.trim().startsWith('<!DOCTYPE') &&
-        !directText.trim().startsWith('<html')
-      ) {
-        return directText;
-      }
-    }
-  } catch {
-    // Ignore and fall back cleanly
-  }
-
-  return null;
-}
-
 export default function HomeLgsfDashboard() {
-  const [snapshot, setSnapshot] = useState<LgsfSummarySnapshot>(
-    FALLBACK_LGSF_SNAPSHOT
-  );
+  const [snapshot, setSnapshot] = useState<LgsfSummarySnapshot>(INITIAL_SNAPSHOT);
   const [loading, setLoading] = useState<boolean>(true);
 
   const loadFromLgsfSheet = useCallback(async () => {
     setLoading(true);
     try {
-      const csvText = await tryFetchCsv();
-      if (csvText) {
-        setSnapshot(buildSnapshotFromCsv(csvText));
-      } else {
-        setSnapshot(FALLBACK_LGSF_SNAPSHOT);
+      const candidates = ['/api/lgsf-pulse', PULSE_CSV_URL];
+      for (const url of candidates) {
+        try {
+          const res = await fetch(url, { cache: 'no-store' });
+          if (!res.ok) continue;
+          const text = await res.text();
+          const trimmed = text.trim();
+          if (
+            trimmed.length > 0 &&
+            !trimmed.startsWith('<!DOCTYPE') &&
+            !trimmed.startsWith('<html') &&
+            trimmed.includes(',')
+          ) {
+            setSnapshot(buildSnapshotFromCsv(text));
+            return;
+          }
+        } catch {
+          // Try next source
+        }
       }
+      setSnapshot(INITIAL_SNAPSHOT);
     } finally {
       setLoading(false);
     }
@@ -437,7 +414,7 @@ export default function HomeLgsfDashboard() {
               {loading ? '...' : `${snapshot.avgPhysicalPct.toFixed(1)}%`}
             </span>
             <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-bold text-slate-700">
-              {loading ? 'Syncing' : snapshot.isFallback ? 'Standby' : 'Live Sheet'}
+              {loading ? 'Syncing' : snapshot.isLive ? 'Live Sheet' : 'Standby'}
             </span>
           </div>
           <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-200">
