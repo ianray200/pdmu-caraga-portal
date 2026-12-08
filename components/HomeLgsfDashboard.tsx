@@ -3,6 +3,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 
+const PULSE_CSV_URL =
+  'https://docs.google.com/spreadsheets/d/e/2PACX-1vQ8qk4T4Bt77oLrAjGYk6dLuWlG_Ychn0DZYbzpISNW_1itj8OTB1-09OxxqTryDgalIE4Qq27SQoCm/pub?gid=0&single=true&output=csv';
+
 interface LgsfProgramBreakdownItem {
   name: string;
   projects: number;
@@ -11,7 +14,7 @@ interface LgsfProgramBreakdownItem {
   href: string;
 }
 
-export interface LgsfSummarySnapshot {
+interface LgsfSummarySnapshot {
   scopeLabel: string;
   totalProjects: number;
   completedProjects: number;
@@ -21,65 +24,265 @@ export interface LgsfSummarySnapshot {
   financialUtilizationPct: number;
   avgPhysicalPct: number;
   programs: LgsfProgramBreakdownItem[];
-  isLiveData?: boolean;
 }
 
-const FALLBACK_LGSF_SNAPSHOT: LgsfSummarySnapshot = {
-  scopeLabel: 'Caraga Region XIII • LGSF Overview',
-  totalProjects: 0,
-  completedProjects: 0,
-  completionRatePct: 0,
-  totalSubsidy: 0,
-  totalFa2: 0,
-  financialUtilizationPct: 0,
-  avgPhysicalPct: 0,
-  isLiveData: false,
-  programs: [
-    {
-      name: 'SBDP',
-      projects: 0,
-      allocation: 0,
-      accomplishmentPct: 0,
-      href: '/funding-programs/sbdp',
-    },
-    {
-      name: 'FALGU',
-      projects: 0,
-      allocation: 0,
-      accomplishmentPct: 0,
-      href: '/funding-programs/falgu',
-    },
-    {
-      name: 'GEF',
-      projects: 0,
-      allocation: 0,
-      accomplishmentPct: 0,
-      href: '/funding-programs/gef',
-    },
-    {
-      name: 'SAFPB',
-      projects: 0,
-      allocation: 0,
-      accomplishmentPct: 0,
-      href: '/funding-programs/safpb',
-    },
-    {
-      name: 'G3P',
-      projects: 0,
-      allocation: 0,
-      accomplishmentPct: 0,
-      href: '/funding-programs/g3p',
-    },
-  ],
-};
+const SUB_PROGRAMS_CONFIG: Array<{
+  key: string;
+  label: string;
+  href: string;
+  match: (val: string) => boolean;
+}> = [
+  {
+    key: 'SBDP',
+    label: 'SBDP',
+    href: '/funding-programs/sbdp',
+    match: (v) => v.includes('SBDP'),
+  },
+  {
+    key: 'FALGU',
+    label: 'FALGU',
+    href: '/funding-programs/falgu',
+    match: (v) => v.includes('FALGU'),
+  },
+  {
+    key: 'GEF',
+    label: 'GEF',
+    href: '/funding-programs/gef',
+    match: (v) => v.includes('GEF'),
+  },
+  {
+    key: 'SAFPB',
+    label: 'SAFPB',
+    href: '/funding-programs/safpb',
+    match: (v) => v.includes('SAFPB'),
+  },
+  {
+    key: 'G3P',
+    label: 'G3P',
+    href: '/funding-programs/g3p',
+    match: (v) => v.includes('G3P') || v.includes('GREEN GREEN GREEN'),
+  },
+];
 
-function toNumber(val: unknown): number {
-  if (typeof val === 'number' && Number.isFinite(val)) return val;
-  if (typeof val === 'string') {
-    const cleaned = Number(val.replace(/[^0-9.-]+/g, ''));
-    return Number.isFinite(cleaned) ? cleaned : 0;
+function parseCsvRows(csvText: string): string[][] {
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let cell = '';
+  let inQuotes = false;
+
+  for (let i = 0; i < csvText.length; i++) {
+    const ch = csvText[i];
+    const next = csvText[i + 1];
+
+    if (ch === '"') {
+      if (inQuotes && next === '"') {
+        cell += '"';
+        i++;
+      } else {
+        inQuotes = !inQuotes;
+      }
+    } else if (ch === ',' && !inQuotes) {
+      row.push(cell.trim());
+      cell = '';
+    } else if ((ch === '\n' || ch === '\r') && !inQuotes) {
+      if (ch === '\r' && next === '\n') i++;
+      if (cell.length > 0 || row.length > 0) {
+        row.push(cell.trim());
+        rows.push(row);
+        row = [];
+        cell = '';
+      }
+    } else {
+      cell += ch;
+    }
   }
-  return 0;
+
+  if (cell.length > 0 || row.length > 0) {
+    row.push(cell.trim());
+    rows.push(row);
+  }
+
+  return rows;
+}
+
+function parseAmount(raw?: string): number {
+  if (!raw) return 0;
+  const cleaned = raw.replace(/[^0-9.-]+/g, '');
+  const num = Number(cleaned);
+  return Number.isFinite(num) ? num : 0;
+}
+
+function parsePercent(raw?: string): number {
+  if (!raw) return 0;
+  const cleaned = raw.replace(/[^0-9.-]+/g, '');
+  const num = Number(cleaned);
+  if (!Number.isFinite(num)) return 0;
+  // Handle decimal ratio like 0.85 -> 85% if <= 1 and string has % or decimal
+  if (num > 0 && num <= 1 && !raw.includes('%')) {
+    return num * 100;
+  }
+  return num;
+}
+
+function findHeaderIndex(
+  headers: string[],
+  candidates: string[],
+  fallback = -1
+): number {
+  const normalized = headers.map((h) => h.toLowerCase().replace(/[^a-z0-9]+/g, ' '));
+  for (const cand of candidates) {
+    const cNorm = cand.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+    const exactIdx = normalized.findIndex((h) => h.trim() === cNorm);
+    if (exactIdx !== -1) return exactIdx;
+  }
+  for (const cand of candidates) {
+    const cNorm = cand.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+    const partialIdx = normalized.findIndex((h) => h.includes(cNorm));
+    if (partialIdx !== -1) return partialIdx;
+  }
+  return fallback;
+}
+
+function buildSnapshotFromCsv(csvText: string): LgsfSummarySnapshot {
+  const parsed = parseCsvRows(csvText).filter((r) => r.some((c) => c !== ''));
+  const emptyPrograms: LgsfProgramBreakdownItem[] = SUB_PROGRAMS_CONFIG.map((sp) => ({
+    name: sp.label,
+    projects: 0,
+    allocation: 0,
+    accomplishmentPct: 0,
+    href: sp.href,
+  }));
+
+  if (parsed.length <= 1) {
+    return {
+      scopeLabel: 'Caraga Region XIII • PULSE LGSF Sheet',
+      totalProjects: 0,
+      completedProjects: 0,
+      completionRatePct: 0,
+      totalSubsidy: 0,
+      totalFa2: 0,
+      financialUtilizationPct: 0,
+      avgPhysicalPct: 0,
+      programs: emptyPrograms,
+    };
+  }
+
+  const headers = parsed[0];
+  const dataRows = parsed.slice(1);
+
+  const progIdx = findHeaderIndex(headers, [
+    'program',
+    'funding program',
+    'sub program',
+    'fund source',
+  ]);
+  const statusIdx = findHeaderIndex(headers, [
+    'status',
+    'project status',
+    'implementation status',
+  ]);
+  const subsidyIdx = findHeaderIndex(headers, [
+    'national subsidy',
+    'subsidy',
+    'allocation',
+    'project cost',
+    'budget',
+    'amount',
+  ]);
+  const fa2Idx = findHeaderIndex(headers, [
+    'fa2',
+    'financial accomplishment',
+    'disbursed',
+    'obligation',
+  ]);
+  const physIdx = findHeaderIndex(headers, [
+    'physical accomplishment',
+    'physical',
+    'accomplishment',
+    'progress',
+  ]);
+
+  let totalProjects = 0;
+  let completedProjects = 0;
+  let totalSubsidy = 0;
+  let totalFa2 = 0;
+  let physSum = 0;
+  let physCount = 0;
+
+  const statsByKey = new Map<
+    string,
+    { projects: number; allocation: number; physSum: number; physCount: number }
+  >();
+  for (const sp of SUB_PROGRAMS_CONFIG) {
+    statsByKey.set(sp.key, {
+      projects: 0,
+      allocation: 0,
+      physSum: 0,
+      physCount: 0,
+    });
+  }
+
+  for (const row of dataRows) {
+    const hasAnyValue = row.some((c) => c.trim().length > 0);
+    if (!hasAnyValue) continue;
+
+    totalProjects += 1;
+
+    const progRaw = progIdx >= 0 ? (row[progIdx] || '').toUpperCase() : '';
+    const statusRaw = statusIdx >= 0 ? (row[statusIdx] || '').toLowerCase() : '';
+    const subsidyVal = subsidyIdx >= 0 ? parseAmount(row[subsidyIdx]) : 0;
+    const fa2Val = fa2Idx >= 0 ? parseAmount(row[fa2Idx]) : 0;
+    const physVal = physIdx >= 0 ? parsePercent(row[physIdx]) : 0;
+
+    if (statusRaw.includes('complet')) {
+      completedProjects += 1;
+    }
+
+    totalSubsidy += subsidyVal;
+    totalFa2 += fa2Val;
+
+    if (physVal > 0) {
+      physSum += physVal;
+      physCount += 1;
+    }
+
+    const matchedSub = SUB_PROGRAMS_CONFIG.find((sp) => sp.match(progRaw));
+    if (matchedSub) {
+      const st = statsByKey.get(matchedSub.key)!;
+      st.projects += 1;
+      st.allocation += subsidyVal;
+      if (physVal > 0) {
+        st.physSum += physVal;
+        st.physCount += 1;
+      }
+    }
+  }
+
+  const programs: LgsfProgramBreakdownItem[] = SUB_PROGRAMS_CONFIG.map((sp) => {
+    const st = statsByKey.get(sp.key)!;
+    return {
+      name: sp.label,
+      projects: st.projects,
+      allocation: st.allocation,
+      accomplishmentPct:
+        st.physCount > 0 ? Math.min(100, st.physSum / st.physCount) : 0,
+      href: sp.href,
+    };
+  });
+
+  return {
+    scopeLabel: 'Caraga Region XIII • Live PULSE LGSF Data',
+    totalProjects,
+    completedProjects,
+    completionRatePct:
+      totalProjects > 0 ? (completedProjects / totalProjects) * 100 : 0,
+    totalSubsidy,
+    totalFa2,
+    financialUtilizationPct:
+      totalSubsidy > 0 ? Math.min(100, (totalFa2 / totalSubsidy) * 100) : 0,
+    avgPhysicalPct: physCount > 0 ? Math.min(100, physSum / physCount) : 0,
+    programs,
+  };
 }
 
 function formatCompactCurrency(amount: number): string {
@@ -96,247 +299,61 @@ function formatCompactCurrency(amount: number): string {
   return `₱${amount.toLocaleString('en-PH', { maximumFractionDigits: 2 })}`;
 }
 
-function normalizeSnapshot(raw: unknown): LgsfSummarySnapshot | null {
-  if (!raw || typeof raw !== 'object') return null;
-  const obj = raw as Record<string, unknown>;
-  const payload =
-    obj.summary && typeof obj.summary === 'object'
-      ? (obj.summary as Record<string, unknown>)
-      : obj.data && typeof obj.data === 'object'
-        ? (obj.data as Record<string, unknown>)
-        : obj;
-
-  const projectsArr = Array.isArray(obj.projects)
-    ? obj.projects
-    : Array.isArray(payload.projects)
-      ? payload.projects
-      : null;
-
-  if (projectsArr && projectsArr.length > 0) {
-    const totalProjects = projectsArr.length;
-    let completedProjects = 0;
-    let totalSubsidy = 0;
-    let totalFa2 = 0;
-    let physSum = 0;
-    let physCount = 0;
-
-    const progMap = new Map<
-      string,
-      { projects: number; allocation: number; physSum: number; physCount: number }
-    >();
-
-    for (const item of projectsArr) {
-      if (!item || typeof item !== 'object') continue;
-      const p = item as Record<string, unknown>;
-      const statusStr = String(p.status ?? p.projectStatus ?? '').toLowerCase();
-      if (statusStr.includes('complet')) {
-        completedProjects += 1;
-      }
-
-      const subsidy = toNumber(p.subsidy ?? p.allocation ?? p.nationalSubsidy ?? 0);
-      const fa2 = toNumber(p.fa2 ?? p.financialAccomplishment ?? p.disbursed ?? 0);
-      const phys = toNumber(p.physical ?? p.physicalAccomplishment ?? 0);
-
-      totalSubsidy += subsidy;
-      totalFa2 += fa2;
-      if (phys > 0) {
-        physSum += phys;
-        physCount += 1;
-      }
-
-      const rawProg = String(p.program ?? p.fundingProgram ?? 'LGSF')
-        .trim()
-        .toUpperCase();
-      const progKey = rawProg.includes('SBDP')
-        ? 'SBDP'
-        : rawProg.includes('FALGU')
-          ? 'FALGU'
-          : rawProg.includes('GEF')
-            ? 'GEF'
-            : rawProg.includes('SAFPB')
-              ? 'SAFPB'
-              : rawProg.includes('G3P')
-                ? 'G3P'
-                : rawProg || 'LGSF';
-
-      const currentProg = progMap.get(progKey) || {
-        projects: 0,
-        allocation: 0,
-        physSum: 0,
-        physCount: 0,
-      };
-      currentProg.projects += 1;
-      currentProg.allocation += subsidy;
-      if (phys > 0) {
-        currentProg.physSum += phys;
-        currentProg.physCount += 1;
-      }
-      progMap.set(progKey, currentProg);
-    }
-
-    const hrefMap: Record<string, string> = {
-      SBDP: '/funding-programs/sbdp',
-      FALGU: '/funding-programs/falgu',
-      GEF: '/funding-programs/gef',
-      SAFPB: '/funding-programs/safpb',
-      G3P: '/funding-programs/g3p',
-      LGSF: '/funding-programs/lgsf',
-    };
-
-    const programs: LgsfProgramBreakdownItem[] = Array.from(progMap.entries()).map(
-      ([name, info]) => ({
-        name,
-        projects: info.projects,
-        allocation: info.allocation,
-        accomplishmentPct:
-          info.physCount > 0 ? Math.min(100, info.physSum / info.physCount) : 0,
-        href: hrefMap[name] || '/funding-programs/lgsf',
-      })
-    );
-
-    return {
-      scopeLabel:
-        typeof payload.scopeLabel === 'string' && payload.scopeLabel
-          ? payload.scopeLabel
-          : 'Caraga Region XIII • Live LGSF Data',
-      totalProjects,
-      completedProjects,
-      completionRatePct:
-        totalProjects > 0 ? (completedProjects / totalProjects) * 100 : 0,
-      totalSubsidy,
-      totalFa2,
-      financialUtilizationPct:
-        totalSubsidy > 0 ? Math.min(100, (totalFa2 / totalSubsidy) * 100) : 0,
-      avgPhysicalPct:
-        physCount > 0 ? Math.min(100, physSum / physCount) : 0,
-      programs,
-      isLiveData: true,
-    };
-  }
-
-  const totalProjects = toNumber(
-    payload.totalProjects ?? payload.total_projects ?? payload.projectCount
-  );
-  const completedProjects = toNumber(
-    payload.completedProjects ?? payload.completed_projects ?? payload.completedCount
-  );
-  const totalSubsidy = toNumber(
-    payload.totalSubsidy ?? payload.total_subsidy ?? payload.totalAllocation
-  );
-  const totalFa2 = toNumber(
-    payload.totalFa2 ?? payload.total_fa2 ?? payload.financialAccomplishment
-  );
-  const avgPhysicalPct = toNumber(
-    payload.avgPhysicalPct ?? payload.avgPhysical ?? payload.physicalAccomplishment
-  );
-
-  const hasAnyMetric =
-    totalProjects > 0 || totalSubsidy > 0 || totalFa2 > 0 || avgPhysicalPct > 0;
-
-  if (!hasAnyMetric) return null;
-
-  const rawPrograms = Array.isArray(payload.programs)
-    ? payload.programs
-    : FALLBACK_LGSF_SNAPSHOT.programs;
-
-  const normalizedPrograms: LgsfProgramBreakdownItem[] = rawPrograms
-    .filter((item): item is Record<string, unknown> => !!item && typeof item === 'object')
-    .map((item) => {
-      const name = String(item.name ?? item.program ?? 'Program');
-      const upper = name.toUpperCase();
-      const defaultHref = upper.includes('SBDP')
-        ? '/funding-programs/sbdp'
-        : upper.includes('FALGU')
-          ? '/funding-programs/falgu'
-          : upper.includes('GEF')
-            ? '/funding-programs/gef'
-            : upper.includes('SAFPB')
-              ? '/funding-programs/safpb'
-              : upper.includes('G3P')
-                ? '/funding-programs/g3p'
-                : '/funding-programs/lgsf';
-
-      return {
-        name,
-        projects: toNumber(item.projects ?? item.count ?? item.totalProjects),
-        allocation: toNumber(item.allocation ?? item.subsidy ?? 0),
-        accomplishmentPct: Math.min(
-          100,
-          Math.max(0, toNumber(item.accomplishmentPct ?? item.physical ?? 0))
-        ),
-        href: typeof item.href === 'string' && item.href ? item.href : defaultHref,
-      };
-    });
-
-  return {
-    scopeLabel:
-      typeof payload.scopeLabel === 'string' && payload.scopeLabel
-        ? payload.scopeLabel
-        : 'Caraga Region XIII • LGSF Overview',
-    totalProjects,
-    completedProjects,
-    completionRatePct:
-      totalProjects > 0
-        ? (completedProjects / totalProjects) * 100
-        : toNumber(payload.completionRatePct),
-    totalSubsidy,
-    totalFa2,
-    financialUtilizationPct:
-      totalSubsidy > 0
-        ? Math.min(100, (totalFa2 / totalSubsidy) * 100)
-        : toNumber(payload.financialUtilizationPct),
-    avgPhysicalPct: Math.min(100, Math.max(0, avgPhysicalPct)),
-    programs: normalizedPrograms,
-    isLiveData: true,
-  };
-}
-
 export default function HomeLgsfDashboard() {
-  const [snapshot, setSnapshot] = useState<LgsfSummarySnapshot>(
-    FALLBACK_LGSF_SNAPSHOT
-  );
+  const [snapshot, setSnapshot] = useState<LgsfSummarySnapshot>({
+    scopeLabel: 'Caraga Region XIII • PULSE LGSF Sheet',
+    totalProjects: 0,
+    completedProjects: 0,
+    completionRatePct: 0,
+    totalSubsidy: 0,
+    totalFa2: 0,
+    financialUtilizationPct: 0,
+    avgPhysicalPct: 0,
+    programs: SUB_PROGRAMS_CONFIG.map((sp) => ({
+      name: sp.label,
+      projects: 0,
+      allocation: 0,
+      accomplishmentPct: 0,
+      href: sp.href,
+    })),
+  });
   const [loading, setLoading] = useState<boolean>(true);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
 
-    async function loadLgsfOverview() {
+    async function loadFromLgsfSheet() {
       setLoading(true);
-      const endpoints = ['/api/lgsf', '/api/programs/lgsf'];
-
-      for (const url of endpoints) {
-        try {
-          const res = await fetch(url, { cache: 'no-store' });
-          if (!res.ok) continue;
-          const data = await res.json();
-          const parsed = normalizeSnapshot(data);
-          if (active && parsed) {
-            setSnapshot(parsed);
-            setLoading(false);
-            return;
-          }
-        } catch {
-          // Try next endpoint or fallback cleanly
+      setErrorMsg(null);
+      try {
+        const res = await fetch(PULSE_CSV_URL, { cache: 'no-store' });
+        if (!res.ok) {
+          throw new Error('Dili ma-fetch ang LGSF PULSE sheet.');
         }
-      }
-
-      if (active) {
-        setLoading(false);
+        const csvText = await res.text();
+        if (!active) return;
+        const computed = buildSnapshotFromCsv(csvText);
+        setSnapshot(computed);
+      } catch (err) {
+        if (!active) return;
+        setErrorMsg(
+          err instanceof Error ? err.message : 'Error sa pag-load sa LGSF data.'
+        );
+      } finally {
+        if (active) setLoading(false);
       }
     }
 
-    loadLgsfOverview();
+    loadFromLgsfSheet();
     return () => {
       active = false;
     };
   }, []);
 
-  const maxProgramAllocation = useMemo(() => {
-    const maxVal = Math.max(
-      ...snapshot.programs.map((p) => p.allocation || p.projects || 0),
-      1
-    );
-    return maxVal;
+  const maxProgramBasis = useMemo(() => {
+    const vals = snapshot.programs.map((p) => p.allocation || p.projects || 0);
+    return Math.max(...vals, 1);
   }, [snapshot.programs]);
 
   return (
@@ -351,7 +368,9 @@ export default function HomeLgsfDashboard() {
           <h2 className="mt-2 text-lg sm:text-2xl font-black tracking-tight text-[#061534]">
             LGSF Regional Snapshot
           </h2>
-          <p className="text-xs text-slate-500 mt-0.5">{snapshot.scopeLabel}</p>
+          <p className="text-xs text-slate-500 mt-0.5">
+            {errorMsg ? errorMsg : snapshot.scopeLabel}
+          </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
@@ -373,7 +392,7 @@ export default function HomeLgsfDashboard() {
           </div>
           <div className="mt-2 flex items-baseline justify-between gap-2">
             <span className="text-2xl sm:text-3xl font-black text-[#061534]">
-              {loading ? '—' : snapshot.totalProjects.toLocaleString('en-PH')}
+              {loading ? '...' : snapshot.totalProjects.toLocaleString('en-PH')}
             </span>
             <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-[11px] font-bold text-blue-900">
               LGSF Hub
@@ -390,7 +409,7 @@ export default function HomeLgsfDashboard() {
           </div>
           <div className="mt-2 flex items-baseline justify-between gap-2">
             <span className="text-2xl sm:text-3xl font-black text-emerald-700">
-              {loading ? '—' : snapshot.completedProjects.toLocaleString('en-PH')}
+              {loading ? '...' : snapshot.completedProjects.toLocaleString('en-PH')}
             </span>
             <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800">
               {loading ? '0%' : `${snapshot.completionRatePct.toFixed(1)}%`}
@@ -410,10 +429,10 @@ export default function HomeLgsfDashboard() {
           </div>
           <div className="mt-2 flex items-baseline justify-between gap-2">
             <span className="text-2xl sm:text-3xl font-black text-[#061534]">
-              {loading ? '—' : formatCompactCurrency(snapshot.totalSubsidy)}
+              {loading ? '...' : formatCompactCurrency(snapshot.totalSubsidy)}
             </span>
             <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-bold text-amber-950">
-              FA2: {loading ? '—' : formatCompactCurrency(snapshot.totalFa2)}
+              FA2: {loading ? '...' : formatCompactCurrency(snapshot.totalFa2)}
             </span>
           </div>
           <p className="mt-2 text-xs text-slate-500">
@@ -430,10 +449,10 @@ export default function HomeLgsfDashboard() {
           </div>
           <div className="mt-2 flex items-baseline justify-between gap-2">
             <span className="text-2xl sm:text-3xl font-black text-amber-600">
-              {loading ? '—' : `${snapshot.avgPhysicalPct.toFixed(1)}%`}
+              {loading ? '...' : `${snapshot.avgPhysicalPct.toFixed(1)}%`}
             </span>
             <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-bold text-slate-700">
-              {snapshot.isLiveData ? 'Synced' : 'Ready'}
+              {loading ? 'Syncing' : 'Live Sheet'}
             </span>
           </div>
           <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-200">
@@ -461,10 +480,10 @@ export default function HomeLgsfDashboard() {
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
           {snapshot.programs.map((prog) => {
-            const metricBasis = prog.allocation > 0 ? prog.allocation : prog.projects;
+            const basis = prog.allocation > 0 ? prog.allocation : prog.projects;
             const widthPct = Math.min(
               100,
-              Math.max(8, (metricBasis / maxProgramAllocation) * 100)
+              Math.max(8, (basis / maxProgramBasis) * 100)
             );
 
             return (
