@@ -290,28 +290,43 @@ export default function HomeLgsfDashboard() {
 
   const loadFromLgsfSheet = useCallback(() => {
     setLoading(true);
-    fetch(PULSE_CSV_URL, { cache: 'no-store' })
-      .then((res) => {
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        return res.text();
-      })
-      .then((text) => {
-        const parsed = parseCsv(text).filter((r) => r.some((cell) => cell !== ''));
-        const nextSnap = buildSnapshotFromRows(parsed);
-        setSnapshot(nextSnap);
-        setStatusNote(
-          nextSnap.isLive
-            ? 'Caraga Region XIII • Live PULSE LGSF Data'
-            : `No data rows parsed (${parsed.length} rows)`
-        );
-      })
-      .catch((err: Error) => {
-        setSnapshot(INITIAL_SNAPSHOT);
-        setStatusNote(`Fetch error: ${err.message}`);
-      })
-      .finally(() => {
-        setLoading(false);
-      });
+    const endpoints = ['/api/pulse', '/api/lgsf-pulse', PULSE_CSV_URL];
+
+    (async () => {
+      for (const url of endpoints) {
+        try {
+          const res = await fetch(url, { cache: 'no-store' });
+          if (!res.ok) continue;
+          const text = await res.text();
+          const trimmed = text.trim();
+          if (
+            trimmed.length > 0 &&
+            !trimmed.startsWith('<!DOCTYPE') &&
+            !trimmed.startsWith('<html') &&
+            trimmed.includes(',')
+          ) {
+            const parsed = parseCsv(text).filter((r) =>
+              r.some((cell) => cell !== '')
+            );
+            const nextSnap = buildSnapshotFromRows(parsed);
+            if (nextSnap.isLive) {
+              setSnapshot(nextSnap);
+              setStatusNote('Caraga Region XIII • Live PULSE LGSF Data');
+              setLoading(false);
+              return;
+            }
+          }
+        } catch {
+          // Try next endpoint
+        }
+      }
+
+      setSnapshot(INITIAL_SNAPSHOT);
+      setStatusNote(
+        'Caraga Region XIII • Published CSV 404 (Check Google Sheet Publish to Web)'
+      );
+      setLoading(false);
+    })();
   }, []);
 
   useEffect(() => {
