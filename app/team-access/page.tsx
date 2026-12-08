@@ -85,6 +85,14 @@ const FOCAL_ACCOUNTS: FocalAccount[] = [
   },
 ];
 
+const DILG_LOGO_CANDIDATES = [
+  '/dilg-logo.png',
+  '/dilg-caraga-logo.png',
+  '/dilg.png',
+  '/dilg-logo.jpg',
+  '/dilg-caraga.png',
+];
+
 function parseCsvRows(csvText: string): string[][] {
   const rows: string[][] = [];
   let currentRow: string[] = [];
@@ -227,7 +235,9 @@ export default function TeamAccessPage() {
   const [showExecutiveBrief, setShowExecutiveBrief] = useState<boolean>(false);
   const [copiedSummary, setCopiedSummary] = useState<boolean>(false);
   const [generatedDateStr, setGeneratedDateStr] = useState<string>('');
-  const [logoLoadError, setLogoLoadError] = useState<boolean>(false);
+  const [logoCandidateIdx, setLogoCandidateIdx] = useState<number>(0);
+
+  const currentLogoSrc = DILG_LOGO_CANDIDATES[logoCandidateIdx] || null;
 
   useEffect(() => {
     setGeneratedDateStr(
@@ -925,6 +935,11 @@ export default function TeamAccessPage() {
             box-shadow: none !important;
             border: none !important;
           }
+          .print-logo {
+            display: block !important;
+            opacity: 1 !important;
+            visibility: visible !important;
+          }
         }
       `}</style>
 
@@ -979,11 +994,11 @@ export default function TeamAccessPage() {
         {/* Hero Header */}
         <div className="no-print w-full bg-[#061534] text-white rounded-2xl p-6 sm:p-7 border-b-4 border-amber-500 shadow-md mb-6 flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-start gap-4">
-            {!logoLoadError && (
+            {currentLogoSrc && (
               <img
-                src="/dilg-logo.png"
+                src={currentLogoSrc}
                 alt="DILG Caraga Logo"
-                onError={() => setLogoLoadError(true)}
+                onError={() => setLogoCandidateIdx((prev) => prev + 1)}
                 className="hidden sm:block h-12 w-12 rounded-xl border border-amber-400/40 bg-white/10 object-contain p-1 shrink-0"
               />
             )}
@@ -1386,13 +1401,18 @@ export default function TeamAccessPage() {
               <section className="rounded-2xl border border-slate-300 bg-white p-6 sm:p-8 shadow-md print-only-container space-y-6">
                 <div className="flex flex-wrap items-start justify-between gap-4 border-b-2 border-[#061534] pb-5">
                   <div className="flex items-start gap-4">
-                    {!logoLoadError && (
+                    {currentLogoSrc ? (
                       <img
-                        src="/dilg-logo.png"
-                        alt="DILG Logo"
-                        onError={() => setLogoLoadError(true)}
-                        className="h-16 w-16 rounded-xl border border-slate-200 bg-white object-contain p-1 shrink-0"
+                        src={currentLogoSrc}
+                        alt="DILG Caraga Logo"
+                        onError={() => setLogoCandidateIdx((prev) => prev + 1)}
+                        className="print-logo h-16 w-16 rounded-xl border border-slate-200 bg-white object-contain p-1 shrink-0"
                       />
+                    ) : (
+                      <div className="print-logo flex h-16 w-16 shrink-0 flex-col items-center justify-center rounded-xl border-2 border-[#061534] bg-[#061534] text-center text-amber-300">
+                        <span className="text-xs font-black tracking-wider">DILG</span>
+                        <span className="text-[9px] font-bold uppercase text-white">Caraga</span>
+                      </div>
                     )}
                     <div>
                       <p className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
