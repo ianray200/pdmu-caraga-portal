@@ -16,7 +16,6 @@ export interface ActivityPost {
 
 const STORAGE_KEY = 'pdmu_recent_activities_v1';
 const ADMIN_TEMP_PASSCODE = 'PDMU-ADMIN-2026';
-const MAX_PHOTO_SIZE = 4 * 1024 * 1024; // 4 MB per photo
 
 function normalizePhotoUrl(rawUrl?: string): string {
   if (!rawUrl || typeof rawUrl !== 'string') return '';
@@ -39,11 +38,12 @@ function normalizePhotoUrl(rawUrl?: string): string {
 }
 
 function getPostPhotos(post: ActivityPost): string[] {
-  const list = Array.isArray(post.photos) && post.photos.length > 0
-    ? post.photos
-    : post.imageUrl
-      ? [post.imageUrl]
-      : [];
+  const list =
+    Array.isArray(post.photos) && post.photos.length > 0
+      ? post.photos
+      : post.imageUrl
+        ? [post.imageUrl]
+        : [];
 
   return list
     .map((url) => normalizePhotoUrl(url))
@@ -72,14 +72,80 @@ function validateImageFiles(
       onError(`"${file.name}" is not a valid image file (JPG, PNG, WEBP).`);
       return [];
     }
-    if (file.size > MAX_PHOTO_SIZE) {
-      onError(`"${file.name}" exceeds 4 MB. Please choose a smaller image.`);
-      return [];
-    }
     validFiles.push(file);
   }
 
   return validFiles;
+}
+
+async function prepareFileForUpload(file: File): Promise<File> {
+  if (typeof window === 'undefined' || !file.type.startsWith('image/')) {
+    return file;
+  }
+
+  // Only compress if larger than 3 MB to avoid Vercel 413 payload limits
+  if (file.size <= 3 * 1024 * 1024) {
+    return file;
+  }
+
+  return new Promise<File>((resolve) => {
+    const img = new Image();
+    const objectUrl = URL.createObjectURL(file);
+
+    img.onload = () => {
+      try {
+        const maxDim = 1920;
+        let { width, height } = img;
+        if (width > maxDim || height > maxDim) {
+          if (width >= height) {
+            height = Math.round((height * maxDim) / width);
+            width = maxDim;
+          } else {
+            width = Math.round((width * maxDim) / height);
+            height = maxDim;
+          }
+        }
+
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          URL.revokeObjectURL(objectUrl);
+          resolve(file);
+          return;
+        }
+
+        ctx.drawImage(img, 0, 0, width, height);
+        canvas.toBlob(
+          (blob) => {
+            URL.revokeObjectURL(objectUrl);
+            if (!blob) {
+              resolve(file);
+              return;
+            }
+            const compressed = new File([blob], file.name, {
+              type: 'image/jpeg',
+              lastModified: Date.now(),
+            });
+            resolve(compressed.size < file.size ? compressed : file);
+          },
+          'image/jpeg',
+          0.82
+        );
+      } catch {
+        URL.revokeObjectURL(objectUrl);
+        resolve(file);
+      }
+    };
+
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      resolve(file);
+    };
+
+    img.src = objectUrl;
+  });
 }
 
 function createLocalPreviews(files: File[]): string[] {
@@ -89,7 +155,8 @@ function createLocalPreviews(files: File[]): string[] {
 async function uploadFilesToR2(files: File[]): Promise<string[]> {
   const uploadedUrls: string[] = [];
 
-  for (const file of files) {
+  for (const originalFile of files) {
+    const file = await prepareFileForUpload(originalFile);
     const formData = new FormData();
     formData.append('file', file);
     formData.append('files', file);
@@ -112,7 +179,7 @@ async function uploadFilesToR2(files: File[]): Promise<string[]> {
         typeof data?.error === 'string' && data.error.trim().length > 0
           ? data.error
           : res.status === 413
-            ? `"${file.name}" is too large for upload (413). Try a smaller photo.`
+            ? `"${originalFile.name}" exceeded server upload limit (413).`
             : rawText.trim() || `HTTP ${res.status} from /api/upload`;
       throw new Error(serverError);
     }
@@ -128,7 +195,9 @@ async function uploadFilesToR2(files: File[]): Promise<string[]> {
         uploadedUrls.push(cleanedUrl);
       }
     } else {
-      throw new Error(`Upload succeeded for "${file.name}" but no URL was returned.`);
+      throw new Error(
+        `Upload succeeded for "${originalFile.name}" but no URL was returned.`
+      );
     }
   }
 
@@ -585,7 +654,7 @@ export default function AdminActivitiesPage() {
 
                 <div>
                   <label className="mb-2 block text-sm font-medium text-slate-700">
-                    Photos (Max 4 MB each)
+                    Photos
                   </label>
                   <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800">
                     <span>{uploadingNew ? 'Uploading...' : '+ Choose Photos'}</span>
