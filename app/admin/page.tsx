@@ -19,13 +19,20 @@ export interface IssueConcernItem {
   name?: string;
   email?: string;
   lguOrOffice?: string;
+  lgu_or_office?: string;
   lgu?: string;
   category?: string;
   priority?: string;
   status?: string;
   message?: string;
+  photos?: string[];
+  photoUrls?: string[];
+  photo_urls?: string[];
+  attachments?: string[];
   createdAt?: string;
+  created_at?: string;
   submittedAt?: string;
+  submitted_at?: string;
 }
 
 const STORAGE_KEY = 'pdmu_recent_activities_v1';
@@ -43,9 +50,6 @@ function normalizePhotoUrl(rawUrl?: string): string {
   const cleaned = (match ? match[0] : trimmed)
     .replace(/^["'`]+|["'`]+$/g, '')
     .trim();
-  if (/^https?:\/\//i.test(cleaned)) {
-    return cleaned;
-  }
   return cleaned;
 }
 
@@ -60,6 +64,39 @@ function getPostPhotos(post: ActivityPost): string[] {
   return list
     .map((url) => normalizePhotoUrl(url))
     .filter((url) => url.length > 0);
+}
+
+function getIssuePhotos(item: IssueConcernItem): string[] {
+  const candidates = [
+    item.photos,
+    item.photo_urls,
+    item.photoUrls,
+    item.attachments,
+  ];
+
+  const merged: string[] = [];
+  for (const list of candidates) {
+    if (Array.isArray(list)) {
+      for (const raw of list) {
+        if (typeof raw === 'string') {
+          const clean = normalizePhotoUrl(raw);
+          if (clean && !merged.includes(clean)) {
+            merged.push(clean);
+          }
+        } else if (raw && typeof raw === 'object') {
+          const obj = raw as { url?: string; photo_url?: string; photoUrl?: string };
+          const clean = normalizePhotoUrl(
+            obj.photo_url || obj.photoUrl || obj.url || ''
+          );
+          if (clean && !merged.includes(clean)) {
+            merged.push(clean);
+          }
+        }
+      }
+    }
+  }
+
+  return merged;
 }
 
 function formatDisplayDate(rawDate?: string): string {
@@ -680,6 +717,7 @@ export default function AdminPortalPage() {
       item.name,
       item.email,
       item.lguOrOffice,
+      item.lgu_or_office,
       item.lgu,
       item.category,
       item.priority,
@@ -691,10 +729,13 @@ export default function AdminPortalPage() {
       .includes(normalizedQuery);
   });
 
-  const totalPhotosCount = posts.reduce(
-    (sum, p) => sum + getPostPhotos(p).length,
+  const totalIssuePhotosCount = issues.reduce(
+    (sum, item) => sum + getIssuePhotos(item).length,
     0
   );
+  const totalPhotosCount =
+    posts.reduce((sum, p) => sum + getPostPhotos(p).length, 0) +
+    totalIssuePhotosCount;
 
   return (
     <div className="min-h-screen bg-slate-100 text-slate-900">
@@ -1280,11 +1321,16 @@ export default function AdminPortalPage() {
                       {filteredIssues.map((item) => {
                         const lguLabel =
                           item.lguOrOffice ||
+                          item.lgu_or_office ||
                           item.lgu ||
                           'DILG Caraga / LGU Stakeholder';
                         const submittedDate = formatDisplayDate(
-                          item.submittedAt || item.createdAt
+                          item.submittedAt ||
+                            item.submitted_at ||
+                            item.createdAt ||
+                            item.created_at
                         );
+                        const issuePhotos = getIssuePhotos(item);
 
                         return (
                           <article
@@ -1337,6 +1383,32 @@ export default function AdminPortalPage() {
                               <p className="mt-3 whitespace-pre-line rounded-xl border border-slate-200/80 bg-white p-3.5 text-sm leading-relaxed text-slate-700">
                                 {item.message}
                               </p>
+                            )}
+
+                            {issuePhotos.length > 0 && (
+                              <div className="mt-3">
+                                <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                                  Attached Photos ({issuePhotos.length})
+                                </p>
+                                <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+                                  {issuePhotos.map((photoUrl, idx) => (
+                                    <a
+                                      key={`${photoUrl}-${idx}`}
+                                      href={photoUrl}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      title="Click to view full photo"
+                                      className="group relative overflow-hidden rounded-xl border border-slate-200 bg-white"
+                                    >
+                                      <img
+                                        src={photoUrl}
+                                        alt={`Concern attachment ${idx + 1}`}
+                                        className="h-28 w-full object-cover transition duration-200 group-hover:scale-105"
+                                      />
+                                    </a>
+                                  ))}
+                                </div>
+                              </div>
                             )}
                           </article>
                         );
@@ -1401,25 +1473,39 @@ export default function AdminPortalPage() {
                       No concern messages yet.
                     </p>
                   ) : (
-                    issues.slice(0, 4).map((msgItem) => (
-                      <div
-                        key={msgItem.id}
-                        onClick={() => setActiveTab('inbox')}
-                        className="cursor-pointer rounded-2xl border border-slate-100 bg-slate-50/70 p-3 transition hover:border-amber-400/50 hover:bg-amber-50/40"
-                      >
-                        <p className="truncate text-xs font-bold text-[#061534]">
-                          {msgItem.name || 'Stakeholder'}
-                        </p>
-                        <p className="truncate text-[11px] font-medium text-amber-700">
-                          {msgItem.lguOrOffice || msgItem.lgu || msgItem.category || 'Concern'}
-                        </p>
-                        {msgItem.message && (
-                          <p className="mt-1 line-clamp-2 text-[11px] text-slate-600">
-                            {msgItem.message}
+                    issues.slice(0, 4).map((msgItem) => {
+                      const itemPhotos = getIssuePhotos(msgItem);
+                      return (
+                        <div
+                          key={msgItem.id}
+                          onClick={() => setActiveTab('inbox')}
+                          className="cursor-pointer rounded-2xl border border-slate-100 bg-slate-50/70 p-3 transition hover:border-amber-400/50 hover:bg-amber-50/40"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <p className="truncate text-xs font-bold text-[#061534]">
+                              {msgItem.name || 'Stakeholder'}
+                            </p>
+                            {itemPhotos.length > 0 && (
+                              <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900">
+                                {itemPhotos.length} photo(s)
+                              </span>
+                            )}
+                          </div>
+                          <p className="truncate text-[11px] font-medium text-amber-700">
+                            {msgItem.lguOrOffice ||
+                              msgItem.lgu_or_office ||
+                              msgItem.lgu ||
+                              msgItem.category ||
+                              'Concern'}
                           </p>
-                        )}
-                      </div>
-                    ))
+                          {msgItem.message && (
+                            <p className="mt-1 line-clamp-2 text-[11px] text-slate-600">
+                              {msgItem.message}
+                            </p>
+                          )}
+                        </div>
+                      );
+                    })
                   )}
                 </div>
               </div>
