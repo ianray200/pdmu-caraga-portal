@@ -6,31 +6,36 @@ export interface HeroSlideItem {
   id: string;
   src: string;
   alt: string;
-  tag: string;
-  title: string;
-  caption?: string;
 }
 
 const SUPABASE_PHOTOS_BASE =
   'https://htkglufoolcyypwfgetz.supabase.co/storage/v1/object/public/activities/photos';
 
-// Ilisi o idugang dinhi ang mga exact filenames gikan sa imong Supabase activities/photos folder
 const DEFAULT_HERO_SLIDES: HeroSlideItem[] = [
   {
     id: 'slide-1',
-    src: `${SUPABASE_PHOTOS_BASE}/IMG_0141.JPG`,
+    src: `${SUPABASE_PHOTOS_BASE}/6ba835ba-7363-4ba9-8f2a-8d5a5f7368fd.jpeg`,
     alt: 'DILG Caraga PDMU Field Photo 1',
-    tag: 'Caraga Region XIII',
-    title: 'Field Documentation & Monitoring',
-    caption: 'On-site validation and LGU project updates across Caraga.',
   },
   {
     id: 'slide-2',
-    src: `${SUPABASE_PHOTOS_BASE}/IMG_0346.JPG`,
+    src: `${SUPABASE_PHOTOS_BASE}/6db5f83c-0c58-4d89-9028-8bfffbc2727f.jpeg`,
     alt: 'DILG Caraga PDMU Field Photo 2',
-    tag: 'PDMU Caraga',
-    title: 'LGU Project Implementation',
-    caption: 'Supporting local government units in community development.',
+  },
+  {
+    id: 'slide-3',
+    src: `${SUPABASE_PHOTOS_BASE}/IMG_0141.JPG`,
+    alt: 'DILG Caraga PDMU Field Photo 3',
+  },
+  {
+    id: 'slide-4',
+    src: `${SUPABASE_PHOTOS_BASE}/IMG_0346.JPG`,
+    alt: 'DILG Caraga PDMU Field Photo 4',
+  },
+  {
+    id: 'slide-5',
+    src: `${SUPABASE_PHOTOS_BASE}/Messenger_creation_873EAF60-995C-4ACC-97D6-33D215F74888.jpeg`,
+    alt: 'DILG Caraga PDMU Field Photo 5',
   },
 ];
 
@@ -79,7 +84,7 @@ export default function HeroLandscapeSlideshow({
       onMouseLeave={() => setIsPaused(false)}
       className="group relative w-full rounded-2xl border border-amber-400/25 bg-[#091c45]/90 p-2.5 shadow-[0_22px_50px_rgba(2,8,24,0.65)] backdrop-blur-md transition-transform duration-500 hover:-translate-y-1"
     >
-      {/* Landscape Frame (16:10) */}
+      {/* Clean Landscape Frame (16:10, no text overlay on photo) */}
       <div className="relative aspect-[16/10] w-full overflow-hidden rounded-xl border border-white/10 bg-[#051029]">
         {!isBroken ? (
           <img
@@ -98,59 +103,13 @@ export default function HeroLandscapeSlideshow({
         ) : (
           <div
             key={`${current.id}-fallback-${activeIndex}`}
-            className="flex h-full w-full flex-col justify-between bg-gradient-to-br from-[#0a1f4d] via-[#071638] to-[#040c1f] p-5 text-white transition-opacity duration-500"
+            className="flex h-full w-full flex-col items-center justify-center bg-gradient-to-br from-[#0a1f4d] via-[#071638] to-[#040c1f] p-5 text-center text-white"
           >
-            <div className="flex items-center justify-between gap-2">
-              <span className="rounded-full border border-amber-400/40 bg-amber-500/15 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-amber-300">
-                {current.tag}
-              </span>
-              <span className="rounded-full bg-white/10 px-2.5 py-0.5 text-[10px] font-semibold text-slate-200">
-                Landscape View (16:10)
-              </span>
-            </div>
-
-            <div className="my-auto text-center px-3">
-              <p className="text-sm sm:text-base font-black text-white">
-                {current.title}
-              </p>
-              <p className="mt-1 text-[11px] text-slate-300 break-all">
-                {current.src}
-              </p>
-            </div>
-
-            <div className="text-[10px] text-amber-200/80 flex items-center justify-between">
-              <span>{isPaused ? 'Paused' : 'Auto Slideshow Active'}</span>
-              <span>
-                {activeIndex + 1} / {total}
-              </span>
-            </div>
+            <p className="text-xs font-semibold text-slate-300 break-all">
+              {current.src}
+            </p>
           </div>
         )}
-
-        {/* Bottom Gradient Overlay with Caption */}
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#030b1d]/95 via-[#030b1d]/65 to-transparent p-4 pt-10">
-          <div className="flex items-end justify-between gap-3">
-            <div className="min-w-0">
-              <span className="inline-block rounded-full bg-amber-400/95 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-slate-950">
-                {current.tag}
-              </span>
-              <h3 className="mt-1.5 text-sm sm:text-base font-black text-white leading-tight truncate">
-                {current.title}
-              </h3>
-              {current.caption && (
-                <p className="mt-0.5 text-[11px] sm:text-xs text-slate-200 line-clamp-1">
-                  {current.caption}
-                </p>
-              )}
-            </div>
-
-            {total > 1 && (
-              <span className="shrink-0 rounded-full bg-black/55 px-2.5 py-1 text-[10px] font-bold text-amber-300 border border-white/15">
-                {activeIndex + 1} / {total}
-              </span>
-            )}
-          </div>
-        </div>
 
         {/* Next & Prev Buttons */}
         {total > 1 && (
@@ -176,7 +135,7 @@ export default function HeroLandscapeSlideshow({
         )}
       </div>
 
-      {/* Bottom Bar: Slide Indicators + Auto/Pause Toggle */}
+      {/* Bottom Bar: Slide Indicators + Counter + Auto/Pause Toggle */}
       {total > 1 && (
         <div className="mt-2.5 flex items-center justify-between px-1.5">
           <div className="flex items-center gap-1.5">
@@ -200,13 +159,18 @@ export default function HeroLandscapeSlideshow({
             })}
           </div>
 
-          <button
-            type="button"
-            onClick={() => setIsPaused((p) => !p)}
-            className="cursor-pointer text-[10px] font-bold uppercase tracking-wider text-slate-300 hover:text-amber-300 transition"
-          >
-            {isPaused ? 'Resume Auto' : 'Auto Playing'}
-          </button>
+          <div className="flex items-center gap-3">
+            <span className="text-[10px] font-bold text-amber-300">
+              {activeIndex + 1} / {total}
+            </span>
+            <button
+              type="button"
+              onClick={() => setIsPaused((p) => !p)}
+              className="cursor-pointer text-[10px] font-bold uppercase tracking-wider text-slate-300 hover:text-amber-300 transition"
+            >
+              {isPaused ? 'Resume Auto' : 'Auto Playing'}
+            </button>
+          </div>
         </div>
       )}
 
