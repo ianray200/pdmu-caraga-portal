@@ -451,39 +451,43 @@ export default function Home() {
       {/* Hero Section */}
       <section className="relative bg-gradient-to-br from-slate-950 via-blue-950 to-blue-900 text-white py-14 sm:py-16 px-4 sm:px-6 lg:px-8 overflow-hidden">
         <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="bg-blue-950/85 border border-blue-700/50 rounded-2xl p-7 sm:p-10 shadow-2xl max-w-2xl border-b-4 border-b-amber-500">
-            <div className="inline-flex items-center gap-2 bg-blue-900/90 border border-amber-400/40 text-amber-300 text-xs font-semibold uppercase tracking-wider px-3 py-1 rounded-full mb-4">
-              <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse" />
-              <span>DILG CARAGA • OFFICIAL PORTAL</span>
-            </div>
+          <div className="pdmu-moving-border max-w-2xl">
+            <div className="pdmu-moving-border-inner bg-blue-950/95 border border-blue-700/40 p-7 sm:p-10 border-b-4 border-b-amber-500">
+              <div className="inline-flex items-center gap-2 bg-blue-900/90 border border-amber-400/40 text-amber-300 text-xs font-semibold uppercase tracking-wider px-3 py-1 rounded-full mb-4">
+                <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse" />
+                <span>DILG CARAGA • OFFICIAL PORTAL</span>
+              </div>
 
-            <div className="flex flex-wrap items-center gap-3 mb-2">
-              <h1 className="text-4xl sm:text-6xl font-extrabold tracking-tight">PDMU</h1>
-              <span className="bg-amber-500 text-slate-950 text-base sm:text-xl font-extrabold px-3 py-1 rounded-lg uppercase tracking-wider">
-                WEB PORTAL
-              </span>
-            </div>
+              <div className="flex flex-wrap items-center gap-3 mb-2">
+                <h1 className="pdmu-title-glow text-4xl sm:text-6xl font-extrabold tracking-tight">
+                  PDMU
+                </h1>
+                <span className="bg-amber-500 text-slate-950 text-base sm:text-xl font-extrabold px-3 py-1 rounded-lg uppercase tracking-wider">
+                  WEB PORTAL
+                </span>
+              </div>
 
-            <p className="text-base sm:text-lg font-medium text-slate-200 mt-2">
-              Project Development and Management Unit
-            </p>
-            <p className="text-xs font-semibold uppercase tracking-wider text-amber-200/80 mt-1">
-              CARAGA REGION (REGION XIII)
-            </p>
+              <p className="text-base sm:text-lg font-medium text-slate-200 mt-2">
+                Project Development and Management Unit
+              </p>
+              <p className="text-xs font-semibold uppercase tracking-wider text-amber-200/80 mt-1">
+                CARAGA REGION (REGION XIII)
+              </p>
 
-            <div className="mt-6 flex flex-wrap gap-3">
-              <Link
-                href="/funding-programs/lgsf"
-                className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs px-4 py-2.5 rounded-xl transition shadow"
-              >
-                Open LGSF Dashboard →
-              </Link>
-              <Link
-                href="/virtual-office"
-                className="bg-blue-900/80 hover:bg-blue-800 text-white border border-blue-600/50 font-semibold text-xs px-4 py-2.5 rounded-xl transition"
-              >
-                PDMU Virtual Office
-              </Link>
+              <div className="mt-6 flex flex-wrap gap-3">
+                <Link
+                  href="/funding-programs/lgsf"
+                  className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs px-4 py-2.5 rounded-xl transition shadow"
+                >
+                  Open LGSF Dashboard →
+                </Link>
+                <Link
+                  href="/virtual-office"
+                  className="bg-blue-900/80 hover:bg-blue-800 text-white border border-blue-600/50 font-semibold text-xs px-4 py-2.5 rounded-xl transition"
+                >
+                  PDMU Virtual Office
+                </Link>
+              </div>
             </div>
           </div>
         </div>
