@@ -24,3 +24,55 @@ body {
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
 }
+
+@keyframes pdmuBorderSpin {
+  from {
+    transform: translate(-50%, -50%) rotate(0deg);
+  }
+  to {
+    transform: translate(-50%, -50%) rotate(360deg);
+  }
+}
+
+.pdmu-moving-border {
+  position: relative;
+  border-radius: 1rem;
+  padding: 2px;
+  overflow: hidden;
+  background: rgba(30, 58, 138, 0.45);
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.55);
+}
+
+.pdmu-moving-border::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 240%;
+  height: 240%;
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg 285deg,
+    rgba(251, 191, 36, 0.25) 305deg,
+    rgba(251, 191, 36, 0.95) 330deg,
+    rgba(255, 255, 255, 0.95) 342deg,
+    rgba(245, 158, 11, 0.85) 352deg,
+    transparent 360deg
+  );
+  animation: pdmuBorderSpin 5s linear infinite;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.pdmu-moving-border-inner {
+  position: relative;
+  z-index: 1;
+  border-radius: calc(1rem - 2px);
+}
+
+.pdmu-title-glow {
+  color: #ffffff;
+  text-shadow:
+    0 0 14px rgba(251, 191, 36, 0.45),
+    0 2px 10px rgba(0, 0, 0, 0.65);
+}
