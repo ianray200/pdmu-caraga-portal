@@ -86,42 +86,42 @@ const INITIAL_SNAPSHOT: LgsfSummarySnapshot = {
   })),
 };
 
-function parseCsvRows(csvText: string): string[][] {
+function parseCsv(csvText: string): string[][] {
   const rows: string[][] = [];
-  let row: string[] = [];
-  let cell = '';
+  let currentRow: string[] = [];
+  let currentCell = '';
   let inQuotes = false;
 
   for (let i = 0; i < csvText.length; i++) {
-    const ch = csvText[i];
-    const next = csvText[i + 1];
+    const char = csvText[i];
+    const nextChar = csvText[i + 1];
 
-    if (ch === '"') {
-      if (inQuotes && next === '"') {
-        cell += '"';
+    if (char === '"') {
+      if (inQuotes && nextChar === '"') {
+        currentCell += '"';
         i++;
       } else {
         inQuotes = !inQuotes;
       }
-    } else if (ch === ',' && !inQuotes) {
-      row.push(cell.trim());
-      cell = '';
-    } else if ((ch === '\n' || ch === '\r') && !inQuotes) {
-      if (ch === '\r' && next === '\n') i++;
-      if (cell.length > 0 || row.length > 0) {
-        row.push(cell.trim());
-        rows.push(row);
-        row = [];
-        cell = '';
+    } else if (char === ',' && !inQuotes) {
+      currentRow.push(currentCell.trim());
+      currentCell = '';
+    } else if ((char === '\n' || char === '\r') && !inQuotes) {
+      if (char === '\r' && nextChar === '\n') i++;
+      if (currentCell.length > 0 || currentRow.length > 0) {
+        currentRow.push(currentCell.trim());
+        rows.push(currentRow);
+        currentRow = [];
+        currentCell = '';
       }
     } else {
-      cell += ch;
+      currentCell += char;
     }
   }
 
-  if (cell.length > 0 || row.length > 0) {
-    row.push(cell.trim());
-    rows.push(row);
+  if (currentCell.length > 0 || currentRow.length > 0) {
+    currentRow.push(currentCell.trim());
+    rows.push(currentRow);
   }
 
   return rows;
@@ -133,17 +133,7 @@ function parseNumber(raw?: string): number {
   return Number.isFinite(num) ? num : 0;
 }
 
-function findColumn(headers: string[], candidates: string[]): number {
-  const normalizedHeaders = headers.map((h) => h.trim().toLowerCase());
-  for (const cand of candidates) {
-    const idx = normalizedHeaders.indexOf(cand.trim().toLowerCase());
-    if (idx !== -1) return idx;
-  }
-  return -1;
-}
-
-function buildSnapshotFromCsv(csvText: string): LgsfSummarySnapshot {
-  const parsed = parseCsvRows(csvText).filter((r) => r.some((c) => c !== ''));
+function buildSnapshotFromRows(parsed: string[][]): LgsfSummarySnapshot {
   if (parsed.length <= 1) {
     return INITIAL_SNAPSHOT;
   }
@@ -151,17 +141,19 @@ function buildSnapshotFromCsv(csvText: string): LgsfSummarySnapshot {
   const headers = parsed[0];
   const dataRows = parsed.slice(1);
 
-  const progIdx = findColumn(headers, ['Program', 'Funding Program']);
-  const statusIdx = findColumn(headers, ['Status', 'Project Status']);
-  const subsidyIdx = findColumn(headers, ['National Subsidy', 'Subsidy', 'Allocation']);
+  const colIndex: Record<string, number> = {};
+  headers.forEach((h, idx) => {
+    colIndex[h.trim()] = idx;
+  });
+
+  const progIdx = colIndex['Program'];
+  const statusIdx = colIndex['Status'];
+  const subsidyIdx = colIndex['National Subsidy'];
   const fa2Idx =
-    findColumn(headers, ['Financial Accomplishment 2']) !== -1
-      ? findColumn(headers, ['Financial Accomplishment 2'])
-      : findColumn(headers, ['Financial Accomplishment']);
-  const physIdx = findColumn(headers, [
-    'Actual Physical Accomplishment',
-    'Physical Accomplishment',
-  ]);
+    colIndex['Financial Accomplishment 2'] !== undefined
+      ? colIndex['Financial Accomplishment 2']
+      : colIndex['Financial Accomplishment'];
+  const physIdx = colIndex['Actual Physical Accomplishment'];
 
   const totalProjects = dataRows.length;
   let completedProjects = 0;
@@ -185,15 +177,15 @@ function buildSnapshotFromCsv(csvText: string): LgsfSummarySnapshot {
   }
 
   for (const row of dataRows) {
-    if (subsidyIdx !== -1 && row[subsidyIdx]) {
+    if (subsidyIdx !== undefined && row[subsidyIdx]) {
       totalSubsidy += parseNumber(row[subsidyIdx]);
     }
-    if (fa2Idx !== -1 && row[fa2Idx]) {
+    if (fa2Idx !== undefined && row[fa2Idx]) {
       totalFa2 += parseNumber(row[fa2Idx]);
     }
 
     let physPct = 0;
-    if (physIdx !== -1 && row[physIdx]) {
+    if (physIdx !== undefined && row[physIdx]) {
       const rawVal = parseNumber(row[physIdx]);
       if (rawVal > 0) {
         const ratio = rawVal > 1 ? rawVal / 100 : rawVal;
@@ -203,19 +195,19 @@ function buildSnapshotFromCsv(csvText: string): LgsfSummarySnapshot {
       }
     }
 
-    if (statusIdx !== -1 && row[statusIdx]) {
+    if (statusIdx !== undefined && row[statusIdx]) {
       const st = row[statusIdx].toLowerCase();
       if (st.includes('completed')) completedProjects += 1;
       else if (st.includes('on-going') || st.includes('ongoing')) ongoingProjects += 1;
     }
 
     const progRaw =
-      progIdx !== -1 ? (row[progIdx] || '').toUpperCase() : '';
+      progIdx !== undefined ? (row[progIdx] || '').toUpperCase() : '';
     const matchedSub = SUB_PROGRAMS_CONFIG.find((sp) => sp.match(progRaw));
     if (matchedSub) {
       const st = statsByKey.get(matchedSub.key)!;
       st.projects += 1;
-      st.allocation += subsidyIdx !== -1 ? parseNumber(row[subsidyIdx]) : 0;
+      st.allocation += subsidyIdx !== undefined ? parseNumber(row[subsidyIdx]) : 0;
       if (physPct > 0) {
         st.physSum += physPct;
         st.physCount += 1;
@@ -251,7 +243,7 @@ function buildSnapshotFromCsv(csvText: string): LgsfSummarySnapshot {
       totalSubsidy > 0 ? Math.min(100, (totalFa2 / totalSubsidy) * 100) : 0,
     avgPhysicalPct,
     programs,
-    isLive: true,
+    isLive: totalProjects > 0,
   };
 }
 
@@ -271,35 +263,25 @@ function formatCompactCurrency(amount: number): string {
 
 export default function HomeLgsfDashboard() {
   const [snapshot, setSnapshot] = useState<LgsfSummarySnapshot>(INITIAL_SNAPSHOT);
-  const [loading, setLoading] = useState<boolean>(true);
+  const [loading, setLoading] = useState<boolean>(false);
 
-  const loadFromLgsfSheet = useCallback(async () => {
+  const loadFromLgsfSheet = useCallback(() => {
     setLoading(true);
-    try {
-      const candidates = ['/api/lgsf-pulse', PULSE_CSV_URL];
-      for (const url of candidates) {
-        try {
-          const res = await fetch(url, { cache: 'no-store' });
-          if (!res.ok) continue;
-          const text = await res.text();
-          const trimmed = text.trim();
-          if (
-            trimmed.length > 0 &&
-            !trimmed.startsWith('<!DOCTYPE') &&
-            !trimmed.startsWith('<html') &&
-            trimmed.includes(',')
-          ) {
-            setSnapshot(buildSnapshotFromCsv(text));
-            return;
-          }
-        } catch {
-          // Try next source
-        }
-      }
-      setSnapshot(INITIAL_SNAPSHOT);
-    } finally {
-      setLoading(false);
-    }
+    fetch(PULSE_CSV_URL, { cache: 'no-store' })
+      .then((res) => {
+        if (!res.ok) throw new Error('Failed to load sheet');
+        return res.text();
+      })
+      .then((text) => {
+        const parsed = parseCsv(text).filter((r) => r.some((cell) => cell !== ''));
+        setSnapshot(buildSnapshotFromRows(parsed));
+      })
+      .catch(() => {
+        setSnapshot(INITIAL_SNAPSHOT);
+      })
+      .finally(() => {
+        setLoading(false);
+      });
   }, []);
 
   useEffect(() => {
