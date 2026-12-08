@@ -138,10 +138,14 @@ function findColumn(headers: string[], candidates: string[]): number {
     h.trim().toLowerCase().replace(/\s+/g, ' ')
   );
   for (const cand of candidates) {
-    const idx = normalizedHeaders.indexOf(
-      cand.trim().toLowerCase().replace(/\s+/g, ' ')
-    );
-    if (idx !== -1) return idx;
+    const normCand = cand.trim().toLowerCase().replace(/\s+/g, ' ');
+    const exactIdx = normalizedHeaders.indexOf(normCand);
+    if (exactIdx !== -1) return exactIdx;
+  }
+  for (const cand of candidates) {
+    const normCand = cand.trim().toLowerCase().replace(/\s+/g, ' ');
+    const partialIdx = normalizedHeaders.findIndex((h) => h.includes(normCand));
+    if (partialIdx !== -1) return partialIdx;
   }
   return -1;
 }
@@ -280,20 +284,30 @@ function formatCompactCurrency(amount: number): string {
 export default function HomeLgsfDashboard() {
   const [snapshot, setSnapshot] = useState<LgsfSummarySnapshot>(INITIAL_SNAPSHOT);
   const [loading, setLoading] = useState<boolean>(false);
+  const [statusNote, setStatusNote] = useState<string>(
+    'Caraga Region XIII • PULSE LGSF Snapshot'
+  );
 
   const loadFromLgsfSheet = useCallback(() => {
     setLoading(true);
     fetch(PULSE_CSV_URL, { cache: 'no-store' })
       .then((res) => {
-        if (!res.ok) throw new Error('Failed to load sheet');
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
         return res.text();
       })
       .then((text) => {
         const parsed = parseCsv(text).filter((r) => r.some((cell) => cell !== ''));
-        setSnapshot(buildSnapshotFromRows(parsed));
+        const nextSnap = buildSnapshotFromRows(parsed);
+        setSnapshot(nextSnap);
+        setStatusNote(
+          nextSnap.isLive
+            ? 'Caraga Region XIII • Live PULSE LGSF Data'
+            : `No data rows parsed (${parsed.length} rows)`
+        );
       })
-      .catch(() => {
+      .catch((err: Error) => {
         setSnapshot(INITIAL_SNAPSHOT);
+        setStatusNote(`Fetch error: ${err.message}`);
       })
       .finally(() => {
         setLoading(false);
@@ -321,7 +335,7 @@ export default function HomeLgsfDashboard() {
           <h2 className="mt-2 text-lg sm:text-2xl font-black tracking-tight text-[#061534]">
             LGSF Regional Snapshot
           </h2>
-          <p className="text-xs text-slate-500 mt-0.5">{snapshot.scopeLabel}</p>
+          <p className="text-xs text-slate-500 mt-0.5">{statusNote}</p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
