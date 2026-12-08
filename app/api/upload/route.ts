@@ -1,188 +1,89 @@
-import { NextRequest, NextResponse } from "next/server";
-import crypto from "crypto";
+import { NextRequest, NextResponse } from 'next/server';
+import crypto from 'crypto';
 
-function normalizePublicUrl(rawUrl?: string): string {
-  if (!rawUrl) return "";
-
-  const match = rawUrl.match(/https?:\/\/[^\s\]\)"'`]+/i);
-  return (match ? match[0] : rawUrl)
-    .trim()
-    .replace(/^["'`]+|["'`]+$/g, "")
-    .replace(/\/+$/, "");
-}
-
-function cleanEnvValue(rawValue?: string): string {
-  if (!rawValue) return "";
-  return rawValue.trim().replace(/^["'`]+|["'`]+$/g, "");
-}
-
-function sha256Hex(data: Buffer | string): string {
-  return crypto.createHash("sha256").update(data).digest("hex");
-}
-
-function hmacSha256(key: Buffer | string, data: string): Buffer {
-  return crypto.createHmac("sha256", key).update(data).digest();
-}
-
-function getSigningKey(
-  secretAccessKey: string,
-  dateStamp: string,
-  region: string,
-  service: string
-): Buffer {
-  const kDate = hmacSha256(`AWS4${secretAccessKey}`, dateStamp);
-  const kRegion = hmacSha256(kDate, region);
-  const kService = hmacSha256(kRegion, service);
-  return hmacSha256(kService, "aws4_request");
-}
+const SUPABASE_URL = process.env.SUPABASE_URL;
+const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY;
+const STORAGE_BUCKET = 'activities';
 
 function sanitizeFileName(name: string): string {
   return name
     .toLowerCase()
-    .replace(/[^a-z0-9._-]/g, "-")
-    .replace(/-+/g, "-")
-    .replace(/^-|-$/g, "");
+    .replace(/[^a-z0-9._-]/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^-|-$/g, '');
 }
 
 export async function POST(req: NextRequest) {
-  try {
-    const accountId = cleanEnvValue(
-      process.env.R2_ACCOUNT_ID || process.env.CLOUDFLARE_ACCOUNT_ID
+  if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
+    return NextResponse.json(
+      {
+        error:
+          'Missing SUPABASE_URL or SUPABASE_ANON_KEY environment variables.',
+      },
+      { status: 500 }
     );
-    const accessKeyId = cleanEnvValue(process.env.R2_ACCESS_KEY_ID);
-    const secretAccessKey = cleanEnvValue(process.env.R2_SECRET_ACCESS_KEY);
-    const bucketName = cleanEnvValue(process.env.R2_BUCKET_NAME);
-    const publicBaseUrl = normalizePublicUrl(process.env.R2_PUBLIC_URL);
+  }
 
-    if (!accountId || !accessKeyId || !secretAccessKey || !bucketName) {
-      return NextResponse.json(
-        {
-          error:
-            "Missing required R2 environment variables (R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET_NAME).",
-        },
-        { status: 500 }
-      );
-    }
-
-    if (!publicBaseUrl) {
-      return NextResponse.json(
-        {
-          error: "Missing or invalid R2_PUBLIC_URL environment variable.",
-        },
-        { status: 500 }
-      );
-    }
-
+  try {
     const formData = await req.formData();
-    const rawFiles = formData.getAll("files");
-    const singleFile = formData.get("file");
+    const rawFiles = formData.getAll('files');
+    const singleFile = formData.get('file');
 
-    const files = [
-      ...rawFiles,
-      ...(singleFile ? [singleFile] : []),
-    ].filter((item): item is File => item instanceof File && item.size > 0);
+    const files = [...rawFiles, ...(singleFile ? [singleFile] : [])].filter(
+      (item): item is File => item instanceof File && item.size > 0
+    );
 
     if (files.length === 0) {
       return NextResponse.json(
-        { error: "No file provided in form-data." },
+        { error: 'No file provided in form-data.' },
         { status: 400 }
       );
     }
 
+    const baseUrl = SUPABASE_URL.replace(/\/+$/, '');
     const urls: string[] = [];
     const keys: string[] = [];
 
-    const region = "auto";
-    const service = "s3";
-    const host = `${accountId}.r2.cloudflarestorage.com`;
-
     for (const file of files) {
-      const now = new Date();
-      const amzDate = now
-        .toISOString()
-        .replace(/[-:]/g, "")
-        .replace(/\.\d{3}Z$/, "Z");
-      const dateStamp = amzDate.slice(0, 8);
-      const credentialScope = `${dateStamp}/${region}/${service}/aws4_request`;
-      const signingKey = getSigningKey(
-        secretAccessKey,
-        dateStamp,
-        region,
-        service
-      );
-
-      const arrayBuffer = await file.arrayBuffer();
-      const bodyBuffer = Buffer.from(arrayBuffer);
-      const payloadHash = sha256Hex(bodyBuffer);
-
-      const safeName = sanitizeFileName(file.name || "upload.jpg") || "upload.jpg";
-      const randomPart = crypto.randomBytes(3).toString("hex");
-      const objectKey = `activities/${Date.now()}-${randomPart}-${safeName}`;
+      const safeName =
+        sanitizeFileName(file.name || 'upload.jpg') || 'upload.jpg';
+      const randomPart = crypto.randomBytes(3).toString('hex');
+      const objectKey = `posts/${Date.now()}-${randomPart}-${safeName}`;
 
       const encodedKey = objectKey
-        .split("/")
+        .split('/')
         .map((segment) => encodeURIComponent(segment))
-        .join("/");
-      const canonicalUri = `/${encodeURIComponent(bucketName)}/${encodedKey}`;
-      const endpoint = `https://${host}${canonicalUri}`;
-      const contentType = file.type || "application/octet-stream";
+        .join('/');
 
-      const canonicalHeaders =
-        `content-type:${contentType}\n` +
-        `host:${host}\n` +
-        `x-amz-content-sha256:${payloadHash}\n` +
-        `x-amz-date:${amzDate}\n`;
+      const uploadEndpoint = `${baseUrl}/storage/v1/object/${STORAGE_BUCKET}/${encodedKey}`;
+      const arrayBuffer = await file.arrayBuffer();
+      const bodyBuffer = new Uint8Array(arrayBuffer);
+      const contentType = file.type || 'application/octet-stream';
 
-      const signedHeaders = "content-type;host;x-amz-content-sha256;x-amz-date";
-
-      const canonicalRequest = [
-        "PUT",
-        canonicalUri,
-        "",
-        canonicalHeaders,
-        signedHeaders,
-        payloadHash,
-      ].join("\n");
-
-      const stringToSign = [
-        "AWS4-HMAC-SHA256",
-        amzDate,
-        credentialScope,
-        sha256Hex(canonicalRequest),
-      ].join("\n");
-
-      const signature = crypto
-        .createHmac("sha256", signingKey)
-        .update(stringToSign)
-        .digest("hex");
-
-      const authorization =
-        `AWS4-HMAC-SHA256 Credential=${accessKeyId}/${credentialScope}, ` +
-        `SignedHeaders=${signedHeaders}, Signature=${signature}`;
-
-      const r2Response = await fetch(endpoint, {
-        method: "PUT",
+      const uploadRes = await fetch(uploadEndpoint, {
+        method: 'POST',
         headers: {
-          Authorization: authorization,
-          "Content-Type": contentType,
-          "x-amz-content-sha256": payloadHash,
-          "x-amz-date": amzDate,
+          apikey: SUPABASE_ANON_KEY,
+          Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+          'Content-Type': contentType,
+          'x-upsert': 'true',
         },
-        body: new Uint8Array(bodyBuffer),
+        body: bodyBuffer,
       });
 
-      if (!r2Response.ok) {
-        const errorText = await r2Response.text();
+      if (!uploadRes.ok) {
+        const errText = await uploadRes.text();
         return NextResponse.json(
           {
-            error: `R2 upload failed (${r2Response.status}) on "${file.name}": ${errorText}`,
+            error: `Supabase Storage upload failed (${uploadRes.status}) on "${file.name}": ${errText}`,
           },
-          { status: r2Response.status }
+          { status: uploadRes.status }
         );
       }
 
+      const publicUrl = `${baseUrl}/storage/v1/object/public/${STORAGE_BUCKET}/${encodedKey}`;
       keys.push(objectKey);
-      urls.push(`${publicBaseUrl}/${objectKey}`);
+      urls.push(publicUrl);
     }
 
     return NextResponse.json(
@@ -195,7 +96,7 @@ export async function POST(req: NextRequest) {
       { status: 200 }
     );
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : "Unknown upload error";
+    const message = err instanceof Error ? err.message : 'Unknown upload error';
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }
