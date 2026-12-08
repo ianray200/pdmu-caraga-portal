@@ -844,7 +844,6 @@ export default function AdminPortalPage() {
             </div>
           </section>
         ) : (
-          /* 3-Column Dashboard Interface (Matches Reference Structure + Dark Navy & Amber Theme) */
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
             {/* Left Sidebar */}
             <aside className="flex flex-col justify-between rounded-3xl border border-slate-200/90 bg-white p-5 shadow-sm lg:col-span-3">
@@ -894,14 +893,6 @@ export default function AdminPortalPage() {
                       {issues.length}
                     </span>
                   </button>
-
-                  <Link
-                    href="/issues-and-concerns"
-                    className="flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 hover:text-[#061534]"
-                  >
-                    <span>Public Concern Form</span>
-                    <span>↗</span>
-                  </Link>
 
                   <Link
                     href="/"
@@ -957,7 +948,7 @@ export default function AdminPortalPage() {
                 </button>
               </div>
 
-              {/* Welcome Banner (Matches Hero Banner Slot in Reference) */}
+              {/* Welcome Banner */}
               <div className="rounded-3xl border border-amber-400/25 bg-gradient-to-r from-[#061534] via-[#0b1f4a] to-[#102c66] p-6 text-white shadow-md">
                 <span className="inline-block rounded-full border border-amber-400/35 bg-white/10 px-3 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-300">
                   DILG Caraga • PDMU Operations
@@ -1356,9 +1347,8 @@ export default function AdminPortalPage() {
               )}
             </div>
 
-            {/* Right Summary & Recent Concerns Column (Matches Right Panel in Reference) */}
+            {/* Right Summary & Recent Concerns Column */}
             <aside className="space-y-5 lg:col-span-3">
-              {/* Quick Metrics Card */}
               <div className="rounded-3xl border border-slate-200/90 bg-white p-5 shadow-sm">
                 <p className="text-xs font-bold uppercase tracking-wider text-amber-600">
                   Overview
@@ -1388,7 +1378,6 @@ export default function AdminPortalPage() {
                 </div>
               </div>
 
-              {/* Latest Concern Messages Preview */}
               <div className="rounded-3xl border border-slate-200/90 bg-white p-5 shadow-sm">
                 <div className="flex items-center justify-between">
                   <h3 className="text-sm font-extrabold text-[#061534]">
