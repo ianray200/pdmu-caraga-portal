@@ -133,6 +133,19 @@ function parseNumber(raw?: string): number {
   return Number.isFinite(num) ? num : 0;
 }
 
+function findColumn(headers: string[], candidates: string[]): number {
+  const normalizedHeaders = headers.map((h) =>
+    h.trim().toLowerCase().replace(/\s+/g, ' ')
+  );
+  for (const cand of candidates) {
+    const idx = normalizedHeaders.indexOf(
+      cand.trim().toLowerCase().replace(/\s+/g, ' ')
+    );
+    if (idx !== -1) return idx;
+  }
+  return -1;
+}
+
 function buildSnapshotFromRows(parsed: string[][]): LgsfSummarySnapshot {
   if (parsed.length <= 1) {
     return INITIAL_SNAPSHOT;
@@ -141,19 +154,21 @@ function buildSnapshotFromRows(parsed: string[][]): LgsfSummarySnapshot {
   const headers = parsed[0];
   const dataRows = parsed.slice(1);
 
-  const colIndex: Record<string, number> = {};
-  headers.forEach((h, idx) => {
-    colIndex[h.trim()] = idx;
-  });
-
-  const progIdx = colIndex['Program'];
-  const statusIdx = colIndex['Status'];
-  const subsidyIdx = colIndex['National Subsidy'];
+  const progIdx = findColumn(headers, ['Program', 'Funding Program']);
+  const statusIdx = findColumn(headers, ['Status', 'Project Status']);
+  const subsidyIdx = findColumn(headers, [
+    'National Subsidy',
+    'Subsidy',
+    'Allocation',
+  ]);
   const fa2Idx =
-    colIndex['Financial Accomplishment 2'] !== undefined
-      ? colIndex['Financial Accomplishment 2']
-      : colIndex['Financial Accomplishment'];
-  const physIdx = colIndex['Actual Physical Accomplishment'];
+    findColumn(headers, ['Financial Accomplishment 2']) !== -1
+      ? findColumn(headers, ['Financial Accomplishment 2'])
+      : findColumn(headers, ['Financial Accomplishment']);
+  const physIdx = findColumn(headers, [
+    'Actual Physical Accomplishment',
+    'Physical Accomplishment',
+  ]);
 
   const totalProjects = dataRows.length;
   let completedProjects = 0;
@@ -177,15 +192,15 @@ function buildSnapshotFromRows(parsed: string[][]): LgsfSummarySnapshot {
   }
 
   for (const row of dataRows) {
-    if (subsidyIdx !== undefined && row[subsidyIdx]) {
+    if (subsidyIdx !== -1 && row[subsidyIdx]) {
       totalSubsidy += parseNumber(row[subsidyIdx]);
     }
-    if (fa2Idx !== undefined && row[fa2Idx]) {
+    if (fa2Idx !== -1 && row[fa2Idx]) {
       totalFa2 += parseNumber(row[fa2Idx]);
     }
 
     let physPct = 0;
-    if (physIdx !== undefined && row[physIdx]) {
+    if (physIdx !== -1 && row[physIdx]) {
       const rawVal = parseNumber(row[physIdx]);
       if (rawVal > 0) {
         const ratio = rawVal > 1 ? rawVal / 100 : rawVal;
@@ -195,19 +210,20 @@ function buildSnapshotFromRows(parsed: string[][]): LgsfSummarySnapshot {
       }
     }
 
-    if (statusIdx !== undefined && row[statusIdx]) {
+    if (statusIdx !== -1 && row[statusIdx]) {
       const st = row[statusIdx].toLowerCase();
       if (st.includes('completed')) completedProjects += 1;
-      else if (st.includes('on-going') || st.includes('ongoing')) ongoingProjects += 1;
+      else if (st.includes('on-going') || st.includes('ongoing'))
+        ongoingProjects += 1;
     }
 
     const progRaw =
-      progIdx !== undefined ? (row[progIdx] || '').toUpperCase() : '';
+      progIdx !== -1 ? (row[progIdx] || '').toUpperCase() : '';
     const matchedSub = SUB_PROGRAMS_CONFIG.find((sp) => sp.match(progRaw));
     if (matchedSub) {
       const st = statsByKey.get(matchedSub.key)!;
       st.projects += 1;
-      st.allocation += subsidyIdx !== undefined ? parseNumber(row[subsidyIdx]) : 0;
+      st.allocation += subsidyIdx !== -1 ? parseNumber(row[subsidyIdx]) : 0;
       if (physPct > 0) {
         st.physSum += physPct;
         st.physCount += 1;
