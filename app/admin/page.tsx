@@ -253,6 +253,7 @@ export default function AdminPortalPage() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<'activities' | 'inbox'>('activities');
+  const [searchQuery, setSearchQuery] = useState('');
 
   // New Activity Post State
   const [author, setAuthor] = useState('PDMU Caraga Admin');
@@ -279,7 +280,6 @@ export default function AdminPortalPage() {
   const [issues, setIssues] = useState<IssueConcernItem[]>([]);
   const [loadingIssues, setLoadingIssues] = useState(false);
   const [issuesError, setIssuesError] = useState<string | null>(null);
-  const [issueSearch, setIssueSearch] = useState('');
   const [deletingIssueId, setDeletingIssueId] = useState<string | null>(null);
 
   const saveLocalCache = (updated: ActivityPost[]) => {
@@ -643,7 +643,6 @@ export default function AdminPortalPage() {
       });
 
       if (!res.ok) {
-        // Fallback query delete if route uses /api/issues?id=...
         const fallbackRes = await fetch(
           `/api/issues?id=${encodeURIComponent(issueId)}`,
           { method: 'DELETE' }
@@ -664,10 +663,20 @@ export default function AdminPortalPage() {
     }
   };
 
+  const normalizedQuery = searchQuery.trim().toLowerCase();
+
+  const filteredPosts = posts.filter((post) => {
+    if (!normalizedQuery) return true;
+    return [post.caption, post.author]
+      .filter(Boolean)
+      .join(' ')
+      .toLowerCase()
+      .includes(normalizedQuery);
+  });
+
   const filteredIssues = issues.filter((item) => {
-    const q = issueSearch.trim().toLowerCase();
-    if (!q) return true;
-    const haystack = [
+    if (!normalizedQuery) return true;
+    return [
       item.name,
       item.email,
       item.lguOrOffice,
@@ -678,50 +687,37 @@ export default function AdminPortalPage() {
     ]
       .filter(Boolean)
       .join(' ')
-      .toLowerCase();
-    return haystack.includes(q);
+      .toLowerCase()
+      .includes(normalizedQuery);
   });
+
+  const totalPhotosCount = posts.reduce(
+    (sum, p) => sum + getPostPhotos(p).length,
+    0
+  );
 
   return (
     <div className="min-h-screen bg-slate-100 text-slate-900">
       <Navbar />
 
-      <main className="mx-auto max-w-6xl px-4 py-8">
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <h1 className="text-2xl font-bold text-[#061534]">
-              Admin Portal — Activities &amp; Concerns Inbox
-            </h1>
-            <p className="text-sm text-slate-600">
-              Manage recent activity posts on Supabase Storage and review submitted issues &amp; concerns.
-            </p>
-          </div>
-          <Link
-            href="/"
-            className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100"
-          >
-            &larr; Back to Home
-          </Link>
-        </div>
-
+      <main className="mx-auto max-w-[1440px] px-4 py-6 sm:px-6 lg:px-8">
         {!isAuthenticated ? (
           <section className="mx-auto max-w-4xl overflow-hidden rounded-3xl border border-slate-200/90 bg-white p-3 shadow-xl sm:p-4">
             <div className="grid grid-cols-1 items-stretch gap-6 md:grid-cols-12 md:gap-8">
-              {/* Left Blue Feature & Illustration Panel */}
-              <div className="flex flex-col justify-between rounded-2xl bg-gradient-to-br from-blue-600 via-indigo-600 to-blue-800 p-6 text-white sm:p-8 md:col-span-5">
+              {/* Left Dark Navy + Amber Feature Panel */}
+              <div className="flex flex-col justify-between rounded-2xl border border-amber-400/25 bg-gradient-to-br from-[#061534] via-[#0b1f4a] to-[#040e24] p-6 text-white sm:p-8 md:col-span-5">
                 <div>
-                  <span className="inline-block rounded-full bg-white/15 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-blue-100">
+                  <span className="inline-block rounded-full border border-amber-400/35 bg-white/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-amber-300">
                     DILG Caraga • Region XIII
                   </span>
                   <h2 className="mt-4 text-2xl font-extrabold leading-snug sm:text-3xl">
-                    Simplify management with PDMU Admin
+                    PDMU Admin Workspace
                   </h2>
-                  <p className="mt-2.5 text-xs leading-relaxed text-blue-100/90 sm:text-sm">
-                    Publish activity updates and check incoming messages from the Issues &amp; Concerns inbox.
+                  <p className="mt-2.5 text-xs leading-relaxed text-slate-300 sm:text-sm">
+                    Manage recent activity posts on Supabase Storage and review incoming messages from the Issues &amp; Concerns inbox.
                   </p>
                 </div>
 
-                {/* Clean Desk & Admin Illustration */}
                 <div className="mt-6 flex items-center justify-center">
                   <svg
                     viewBox="0 0 260 175"
@@ -734,7 +730,7 @@ export default function AdminPortalPage() {
                       cy="158"
                       rx="88"
                       ry="8"
-                      fill="rgba(15, 23, 42, 0.25)"
+                      fill="rgba(2, 6, 23, 0.45)"
                     />
                     <rect
                       x="44"
@@ -742,23 +738,16 @@ export default function AdminPortalPage() {
                       width="68"
                       height="46"
                       rx="6"
-                      fill="#1e293b"
-                      stroke="#93c5fd"
+                      fill="#0f172a"
+                      stroke="#fbbf24"
                       strokeWidth="2"
                     />
-                    <rect
-                      x="49"
-                      y="47"
-                      width="58"
-                      height="34"
-                      rx="3"
-                      fill="#dbeafe"
-                    />
-                    <rect x="55" y="53" width="28" height="4" rx="2" fill="#3b82f6" />
-                    <rect x="55" y="61" width="44" height="3" rx="1.5" fill="#93c5fd" />
-                    <rect x="55" y="67" width="36" height="3" rx="1.5" fill="#93c5fd" />
-                    <rect x="73" y="88" width="10" height="8" fill="#475569" />
-                    <rect x="64" y="95" width="28" height="4" rx="2" fill="#64748b" />
+                    <rect x="49" y="47" width="58" height="34" rx="3" fill="#1e293b" />
+                    <rect x="55" y="53" width="28" height="4" rx="2" fill="#fbbf24" />
+                    <rect x="55" y="61" width="44" height="3" rx="1.5" fill="#94a3b8" />
+                    <rect x="55" y="67" width="36" height="3" rx="1.5" fill="#94a3b8" />
+                    <rect x="73" y="88" width="10" height="8" fill="#334155" />
+                    <rect x="64" y="95" width="28" height="4" rx="2" fill="#475569" />
 
                     <rect
                       x="148"
@@ -766,17 +755,17 @@ export default function AdminPortalPage() {
                       width="52"
                       height="32"
                       rx="4"
-                      fill="#1e293b"
-                      stroke="#fde68a"
+                      fill="#0f172a"
+                      stroke="#60a5fa"
                       strokeWidth="2"
                     />
-                    <rect x="152" y="68" width="44" height="22" rx="2" fill="#fef3c7" />
-                    <rect x="142" y="96" width="64" height="4" rx="2" fill="#e2e8f0" />
+                    <rect x="152" y="68" width="44" height="22" rx="2" fill="#1e3a8a" />
+                    <rect x="142" y="96" width="64" height="4" rx="2" fill="#cbd5e1" />
 
                     <circle cx="130" cy="54" r="14" fill="#fed7aa" />
-                    <path d="M114 48 Q130 33 146 48 Z" fill="#fbbf24" />
-                    <circle cx="125" cy="54" r="1.8" fill="#1e293b" />
-                    <circle cx="135" cy="54" r="1.8" fill="#1e293b" />
+                    <path d="M114 48 Q130 33 146 48 Z" fill="#f59e0b" />
+                    <circle cx="125" cy="54" r="1.8" fill="#0f172a" />
+                    <circle cx="135" cy="54" r="1.8" fill="#0f172a" />
                     <path
                       d="M126 60 Q130 64 134 60"
                       stroke="#9a3412"
@@ -786,13 +775,9 @@ export default function AdminPortalPage() {
                     />
                     <path d="M112 72 Q130 66 148 72 L152 99 L108 99 Z" fill="#ffffff" />
 
-                    <rect x="30" y="99" width="200" height="8" rx="4" fill="#0f172a" />
+                    <rect x="30" y="99" width="200" height="8" rx="4" fill="#020617" />
                     <rect x="46" y="107" width="7" height="48" rx="3" fill="#1e293b" />
                     <rect x="207" y="107" width="7" height="48" rx="3" fill="#1e293b" />
-
-                    <rect x="206" y="83" width="14" height="16" rx="3" fill="#f59e0b" />
-                    <circle cx="210" cy="77" r="6" fill="#4ade80" />
-                    <circle cx="217" cy="79" r="5" fill="#22c55e" />
                   </svg>
                 </div>
               </div>
@@ -800,11 +785,11 @@ export default function AdminPortalPage() {
               {/* Right Login / Passcode Form Panel */}
               <div className="flex flex-col justify-center px-2 py-4 sm:px-6 md:col-span-7">
                 <div className="mb-6">
-                  <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-blue-700">
-                    <span className="inline-block h-2.5 w-2.5 rounded-full bg-amber-500" />
+                  <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-amber-600">
+                    <span className="inline-block h-2.5 w-2.5 rounded-full bg-[#061534]" />
                     <span>PDMU Web Portal</span>
                   </div>
-                  <h2 className="mt-2 text-2xl font-extrabold text-slate-900 sm:text-3xl">
+                  <h2 className="mt-2 text-2xl font-extrabold text-[#061534] sm:text-3xl">
                     Admin Access
                   </h2>
                   <p className="mt-1 text-sm text-slate-500">
@@ -823,7 +808,7 @@ export default function AdminPortalPage() {
                         value={passcode}
                         onChange={(e) => setPasscode(e.target.value)}
                         placeholder="Enter admin passcode"
-                        className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none"
+                        className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 focus:border-[#061534] focus:bg-white focus:outline-none"
                       />
                       <button
                         type="button"
@@ -843,360 +828,441 @@ export default function AdminPortalPage() {
 
                   <button
                     type="submit"
-                    className="w-full cursor-pointer rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-4 py-3 text-sm font-bold text-white shadow-md transition hover:from-blue-700 hover:to-indigo-700"
+                    className="w-full cursor-pointer rounded-xl bg-[#061534] px-4 py-3 text-sm font-bold text-amber-300 shadow-md transition hover:bg-[#0c2456]"
                   >
                     Unlock Admin Portal
                   </button>
                 </form>
 
-                <div className="mt-6 border-t border-slate-100 pt-4 text-center text-xs text-slate-400">
-                  Authorized PDMU Caraga Personnel Only
+                <div className="mt-6 flex items-center justify-between border-t border-slate-100 pt-4 text-xs text-slate-400">
+                  <span>Authorized PDMU Caraga Personnel Only</span>
+                  <Link href="/" className="font-semibold text-[#061534] hover:underline">
+                    ← Back to Home
+                  </Link>
                 </div>
               </div>
             </div>
           </section>
         ) : (
-          <div className="space-y-6">
-            {statusMsg && (
-              <div className="rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm font-medium text-blue-900">
-                {statusMsg}
-              </div>
-            )}
+          /* 3-Column Dashboard Interface (Matches Reference Structure + Dark Navy & Amber Theme) */
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+            {/* Left Sidebar */}
+            <aside className="flex flex-col justify-between rounded-3xl border border-slate-200/90 bg-white p-5 shadow-sm lg:col-span-3">
+              <div>
+                <div className="flex items-center gap-3 border-b border-slate-100 pb-4">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#061534] text-sm font-black text-amber-400">
+                    PD
+                  </div>
+                  <div>
+                    <p className="text-sm font-extrabold text-[#061534]">PDMU Admin</p>
+                    <p className="text-[11px] font-medium text-slate-500">
+                      DILG Caraga • Region XIII
+                    </p>
+                  </div>
+                </div>
 
-            {/* Admin Workspace Switcher Tabs */}
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
-              <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('activities')}
-                  className={`cursor-pointer rounded-xl px-4 py-2 text-xs font-bold uppercase tracking-wider transition ${
-                    activeTab === 'activities'
-                      ? 'bg-[#061534] text-amber-300 shadow'
-                      : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                  }`}
-                >
-                  Recent Activities ({posts.length})
-                </button>
+                <nav className="mt-5 space-y-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('activities')}
+                    className={`flex w-full cursor-pointer items-center justify-between rounded-xl px-3.5 py-2.5 text-left text-xs font-bold transition ${
+                      activeTab === 'activities'
+                        ? 'border-l-4 border-amber-400 bg-[#061534] text-amber-300'
+                        : 'text-slate-600 hover:bg-slate-50 hover:text-[#061534]'
+                    }`}
+                  >
+                    <span>Recent Activities</span>
+                    <span className="rounded-full bg-white/15 px-2 py-0.5 text-[10px]">
+                      {posts.length}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveTab('inbox');
+                      loadIssuesInbox();
+                    }}
+                    className={`flex w-full cursor-pointer items-center justify-between rounded-xl px-3.5 py-2.5 text-left text-xs font-bold transition ${
+                      activeTab === 'inbox'
+                        ? 'border-l-4 border-amber-400 bg-[#061534] text-amber-300'
+                        : 'text-slate-600 hover:bg-slate-50 hover:text-[#061534]'
+                    }`}
+                  >
+                    <span>Issues &amp; Concerns Inbox</span>
+                    <span className="rounded-full bg-amber-400/20 px-2 py-0.5 text-[10px] text-amber-700">
+                      {issues.length}
+                    </span>
+                  </button>
+
+                  <Link
+                    href="/issues-and-concerns"
+                    className="flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 hover:text-[#061534]"
+                  >
+                    <span>Public Concern Form</span>
+                    <span>↗</span>
+                  </Link>
+
+                  <Link
+                    href="/"
+                    className="flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 hover:text-[#061534]"
+                  >
+                    <span>← Back to Portal Home</span>
+                  </Link>
+                </nav>
+              </div>
+
+              <div className="mt-8 border-t border-slate-100 pt-4">
                 <button
                   type="button"
                   onClick={() => {
-                    setActiveTab('inbox');
-                    loadIssuesInbox();
+                    setIsAuthenticated(false);
+                    setPasscode('');
                   }}
-                  className={`cursor-pointer rounded-xl px-4 py-2 text-xs font-bold uppercase tracking-wider transition ${
-                    activeTab === 'inbox'
-                      ? 'bg-[#061534] text-amber-300 shadow'
-                      : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                  }`}
+                  className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs font-bold text-slate-700 transition hover:bg-rose-50 hover:text-rose-700"
                 >
-                  Issues &amp; Concerns Inbox ({issues.length})
+                  <span>Lock Admin Portal</span>
+                </button>
+              </div>
+            </aside>
+
+            {/* Center Main Workspace */}
+            <div className="space-y-6 lg:col-span-6">
+              {/* Top Search & Action Bar */}
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/90 bg-white p-3 shadow-sm">
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder={
+                    activeTab === 'activities'
+                      ? 'Search activity caption or author...'
+                      : 'Search sender, LGU, category, message...'
+                  }
+                  className="min-w-[200px] flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs text-slate-800 focus:border-[#061534] focus:bg-white focus:outline-none"
+                />
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    setActiveTab((prev) =>
+                      prev === 'activities' ? 'inbox' : 'activities'
+                    )
+                  }
+                  className="cursor-pointer rounded-xl bg-[#061534] px-4 py-2 text-xs font-bold text-amber-300 transition hover:bg-[#0c2456]"
+                >
+                  {activeTab === 'activities'
+                    ? `View Inbox (${issues.length})`
+                    : `Manage Activities (${posts.length})`}
                 </button>
               </div>
 
-              <button
-                type="button"
-                onClick={() => {
-                  setIsAuthenticated(false);
-                  setPasscode('');
-                }}
-                className="cursor-pointer rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100"
-              >
-                Lock Portal
-              </button>
-            </div>
+              {/* Welcome Banner (Matches Hero Banner Slot in Reference) */}
+              <div className="rounded-3xl border border-amber-400/25 bg-gradient-to-r from-[#061534] via-[#0b1f4a] to-[#102c66] p-6 text-white shadow-md">
+                <span className="inline-block rounded-full border border-amber-400/35 bg-white/10 px-3 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-300">
+                  DILG Caraga • PDMU Operations
+                </span>
+                <h1 className="mt-2.5 text-2xl font-extrabold tracking-tight sm:text-3xl">
+                  Welcome back, PDMU Admin
+                </h1>
+                <p className="mt-1 text-xs leading-relaxed text-slate-300 sm:text-sm">
+                  You have <span className="font-bold text-amber-300">{posts.length}</span> published activity post(s) and{' '}
+                  <span className="font-bold text-amber-300">{issues.length}</span> message(s) in the Issues &amp; Concerns inbox.
+                </p>
+              </div>
 
-            {activeTab === 'activities' ? (
-              <div className="space-y-8">
-                {/* Create New Activity Post */}
-                <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-                  <h2 className="mb-4 text-lg font-bold text-[#061534]">
-                    Create New Activity Post
-                  </h2>
-                  <form onSubmit={handleCreatePost} className="space-y-4">
-                    <div>
-                      <label className="mb-1 block text-sm font-medium text-slate-700">
-                        Author
-                      </label>
-                      <input
-                        type="text"
-                        value={author}
-                        onChange={(e) => setAuthor(e.target.value)}
-                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                      />
-                    </div>
+              {statusMsg && (
+                <div className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs font-semibold text-[#061534]">
+                  {statusMsg}
+                </div>
+              )}
 
-                    <div>
-                      <label className="mb-1 block text-sm font-medium text-slate-700">
-                        Caption / Title &amp; Details
-                      </label>
-                      <textarea
-                        rows={4}
-                        value={caption}
-                        onChange={(e) => setCaption(e.target.value)}
-                        placeholder="Write activity headline and summary..."
-                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="mb-2 block text-sm font-medium text-slate-700">
-                        Photos
-                      </label>
-                      <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-[#061534] px-4 py-2 text-sm font-medium text-white hover:bg-[#0d2558]">
-                        <span>{uploadingNew ? 'Uploading...' : '+ Choose Photos'}</span>
-                        <input
-                          type="file"
-                          accept="image/*"
-                          multiple
-                          disabled={uploadingNew || posting}
-                          onChange={handleNewPhotosSelect}
-                          className="hidden"
-                        />
-                      </label>
-
-                      {fileNames.length > 0 && (
-                        <p className="mt-2 text-xs text-slate-500">
-                          Selected: {fileNames.join(', ')}
-                        </p>
-                      )}
-
-                      {newPhotoUrls.length > 0 && (
-                        <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-                          {newPhotoUrls.map((url, idx) => (
-                            <div
-                              key={`${url}-${idx}`}
-                              className="relative overflow-hidden rounded-lg border border-slate-200 bg-slate-100"
-                            >
-                              <img
-                                src={url}
-                                alt={`New photo ${idx + 1}`}
-                                className="h-32 w-full object-cover"
-                              />
-                              <button
-                                type="button"
-                                onClick={() => removeNewPhoto(idx)}
-                                aria-label={`Remove photo ${idx + 1}`}
-                                className="absolute right-2 top-2 flex h-6 w-6 items-center justify-center rounded-full bg-rose-600 text-xs font-bold text-white shadow hover:bg-rose-700"
-                              >
-                                &times;
-                              </button>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-
-                    <button
-                      type="submit"
-                      disabled={posting || uploadingNew}
-                      className="cursor-pointer rounded-lg bg-amber-500 px-5 py-2.5 text-sm font-bold text-slate-950 hover:bg-amber-400 disabled:opacity-50"
-                    >
-                      {posting ? 'Publishing...' : 'Publish Activity'}
-                    </button>
-                  </form>
-                </section>
-
-                {/* Existing Activity Posts */}
-                <section className="space-y-4">
-                  <div className="flex items-center justify-between">
-                    <h2 className="text-lg font-bold text-[#061534]">
-                      Published Activities ({posts.length})
+              {activeTab === 'activities' ? (
+                <div className="space-y-6">
+                  {/* Create New Activity Post */}
+                  <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+                    <h2 className="mb-4 text-base font-bold text-[#061534] sm:text-lg">
+                      Create New Activity Post
                     </h2>
-                    <button
-                      type="button"
-                      onClick={loadActivities}
-                      className="cursor-pointer rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
-                    >
-                      Refresh List
-                    </button>
-                  </div>
+                    <form onSubmit={handleCreatePost} className="space-y-4">
+                      <div>
+                        <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-slate-600">
+                          Author
+                        </label>
+                        <input
+                          type="text"
+                          value={author}
+                          onChange={(e) => setAuthor(e.target.value)}
+                          className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm"
+                        />
+                      </div>
 
-                  {loadingPosts ? (
-                    <p className="text-sm text-slate-500">Loading activities...</p>
-                  ) : posts.length === 0 ? (
-                    <div className="rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-500">
-                      No activity posts found.
+                      <div>
+                        <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-slate-600">
+                          Caption / Title &amp; Details
+                        </label>
+                        <textarea
+                          rows={4}
+                          value={caption}
+                          onChange={(e) => setCaption(e.target.value)}
+                          placeholder="Write activity headline and summary..."
+                          className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="mb-2 block text-xs font-semibold uppercase tracking-wider text-slate-600">
+                          Photos (Supabase Storage)
+                        </label>
+                        <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-[#061534] px-4 py-2 text-xs font-bold text-white hover:bg-[#0d2558]">
+                          <span>{uploadingNew ? 'Uploading...' : '+ Choose Photos'}</span>
+                          <input
+                            type="file"
+                            accept="image/*"
+                            multiple
+                            disabled={uploadingNew || posting}
+                            onChange={handleNewPhotosSelect}
+                            className="hidden"
+                          />
+                        </label>
+
+                        {fileNames.length > 0 && (
+                          <p className="mt-2 text-xs text-slate-500">
+                            Selected: {fileNames.join(', ')}
+                          </p>
+                        )}
+
+                        {newPhotoUrls.length > 0 && (
+                          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
+                            {newPhotoUrls.map((url, idx) => (
+                              <div
+                                key={`${url}-${idx}`}
+                                className="relative overflow-hidden rounded-xl border border-slate-200 bg-slate-100"
+                              >
+                                <img
+                                  src={url}
+                                  alt={`New photo ${idx + 1}`}
+                                  className="h-28 w-full object-cover"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() => removeNewPhoto(idx)}
+                                  aria-label={`Remove photo ${idx + 1}`}
+                                  className="absolute right-2 top-2 flex h-6 w-6 cursor-pointer items-center justify-center rounded-full bg-rose-600 text-xs font-bold text-white shadow hover:bg-rose-700"
+                                >
+                                  &times;
+                                </button>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+
+                      <button
+                        type="submit"
+                        disabled={posting || uploadingNew}
+                        className="cursor-pointer rounded-xl bg-amber-500 px-5 py-2.5 text-xs font-extrabold uppercase tracking-wider text-slate-950 hover:bg-amber-400 disabled:opacity-50"
+                      >
+                        {posting ? 'Publishing...' : 'Publish Activity'}
+                      </button>
+                    </form>
+                  </section>
+
+                  {/* Published Activities List */}
+                  <section className="space-y-4">
+                    <div className="flex items-center justify-between">
+                      <h2 className="text-base font-bold text-[#061534] sm:text-lg">
+                        Published Activities ({filteredPosts.length})
+                      </h2>
+                      <button
+                        type="button"
+                        onClick={loadActivities}
+                        className="cursor-pointer rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                      >
+                        Refresh
+                      </button>
                     </div>
-                  ) : (
-                    <div className="space-y-4">
-                      {posts.map((post) => {
-                        const isEditing = editingId === post.id;
-                        const displayPhotos = getPostPhotos(post);
 
-                        return (
-                          <article
-                            key={post.id}
-                            className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
-                          >
-                            {isEditing ? (
-                              <div className="space-y-4">
-                                <div>
-                                  <label className="mb-1 block text-xs font-semibold uppercase text-slate-600">
-                                    Author
-                                  </label>
-                                  <input
-                                    type="text"
-                                    value={editAuthor}
-                                    onChange={(e) => setEditAuthor(e.target.value)}
-                                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                                  />
-                                </div>
+                    {loadingPosts ? (
+                      <p className="text-sm text-slate-500">Loading activities...</p>
+                    ) : filteredPosts.length === 0 ? (
+                      <div className="rounded-2xl border border-slate-200 bg-white p-6 text-sm text-slate-500">
+                        No activity posts found.
+                      </div>
+                    ) : (
+                      <div className="space-y-4">
+                        {filteredPosts.map((post) => {
+                          const isEditing = editingId === post.id;
+                          const displayPhotos = getPostPhotos(post);
 
-                                <div>
-                                  <label className="mb-1 block text-xs font-semibold uppercase text-slate-600">
-                                    Caption
-                                  </label>
-                                  <textarea
-                                    rows={5}
-                                    value={editCaption}
-                                    onChange={(e) => setEditCaption(e.target.value)}
-                                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                                  />
-                                </div>
+                          return (
+                            <article
+                              key={post.id}
+                              className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+                            >
+                              {isEditing ? (
+                                <div className="space-y-4">
+                                  <div>
+                                    <label className="mb-1 block text-xs font-semibold uppercase text-slate-600">
+                                      Author
+                                    </label>
+                                    <input
+                                      type="text"
+                                      value={editAuthor}
+                                      onChange={(e) => setEditAuthor(e.target.value)}
+                                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                                    />
+                                  </div>
 
-                                <div>
-                                  <p className="mb-2 text-sm font-medium text-slate-700">
-                                    Photos in this Post ({editPhotos.length})
-                                  </p>
+                                  <div>
+                                    <label className="mb-1 block text-xs font-semibold uppercase text-slate-600">
+                                      Caption
+                                    </label>
+                                    <textarea
+                                      rows={4}
+                                      value={editCaption}
+                                      onChange={(e) => setEditCaption(e.target.value)}
+                                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                                    />
+                                  </div>
 
-                                  {editPhotos.length > 0 && (
-                                    <div className="mb-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
-                                      {editPhotos.map((photoUrl, idx) => (
-                                        <div
-                                          key={`${photoUrl}-${idx}`}
-                                          className="relative overflow-hidden rounded-lg border border-slate-200 bg-slate-100"
-                                        >
-                                          <img
-                                            src={photoUrl}
-                                            alt={`Post photo ${idx + 1}`}
-                                            className="h-32 w-full object-cover"
-                                          />
-                                          <button
-                                            type="button"
-                                            onClick={() => removeEditPhoto(idx)}
-                                            aria-label={`Delete post photo ${idx + 1}`}
-                                            className="absolute right-2 top-2 flex h-6 w-6 items-center justify-center rounded-full bg-rose-600 text-xs font-bold text-white shadow hover:bg-rose-700"
+                                  <div>
+                                    <p className="mb-2 text-xs font-semibold uppercase text-slate-600">
+                                      Photos ({editPhotos.length})
+                                    </p>
+
+                                    {editPhotos.length > 0 && (
+                                      <div className="mb-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
+                                        {editPhotos.map((photoUrl, idx) => (
+                                          <div
+                                            key={`${photoUrl}-${idx}`}
+                                            className="relative overflow-hidden rounded-lg border border-slate-200 bg-slate-100"
                                           >
-                                            &times;
-                                          </button>
-                                        </div>
+                                            <img
+                                              src={photoUrl}
+                                              alt={`Post photo ${idx + 1}`}
+                                              className="h-28 w-full object-cover"
+                                            />
+                                            <button
+                                              type="button"
+                                              onClick={() => removeEditPhoto(idx)}
+                                              aria-label={`Delete post photo ${idx + 1}`}
+                                              className="absolute right-2 top-2 flex h-6 w-6 cursor-pointer items-center justify-center rounded-full bg-rose-600 text-xs font-bold text-white shadow hover:bg-rose-700"
+                                            >
+                                              &times;
+                                            </button>
+                                          </div>
+                                        ))}
+                                      </div>
+                                    )}
+
+                                    <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-[#061534] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#0d2558]">
+                                      <span>
+                                        {uploadingEdit ? 'Uploading...' : '+ Add More Photos'}
+                                      </span>
+                                      <input
+                                        type="file"
+                                        accept="image/*"
+                                        multiple
+                                        disabled={uploadingEdit || savingEdit}
+                                        onChange={handleEditPhotosAdd}
+                                        className="hidden"
+                                      />
+                                    </label>
+                                  </div>
+
+                                  {editError && (
+                                    <p className="text-xs font-medium text-rose-600">
+                                      {editError}
+                                    </p>
+                                  )}
+
+                                  <div className="flex flex-wrap gap-2 pt-1">
+                                    <button
+                                      type="button"
+                                      disabled={savingEdit || uploadingEdit}
+                                      onClick={() => handleSaveEdit(post.id)}
+                                      className="cursor-pointer rounded-lg bg-amber-500 px-4 py-2 text-xs font-bold text-slate-950 hover:bg-amber-400 disabled:opacity-50"
+                                    >
+                                      {savingEdit ? 'SAVING...' : 'SAVE CHANGES'}
+                                    </button>
+                                    <button
+                                      type="button"
+                                      disabled={savingEdit || uploadingEdit}
+                                      onClick={cancelEditing}
+                                      className="cursor-pointer rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                                    >
+                                      Cancel
+                                    </button>
+                                  </div>
+                                </div>
+                              ) : (
+                                <div className="space-y-3">
+                                  <div className="flex items-start justify-between gap-3">
+                                    <div>
+                                      <p className="whitespace-pre-line text-sm font-semibold text-slate-900">
+                                        {post.caption}
+                                      </p>
+                                      <p className="mt-1 text-xs text-slate-500">
+                                        {post.author} &bull;{' '}
+                                        {formatDisplayDate(post.createdAt)}
+                                        {post.updatedAt
+                                          ? ` • Updated ${formatDisplayDate(post.updatedAt)}`
+                                          : ''}
+                                      </p>
+                                    </div>
+                                    <div className="flex shrink-0 gap-2">
+                                      <button
+                                        type="button"
+                                        onClick={() => startEditing(post)}
+                                        className="cursor-pointer rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                                      >
+                                        Edit
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => handleDeletePost(post.id)}
+                                        className="cursor-pointer rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-100"
+                                      >
+                                        Delete
+                                      </button>
+                                    </div>
+                                  </div>
+
+                                  {displayPhotos.length > 0 && (
+                                    <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+                                      {displayPhotos.map((photoUrl, idx) => (
+                                        <img
+                                          key={`${photoUrl}-${idx}`}
+                                          src={photoUrl}
+                                          alt={`Activity photo ${idx + 1}`}
+                                          className="h-28 w-full rounded-xl border border-slate-200 object-cover"
+                                        />
                                       ))}
                                     </div>
                                   )}
-
-                                  <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-[#061534] px-4 py-2 text-sm font-medium text-white hover:bg-[#0d2558]">
-                                    <span>
-                                      {uploadingEdit ? 'Uploading...' : '+ Add More Photos'}
-                                    </span>
-                                    <input
-                                      type="file"
-                                      accept="image/*"
-                                      multiple
-                                      disabled={uploadingEdit || savingEdit}
-                                      onChange={handleEditPhotosAdd}
-                                      className="hidden"
-                                    />
-                                  </label>
                                 </div>
-
-                                {editError && (
-                                  <p className="text-sm text-red-600">{editError}</p>
-                                )}
-
-                                <div className="flex flex-wrap gap-2 pt-2">
-                                  <button
-                                    type="button"
-                                    disabled={savingEdit || uploadingEdit}
-                                    onClick={() => handleSaveEdit(post.id)}
-                                    className="cursor-pointer rounded-lg bg-amber-500 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-amber-400 disabled:opacity-50"
-                                  >
-                                    {savingEdit ? 'SAVING...' : 'SAVE CHANGES'}
-                                  </button>
-                                  <button
-                                    type="button"
-                                    disabled={savingEdit || uploadingEdit}
-                                    onClick={cancelEditing}
-                                    className="cursor-pointer rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100"
-                                  >
-                                    Cancel
-                                  </button>
-                                </div>
-                              </div>
-                            ) : (
-                              <div className="space-y-3">
-                                <div className="flex items-start justify-between gap-4">
-                                  <div>
-                                    <p className="whitespace-pre-line text-sm font-medium text-slate-900">
-                                      {post.caption}
-                                    </p>
-                                    <p className="mt-1 text-xs text-slate-500">
-                                      {post.author} &bull; Created{' '}
-                                      {formatDisplayDate(post.createdAt)}
-                                      {post.updatedAt
-                                        ? ` • Updated ${formatDisplayDate(post.updatedAt)}`
-                                        : ''}
-                                    </p>
-                                  </div>
-                                  <div className="flex shrink-0 gap-2">
-                                    <button
-                                      type="button"
-                                      onClick={() => startEditing(post)}
-                                      className="cursor-pointer rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
-                                    >
-                                      Edit
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={() => handleDeletePost(post.id)}
-                                      className="cursor-pointer rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-medium text-rose-700 hover:bg-rose-100"
-                                    >
-                                      Delete
-                                    </button>
-                                  </div>
-                                </div>
-
-                                {displayPhotos.length > 0 && (
-                                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                                    {displayPhotos.map((photoUrl, idx) => (
-                                      <img
-                                        key={`${photoUrl}-${idx}`}
-                                        src={photoUrl}
-                                        alt={`Activity photo ${idx + 1}`}
-                                        className="h-32 w-full rounded-lg border border-slate-200 object-cover"
-                                      />
-                                    ))}
-                                  </div>
-                                )}
-                              </div>
-                            )}
-                          </article>
-                        );
-                      })}
+                              )}
+                            </article>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </section>
+                </div>
+              ) : (
+                /* Issues & Concerns Inbox */
+                <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+                  <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
+                    <div>
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-amber-600">
+                        Portal Submissions
+                      </p>
+                      <h2 className="text-lg font-bold text-[#061534]">
+                        Issues &amp; Concerns Inbox ({filteredIssues.length})
+                      </h2>
                     </div>
-                  )}
-                </section>
-              </div>
-            ) : (
-              /* Issues & Concerns Inbox Section */
-              <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-                <div className="mb-5 flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-4">
-                  <div>
-                    <p className="text-xs font-bold uppercase tracking-wider text-amber-600">
-                      Portal Submissions
-                    </p>
-                    <h2 className="mt-0.5 text-xl font-bold text-[#061534]">
-                      Issues &amp; Concerns Inbox ({filteredIssues.length})
-                    </h2>
-                  </div>
 
-                  <div className="flex flex-wrap items-center gap-2">
-                    <input
-                      type="text"
-                      value={issueSearch}
-                      onChange={(e) => setIssueSearch(e.target.value)}
-                      placeholder="Search sender, LGU, category..."
-                      className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs text-slate-800 focus:border-[#061534] focus:outline-none"
-                    />
                     <button
                       type="button"
                       onClick={loadIssuesInbox}
@@ -1205,88 +1271,170 @@ export default function AdminPortalPage() {
                       Refresh Inbox
                     </button>
                   </div>
-                </div>
 
-                {issuesError && (
-                  <div className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-700">
-                    {issuesError}
-                  </div>
-                )}
+                  {issuesError && (
+                    <div className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-700">
+                      {issuesError}
+                    </div>
+                  )}
 
-                {loadingIssues ? (
-                  <p className="text-sm text-slate-500">Loading concerns inbox...</p>
-                ) : filteredIssues.length === 0 ? (
-                  <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-8 text-center text-sm text-slate-500">
-                    No issues or concerns found in the inbox.
-                  </div>
-                ) : (
-                  <div className="space-y-4">
-                    {filteredIssues.map((item) => {
-                      const lguLabel =
-                        item.lguOrOffice || item.lgu || 'DILG Caraga / LGU Stakeholder';
-                      const submittedDate = formatDisplayDate(
-                        item.submittedAt || item.createdAt
-                      );
+                  {loadingIssues ? (
+                    <p className="text-sm text-slate-500">Loading concerns inbox...</p>
+                  ) : filteredIssues.length === 0 ? (
+                    <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-8 text-center text-sm text-slate-500">
+                      No issues or concerns found in the inbox.
+                    </div>
+                  ) : (
+                    <div className="space-y-4">
+                      {filteredIssues.map((item) => {
+                        const lguLabel =
+                          item.lguOrOffice ||
+                          item.lgu ||
+                          'DILG Caraga / LGU Stakeholder';
+                        const submittedDate = formatDisplayDate(
+                          item.submittedAt || item.createdAt
+                        );
 
-                      return (
-                        <article
-                          key={item.id}
-                          className="rounded-xl border border-slate-200 bg-slate-50/60 p-4 transition hover:bg-white hover:shadow-xs"
-                        >
-                          <div className="flex flex-wrap items-start justify-between gap-3">
-                            <div>
-                              <div className="flex flex-wrap items-center gap-2">
-                                <span className="text-sm font-bold text-[#061534]">
-                                  {item.name || 'Anonymous / Stakeholder'}
-                                </span>
-                                {item.email && (
-                                  <span className="text-xs text-slate-500">
-                                    ({item.email})
+                        return (
+                          <article
+                            key={item.id}
+                            className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 transition hover:bg-white"
+                          >
+                            <div className="flex flex-wrap items-start justify-between gap-3">
+                              <div>
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <span className="text-sm font-bold text-[#061534]">
+                                    {item.name || 'Stakeholder'}
                                   </span>
-                                )}
-                                <span className="rounded-full bg-[#061534]/10 px-2.5 py-0.5 text-[11px] font-semibold text-[#061534]">
-                                  {lguLabel}
-                                </span>
-                                {item.category && (
-                                  <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-semibold text-amber-900">
-                                    {item.category}
+                                  {item.email && (
+                                    <span className="text-xs text-slate-500">
+                                      ({item.email})
+                                    </span>
+                                  )}
+                                  <span className="rounded-full bg-[#061534]/10 px-2.5 py-0.5 text-[11px] font-semibold text-[#061534]">
+                                    {lguLabel}
                                   </span>
-                                )}
-                                {item.priority && (
-                                  <span className="rounded-full border border-slate-300 bg-white px-2.5 py-0.5 text-[11px] font-semibold text-slate-700">
-                                    {item.priority}
-                                  </span>
+                                  {item.category && (
+                                    <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-semibold text-amber-900">
+                                      {item.category}
+                                    </span>
+                                  )}
+                                  {item.priority && (
+                                    <span className="rounded-full border border-slate-300 bg-white px-2.5 py-0.5 text-[11px] font-semibold text-slate-700">
+                                      {item.priority}
+                                    </span>
+                                  )}
+                                </div>
+                                {submittedDate && (
+                                  <p className="mt-1 text-xs text-slate-400">
+                                    Submitted: {submittedDate}
+                                  </p>
                                 )}
                               </div>
-                              {submittedDate && (
-                                <p className="mt-1 text-xs text-slate-400">
-                                  Submitted: {submittedDate}
-                                </p>
-                              )}
+
+                              <button
+                                type="button"
+                                disabled={deletingIssueId === item.id}
+                                onClick={() => handleDeleteIssue(item.id)}
+                                className="cursor-pointer rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-100 disabled:opacity-50"
+                              >
+                                {deletingIssueId === item.id ? 'Removing...' : 'Delete'}
+                              </button>
                             </div>
 
-                            <button
-                              type="button"
-                              disabled={deletingIssueId === item.id}
-                              onClick={() => handleDeleteIssue(item.id)}
-                              className="cursor-pointer rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-100 disabled:opacity-50"
-                            >
-                              {deletingIssueId === item.id ? 'Removing...' : 'Delete'}
-                            </button>
-                          </div>
+                            {item.message && (
+                              <p className="mt-3 whitespace-pre-line rounded-xl border border-slate-200/80 bg-white p-3.5 text-sm leading-relaxed text-slate-700">
+                                {item.message}
+                              </p>
+                            )}
+                          </article>
+                        );
+                      })}
+                    </div>
+                  )}
+                </section>
+              )}
+            </div>
 
-                          {item.message && (
-                            <p className="mt-3 whitespace-pre-line rounded-lg border border-slate-200/80 bg-white p-3.5 text-sm leading-relaxed text-slate-700">
-                              {item.message}
-                            </p>
-                          )}
-                        </article>
-                      );
-                    })}
+            {/* Right Summary & Recent Concerns Column (Matches Right Panel in Reference) */}
+            <aside className="space-y-5 lg:col-span-3">
+              {/* Quick Metrics Card */}
+              <div className="rounded-3xl border border-slate-200/90 bg-white p-5 shadow-sm">
+                <p className="text-xs font-bold uppercase tracking-wider text-amber-600">
+                  Overview
+                </p>
+                <h3 className="mt-1 text-base font-extrabold text-[#061534]">
+                  Portal Summary
+                </h3>
+
+                <div className="mt-4 grid grid-cols-2 gap-3">
+                  <div className="rounded-2xl bg-[#061534] p-3.5 text-white">
+                    <p className="text-[11px] font-semibold text-amber-300">
+                      Posts
+                    </p>
+                    <p className="mt-1 text-2xl font-black">{posts.length}</p>
                   </div>
-                )}
-              </section>
-            )}
+                  <div className="rounded-2xl border border-amber-300/60 bg-amber-50 p-3.5 text-[#061534]">
+                    <p className="text-[11px] font-bold text-amber-800">
+                      Inbox
+                    </p>
+                    <p className="mt-1 text-2xl font-black">{issues.length}</p>
+                  </div>
+                </div>
+
+                <div className="mt-3 rounded-2xl border border-slate-100 bg-slate-50 px-3.5 py-2.5 text-xs text-slate-600">
+                  <span className="font-bold text-[#061534]">Photos Hosted:</span>{' '}
+                  {totalPhotosCount} via Supabase Storage
+                </div>
+              </div>
+
+              {/* Latest Concern Messages Preview */}
+              <div className="rounded-3xl border border-slate-200/90 bg-white p-5 shadow-sm">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-sm font-extrabold text-[#061534]">
+                    Latest Concerns
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveTab('inbox');
+                      loadIssuesInbox();
+                    }}
+                    className="cursor-pointer text-[11px] font-bold text-amber-700 hover:underline"
+                  >
+                    Open Inbox
+                  </button>
+                </div>
+
+                <div className="mt-4 space-y-3">
+                  {issues.length === 0 ? (
+                    <p className="text-xs text-slate-400">
+                      No concern messages yet.
+                    </p>
+                  ) : (
+                    issues.slice(0, 4).map((msgItem) => (
+                      <div
+                        key={msgItem.id}
+                        onClick={() => setActiveTab('inbox')}
+                        className="cursor-pointer rounded-2xl border border-slate-100 bg-slate-50/70 p-3 transition hover:border-amber-400/50 hover:bg-amber-50/40"
+                      >
+                        <p className="truncate text-xs font-bold text-[#061534]">
+                          {msgItem.name || 'Stakeholder'}
+                        </p>
+                        <p className="truncate text-[11px] font-medium text-amber-700">
+                          {msgItem.lguOrOffice || msgItem.lgu || msgItem.category || 'Concern'}
+                        </p>
+                        {msgItem.message && (
+                          <p className="mt-1 line-clamp-2 text-[11px] text-slate-600">
+                            {msgItem.message}
+                          </p>
+                        )}
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            </aside>
           </div>
         )}
       </main>
