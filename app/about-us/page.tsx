@@ -33,30 +33,30 @@ export default function Page() {
     >
       <div className="mx-auto max-w-6xl space-y-8 py-2">
         {/* Clean Modern Split Leadership Card */}
-        <section className="relative overflow-hidden rounded-3xl border border-slate-200/80 bg-white p-4 shadow-[0_20px_50px_rgba(15,23,42,0.06)] sm:p-6 lg:p-8">
-          {/* Subtle Ambient Glows Matching Reference */}
-          <div className="pointer-events-none absolute -top-24 -right-24 h-72 w-72 rounded-full bg-indigo-200/45 blur-3xl" />
-          <div className="pointer-events-none absolute -bottom-24 -left-24 h-64 w-64 rounded-full bg-sky-100/70 blur-3xl" />
+        <section className="relative overflow-hidden rounded-3xl border border-slate-200/90 bg-white p-4 shadow-[0_20px_50px_rgba(6,21,52,0.08)] sm:p-6 lg:p-8">
+          {/* Subtle Navy & Amber Ambient Accents */}
+          <div className="pointer-events-none absolute -top-24 -right-24 h-72 w-72 rounded-full bg-blue-950/10 blur-3xl" />
+          <div className="pointer-events-none absolute -bottom-24 -left-24 h-64 w-64 rounded-full bg-amber-300/20 blur-3xl" />
 
           <div className="relative z-10 grid grid-cols-1 items-stretch gap-7 lg:grid-cols-12 lg:gap-10">
-            {/* Left Column: Soft Indigo/Blue Card + Portrait */}
-            <div className="flex flex-col justify-between rounded-3xl bg-gradient-to-b from-[#5b6ef5] via-[#4f62e8] to-[#3f52d1] p-6 text-white shadow-sm sm:p-7 lg:col-span-5">
+            {/* Left Column: Dark Navy Theme Matching Top Header */}
+            <div className="flex flex-col justify-between rounded-3xl border border-amber-400/25 bg-gradient-to-b from-[#061534] via-[#0b1f4a] to-[#040e24] p-6 text-white shadow-md sm:p-7 lg:col-span-5">
               <div>
-                <span className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-[11px] font-semibold tracking-wide text-indigo-50">
-                  <span className="h-1.5 w-1.5 rounded-full bg-amber-300" />
+                <span className="inline-flex items-center gap-2 rounded-full border border-amber-400/30 bg-white/10 px-3 py-1 text-[11px] font-semibold tracking-wide text-amber-300">
+                  <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
                   DILG Caraga • Region XIII
                 </span>
 
-                <h2 className="mt-4 text-2xl font-bold leading-snug tracking-tight sm:text-3xl">
+                <h2 className="mt-4 text-2xl font-bold leading-snug tracking-tight text-white sm:text-3xl">
                   Systems are only as strong as the people behind them.
                 </h2>
 
-                <p className="mt-2 text-xs font-medium uppercase tracking-wider text-indigo-100/90">
+                <p className="mt-2 text-xs font-semibold uppercase tracking-wider text-amber-300/90">
                   Technology empowers. Human judgment delivers.
                 </p>
               </div>
 
-              <div className="mt-6 overflow-hidden rounded-2xl border border-white/20 bg-white/10">
+              <div className="mt-6 overflow-hidden rounded-2xl border border-white/15 bg-slate-900/70">
                 {!chiefImgError ? (
                   <img
                     src="/logo/pdmu-chief.png"
@@ -66,7 +66,7 @@ export default function Page() {
                   />
                 ) : (
                   <div className="flex h-72 w-full flex-col items-center justify-center p-6 text-center sm:h-80">
-                    <span className="text-xs font-semibold text-indigo-100">
+                    <span className="text-xs font-semibold text-amber-200">
                       Upload photo to public/logo/pdmu-chief.png
                     </span>
                   </div>
@@ -78,11 +78,11 @@ export default function Page() {
                   <p className="text-sm font-bold tracking-tight text-white">
                     JOJO A. SERENADO
                   </p>
-                  <p className="text-xs text-indigo-100/90">
+                  <p className="text-xs text-slate-300">
                     LGOO VI • PDMU Head, DILG Caraga
                   </p>
                 </div>
-                <span className="rounded-full bg-white/15 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-white">
+                <span className="rounded-full border border-amber-400/30 bg-amber-400/15 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-amber-300">
                   Leadership
                 </span>
               </div>
@@ -92,10 +92,10 @@ export default function Page() {
             <div className="flex flex-col justify-between py-1 lg:col-span-7 lg:py-3">
               <div>
                 <div className="mb-5">
-                  <p className="text-xs font-semibold uppercase tracking-widest text-[#4f62e8]">
+                  <p className="text-xs font-semibold uppercase tracking-widest text-amber-600">
                     Leadership Statement
                   </p>
-                  <h3 className="mt-1 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
+                  <h3 className="mt-1 text-2xl font-bold tracking-tight text-[#061534] sm:text-3xl">
                     People, Integrity &amp; Public Trust
                   </h3>
                 </div>
@@ -121,14 +121,14 @@ export default function Page() {
                     This PDMU web portal stands as both a window into our operations and a testament to our enduring commitment. It reflects our resolve to uphold transparency, strengthen LGU capacities, and champion excellence in infrastructure governance across every province, city, and municipality in Caraga.
                   </p>
 
-                  <p className="rounded-2xl border border-slate-200/80 bg-slate-50/80 p-4 font-medium text-slate-800">
+                  <p className="rounded-2xl border border-slate-200/90 border-l-4 border-l-[#061534] bg-slate-50/90 p-4 font-medium text-slate-800">
                     Together—powered by technology, driven by competent people, and anchored on public service—we remain steadfast in building resilient and progressive communities across the region.
                   </p>
                 </div>
               </div>
 
               <div className="mt-7 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-4 text-xs text-slate-500">
-                <span className="font-semibold text-slate-700">
+                <span className="font-semibold text-[#061534]">
                   JOJO A. SERENADO • LGOO VI, PDMU Head
                 </span>
                 <span>DILG Region XIII (Caraga)</span>
@@ -138,13 +138,13 @@ export default function Page() {
         </section>
 
         {/* Minimal Modern Core Team Section */}
-        <section className="overflow-hidden rounded-3xl border border-slate-200/80 bg-white p-6 shadow-[0_16px_40px_rgba(15,23,42,0.05)] sm:p-8">
+        <section className="overflow-hidden rounded-3xl border border-slate-200/90 bg-white p-6 shadow-[0_16px_40px_rgba(6,21,52,0.06)] sm:p-8">
           <div className="mb-6 flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 pb-4">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-widest text-[#4f62e8]">
+              <p className="text-xs font-semibold uppercase tracking-widest text-amber-600">
                 Regional Structure
               </p>
-              <h2 className="mt-1 text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
+              <h2 className="mt-1 text-xl font-bold tracking-tight text-[#061534] sm:text-2xl">
                 Meet the Core Team
               </h2>
               <p className="mt-1 text-xs text-slate-500 sm:text-sm">
@@ -155,7 +155,7 @@ export default function Page() {
             <button
               type="button"
               onClick={handleOpenModal}
-              className="cursor-pointer rounded-xl border border-slate-200 bg-slate-50 px-4 py-2 text-xs font-semibold text-slate-700 transition hover:border-[#4f62e8] hover:bg-[#4f62e8] hover:text-white"
+              className="cursor-pointer rounded-xl border border-slate-200 bg-slate-50 px-4 py-2 text-xs font-semibold text-[#061534] transition hover:border-[#061534] hover:bg-[#061534] hover:text-amber-300"
             >
               View Fullscreen &amp; Zoom
             </button>
@@ -180,9 +180,9 @@ export default function Page() {
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="flex max-h-[92vh] w-full max-w-7xl flex-col overflow-hidden rounded-2xl border border-white/15 bg-slate-900 text-white shadow-2xl"
+            className="flex max-h-[92vh] w-full max-w-7xl flex-col overflow-hidden rounded-2xl border border-white/15 bg-[#061534] text-white shadow-2xl"
           >
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 bg-slate-950 px-5 py-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 bg-[#040e24] px-5 py-3.5">
               <span className="text-sm font-semibold">PDMU Organizational Chart</span>
 
               <div className="flex items-center gap-2">
