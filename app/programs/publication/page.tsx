@@ -1,4 +1,4 @@
-﻿import PortalPageShell from '@/components/PortalPageShell';
+import PortalPageShell from '@/components/PortalPageShell';
 
 const LAMPUS_EDITIONS = [
   {
@@ -45,14 +45,14 @@ export default function Page() {
           {LAMPUS_EDITIONS.map((item) => (
             <article
               key={item.title}
-              className="flex flex-col justify-between overflow-hidden rounded-xl border border-slate-200 bg-slate-50/70 transition hover:border-[#0b1f4c]/40 hover:bg-white"
+              className="group flex flex-col justify-between overflow-hidden rounded-xl border border-slate-200 bg-slate-50/70 transition-all duration-300 hover:-translate-y-1 hover:border-[#0b1f4c]/40 hover:bg-white hover:shadow-lg"
             >
               <div>
                 <div className="aspect-[16/10] w-full overflow-hidden border-b border-slate-200 bg-slate-100">
                   <img
                     src={item.imageSrc}
                     alt={item.imageAlt}
-                    className="h-full w-full object-cover"
+                    className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
                   />
                 </div>
 
@@ -60,7 +60,9 @@ export default function Page() {
                   <span className="inline-block rounded-md bg-[#0b1f4c]/10 px-2.5 py-1 text-xs font-medium text-[#0b1f4c]">
                     {item.tag}
                   </span>
-                  <h3 className="mt-3 text-xl font-bold text-[#0b1f4c]">{item.title}</h3>
+                  <h3 className="mt-3 text-xl font-bold text-[#0b1f4c] transition-colors group-hover:text-[#132e6b]">
+                    {item.title}
+                  </h3>
                   <p className="mt-2 text-sm leading-relaxed text-slate-600">
                     {item.description}
                   </p>
