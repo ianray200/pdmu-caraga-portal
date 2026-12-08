@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import Navbar from '@/components/Navbar';
 import HeroLandscapeSlideshow from '@/components/HeroLandscapeSlideshow';
+import HomeLgsfDashboard from '@/components/HomeLgsfDashboard';
 
 interface ActivityPost {
   id: string;
@@ -504,7 +505,7 @@ export default function Home() {
         </div>
       </section>
 
-      {/* Quick Links & Recent Activities Section */}
+      {/* Quick Links, LGSF Dashboard & Recent Activities Section */}
       <main className="flex-1 max-w-[1600px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-10">
         <div className="text-center mb-7">
           <h2 className="text-lg sm:text-xl font-extrabold uppercase tracking-wider text-slate-900 inline-block border-b-2 border-amber-500 pb-1">
@@ -549,6 +550,9 @@ export default function Home() {
             ))}
           </div>
         </div>
+
+        {/* Modern LGSF Dashboard Connected to /funding-programs/lgsf */}
+        <HomeLgsfDashboard />
 
         {/* Recent Activities Feed */}
         <section className="mt-10 bg-white border border-slate-200 rounded-2xl p-5 sm:p-7 shadow-sm">
