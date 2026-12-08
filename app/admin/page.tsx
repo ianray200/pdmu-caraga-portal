@@ -16,7 +16,7 @@ export interface ActivityPost {
 
 const STORAGE_KEY = 'pdmu_recent_activities_v1';
 const ADMIN_TEMP_PASSCODE = 'PDMU-ADMIN-2026';
-const TARGET_MAX_BYTES = 2.5 * 1024 * 1024; // Keeps single-request payload well under Vercel 413 limit
+const TARGET_MAX_BYTES = 2.5 * 1024 * 1024;
 
 function normalizePhotoUrl(rawUrl?: string): string {
   if (!rawUrl || typeof rawUrl !== 'string') return '';
@@ -31,9 +31,6 @@ function normalizePhotoUrl(rawUrl?: string): string {
     .trim();
   if (/^https?:\/\//i.test(cleaned)) {
     return cleaned;
-  }
-  if (/^pub-[a-z0-9]+\.r2\.dev\//i.test(cleaned)) {
-    return `https://${cleaned}`;
   }
   return cleaned;
 }
@@ -181,7 +178,7 @@ function createLocalPreviews(files: File[]): string[] {
   return files.map((file) => URL.createObjectURL(file));
 }
 
-async function uploadFilesToR2(files: File[]): Promise<string[]> {
+async function uploadFilesToStorage(files: File[]): Promise<string[]> {
   const uploadedUrls: string[] = [];
 
   for (const originalFile of files) {
@@ -347,13 +344,13 @@ export default function AdminActivitiesPage() {
     setUploadingNew(true);
 
     try {
-      const uploaded = await uploadFilesToR2(validFiles);
+      const uploaded = await uploadFilesToStorage(validFiles);
       setNewPhotoUrls((prev) => {
         const withoutPreviews = prev.filter((u) => !previews.includes(u));
         return [...withoutPreviews, ...uploaded];
       });
       previews.forEach((u) => URL.revokeObjectURL(u));
-      setStatusMsg(`Uploaded ${uploaded.length} photo(s) to R2.`);
+      setStatusMsg(`Uploaded ${uploaded.length} photo(s) to Supabase Storage.`);
     } catch (err) {
       setNewPhotoUrls((prev) => prev.filter((u) => !previews.includes(u)));
       previews.forEach((u) => URL.revokeObjectURL(u));
@@ -477,7 +474,7 @@ export default function AdminActivitiesPage() {
     setUploadingEdit(true);
 
     try {
-      const uploaded = await uploadFilesToR2(validFiles);
+      const uploaded = await uploadFilesToStorage(validFiles);
       setEditPhotos((prev) => {
         const withoutPreviews = prev.filter((u) => !previews.includes(u));
         return [...withoutPreviews, ...uploaded];
@@ -583,17 +580,17 @@ export default function AdminActivitiesPage() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
+    <div className="min-h-screen bg-slate-100 text-slate-900">
       <Navbar />
 
-      <main className="mx-auto max-w-5xl px-4 py-8">
+      <main className="mx-auto max-w-6xl px-4 py-8">
         <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
           <div>
             <h1 className="text-2xl font-bold text-slate-900">
               Admin — Recent Activities Manager
             </h1>
             <p className="text-sm text-slate-600">
-              Publish, edit, and manage photos stored in Cloudflare R2 &amp; Supabase.
+              Publish, edit, and manage activity posts and photos stored in Supabase.
             </p>
           </div>
           <Link
@@ -605,41 +602,123 @@ export default function AdminActivitiesPage() {
         </div>
 
         {!isAuthenticated ? (
-          <section className="mx-auto max-w-md rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-            <h2 className="mb-2 text-lg font-semibold text-slate-900">Admin Access</h2>
-            <p className="mb-4 text-sm text-slate-600">
-              Enter the admin passcode to manage activity posts.
-            </p>
-            <form onSubmit={handleLogin} className="space-y-4">
-              <div>
-                <label className="mb-1 block text-sm font-medium text-slate-700">
-                  Passcode
-                </label>
-                <div className="flex gap-2">
-                  <input
-                    type={showPasscode ? 'text' : 'password'}
-                    value={passcode}
-                    onChange={(e) => setPasscode(e.target.value)}
-                    placeholder="Enter admin passcode"
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPasscode((s) => !s)}
-                    className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100"
+          <section className="mx-auto max-w-4xl overflow-hidden rounded-3xl border border-slate-200/90 bg-white p-3 shadow-xl sm:p-4">
+            <div className="grid grid-cols-1 items-stretch gap-6 md:grid-cols-12 md:gap-8">
+              {/* Left Blue Feature & Illustration Panel */}
+              <div className="flex flex-col justify-between rounded-2xl bg-gradient-to-br from-blue-600 via-indigo-600 to-blue-800 p-6 text-white sm:p-8 md:col-span-5">
+                <div>
+                  <span className="inline-block rounded-full bg-white/15 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-blue-100">
+                    DILG Caraga • Region XIII
+                  </span>
+                  <h2 className="mt-4 text-2xl font-extrabold leading-snug sm:text-3xl">
+                    Simplify activity updates with PDMU Admin
+                  </h2>
+                  <p className="mt-2.5 text-xs leading-relaxed text-blue-100/90 sm:text-sm">
+                    Publish field updates, manage event photos, and keep Recent Activities synced on Supabase.
+                  </p>
+                </div>
+
+                {/* Clean Desk & Admin Illustration */}
+                <div className="mt-6 flex items-center justify-center">
+                  <svg
+                    viewBox="0 0 260 175"
+                    className="h-40 w-full max-w-[240px]"
+                    role="img"
+                    aria-label="PDMU Admin Desk Illustration"
                   >
-                    {showPasscode ? 'Hide' : 'Show'}
-                  </button>
+                    <ellipse cx="130" cy="158" rx="88" ry="8" fill="rgba(15, 23, 42, 0.25)" />
+                    {/* Monitor */}
+                    <rect x="44" y="42" width="68" height="46" rx="6" fill="#1e293b" stroke="#93c5fd" strokeWidth="2" />
+                    <rect x="49" y="47" width="58" height="34" rx="3" fill="#dbeafe" />
+                    <rect x="55" y="53" width="28" height="4" rx="2" fill="#3b82f6" />
+                    <rect x="55" y="61" width="44" height="3" rx="1.5" fill="#93c5fd" />
+                    <rect x="55" y="67" width="36" height="3" rx="1.5" fill="#93c5fd" />
+                    <rect x="73" y="88" width="10" height="8" fill="#475569" />
+                    <rect x="64" y="95" width="28" height="4" rx="2" fill="#64748b" />
+
+                    {/* Laptop */}
+                    <rect x="148" y="64" width="52" height="32" rx="4" fill="#1e293b" stroke="#fde68a" strokeWidth="2" />
+                    <rect x="152" y="68" width="44" height="22" rx="2" fill="#fef3c7" />
+                    <rect x="142" y="96" width="64" height="4" rx="2" fill="#e2e8f0" />
+
+                    {/* Character */}
+                    <circle cx="130" cy="54" r="14" fill="#fed7aa" />
+                    <path d="M114 48 Q130 33 146 48 Z" fill="#fbbf24" />
+                    <circle cx="125" cy="54" r="1.8" fill="#1e293b" />
+                    <circle cx="135" cy="54" r="1.8" fill="#1e293b" />
+                    <path d="M126 60 Q130 64 134 60" stroke="#9a3412" strokeWidth="1.8" fill="none" strokeLinecap="round" />
+                    <path d="M112 72 Q130 66 148 72 L152 99 L108 99 Z" fill="#ffffff" />
+
+                    {/* Desk */}
+                    <rect x="30" y="99" width="200" height="8" rx="4" fill="#0f172a" />
+                    <rect x="46" y="107" width="7" height="48" rx="3" fill="#1e293b" />
+                    <rect x="207" y="107" width="7" height="48" rx="3" fill="#1e293b" />
+
+                    {/* Small Plant */}
+                    <rect x="206" y="83" width="14" height="16" rx="3" fill="#f59e0b" />
+                    <circle cx="210" cy="77" r="6" fill="#4ade80" />
+                    <circle cx="217" cy="79" r="5" fill="#22c55e" />
+                  </svg>
                 </div>
               </div>
-              {authError && <p className="text-sm text-red-600">{authError}</p>}
-              <button
-                type="submit"
-                className="w-full rounded-lg bg-blue-900 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800"
-              >
-                Unlock Admin Portal
-              </button>
-            </form>
+
+              {/* Right Login / Passcode Form Panel */}
+              <div className="flex flex-col justify-center px-2 py-4 sm:px-6 md:col-span-7">
+                <div className="mb-6">
+                  <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-blue-700">
+                    <span className="inline-block h-2.5 w-2.5 rounded-full bg-amber-500" />
+                    <span>PDMU Web Portal</span>
+                  </div>
+                  <h2 className="mt-2 text-2xl font-extrabold text-slate-900 sm:text-3xl">
+                    Admin Access
+                  </h2>
+                  <p className="mt-1 text-sm text-slate-500">
+                    Enter your admin passcode to manage activity posts.
+                  </p>
+                </div>
+
+                <form onSubmit={handleLogin} className="space-y-4">
+                  <div>
+                    <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-600">
+                      Admin Passcode
+                    </label>
+                    <div className="flex gap-2">
+                      <input
+                        type={showPasscode ? 'text' : 'password'}
+                        value={passcode}
+                        onChange={(e) => setPasscode(e.target.value)}
+                        placeholder="Enter admin passcode"
+                        className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPasscode((s) => !s)}
+                        className="shrink-0 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                      >
+                        {showPasscode ? 'Hide' : 'Show'}
+                      </button>
+                    </div>
+                  </div>
+
+                  {authError && (
+                    <p className="rounded-lg bg-rose-50 px-3 py-2 text-xs font-medium text-rose-600">
+                      {authError}
+                    </p>
+                  )}
+
+                  <button
+                    type="submit"
+                    className="w-full rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-4 py-3 text-sm font-bold text-white shadow-md transition hover:from-blue-700 hover:to-indigo-700 cursor-pointer"
+                  >
+                    Unlock Admin Portal
+                  </button>
+                </form>
+
+                <div className="mt-6 border-t border-slate-100 pt-4 text-center text-xs text-slate-400">
+                  Authorized PDMU Caraga Personnel Only
+                </div>
+              </div>
+            </div>
           </section>
         ) : (
           <div className="space-y-8">
@@ -883,7 +962,7 @@ export default function AdminActivitiesPage() {
                                 <button
                                   type="button"
                                   onClick={() => startEditing(post)}
-                                  className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
+                                  className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
                                 >
                                   Edit
                                 </button>
@@ -899,12 +978,12 @@ export default function AdminActivitiesPage() {
 
                             {displayPhotos.length > 0 && (
                               <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                                {displayPhotos.map((url, idx) => (
+                                {displayPhotos.map((photoUrl, idx) => (
                                   <img
-                                    key={`${url}-${idx}`}
-                                    src={url}
-                                    alt={`${post.caption || 'Activity'} - Photo ${idx + 1}`}
-                                    className="h-28 w-full rounded-lg border border-slate-200 object-cover"
+                                    key={`${photoUrl}-${idx}`}
+                                    src={photoUrl}
+                                    alt={`Activity photo ${idx + 1}`}
+                                    className="h-32 w-full rounded-lg border border-slate-200 object-cover"
                                   />
                                 ))}
                               </div>
