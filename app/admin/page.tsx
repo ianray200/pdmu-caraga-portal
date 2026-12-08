@@ -16,6 +16,7 @@ export interface ActivityPost {
 
 const STORAGE_KEY = 'pdmu_recent_activities_v1';
 const ADMIN_TEMP_PASSCODE = 'PDMU-ADMIN-2026';
+const TARGET_MAX_BYTES = 2.5 * 1024 * 1024; // Keeps single-request payload well under Vercel 413 limit
 
 function normalizePhotoUrl(rawUrl?: string): string {
   if (!rawUrl || typeof rawUrl !== 'string') return '';
@@ -78,13 +79,27 @@ function validateImageFiles(
   return validFiles;
 }
 
+function canvasToBlobAsync(
+  canvas: HTMLCanvasElement,
+  mimeType: string,
+  quality: number
+): Promise<Blob | null> {
+  return new Promise((resolve) => {
+    canvas.toBlob((blob) => resolve(blob), mimeType, quality);
+  });
+}
+
+function toJpegFileName(originalName: string): string {
+  const base = originalName.replace(/\.[^/.]+$/, '') || 'photo';
+  return `${base}.jpg`;
+}
+
 async function prepareFileForUpload(file: File): Promise<File> {
   if (typeof window === 'undefined' || !file.type.startsWith('image/')) {
     return file;
   }
 
-  // Only compress if larger than 3 MB to avoid Vercel 413 payload limits
-  if (file.size <= 3 * 1024 * 1024) {
+  if (file.size <= TARGET_MAX_BYTES) {
     return file;
   }
 
@@ -92,47 +107,61 @@ async function prepareFileForUpload(file: File): Promise<File> {
     const img = new Image();
     const objectUrl = URL.createObjectURL(file);
 
-    img.onload = () => {
+    img.onload = async () => {
       try {
-        const maxDim = 1920;
-        let { width, height } = img;
-        if (width > maxDim || height > maxDim) {
-          if (width >= height) {
-            height = Math.round((height * maxDim) / width);
-            width = maxDim;
-          } else {
-            width = Math.round((width * maxDim) / height);
-            height = maxDim;
+        const steps = [
+          { maxDim: 1920, quality: 0.82 },
+          { maxDim: 1600, quality: 0.74 },
+          { maxDim: 1280, quality: 0.66 },
+          { maxDim: 1024, quality: 0.58 },
+        ];
+
+        let bestBlob: Blob | null = null;
+
+        for (const step of steps) {
+          let { width, height } = img;
+          if (width > step.maxDim || height > step.maxDim) {
+            if (width >= height) {
+              height = Math.max(1, Math.round((height * step.maxDim) / width));
+              width = step.maxDim;
+            } else {
+              width = Math.max(1, Math.round((width * step.maxDim) / height));
+              height = step.maxDim;
+            }
+          }
+
+          const canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) break;
+
+          ctx.drawImage(img, 0, 0, width, height);
+          const blob = await canvasToBlobAsync(canvas, 'image/jpeg', step.quality);
+          if (blob) {
+            if (!bestBlob || blob.size < bestBlob.size) {
+              bestBlob = blob;
+            }
+            if (blob.size <= TARGET_MAX_BYTES) {
+              bestBlob = blob;
+              break;
+            }
           }
         }
 
-        const canvas = document.createElement('canvas');
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext('2d');
-        if (!ctx) {
-          URL.revokeObjectURL(objectUrl);
-          resolve(file);
+        URL.revokeObjectURL(objectUrl);
+
+        if (bestBlob && bestBlob.size < file.size) {
+          resolve(
+            new File([bestBlob], toJpegFileName(file.name), {
+              type: 'image/jpeg',
+              lastModified: Date.now(),
+            })
+          );
           return;
         }
 
-        ctx.drawImage(img, 0, 0, width, height);
-        canvas.toBlob(
-          (blob) => {
-            URL.revokeObjectURL(objectUrl);
-            if (!blob) {
-              resolve(file);
-              return;
-            }
-            const compressed = new File([blob], file.name, {
-              type: 'image/jpeg',
-              lastModified: Date.now(),
-            });
-            resolve(compressed.size < file.size ? compressed : file);
-          },
-          'image/jpeg',
-          0.82
-        );
+        resolve(file);
       } catch {
         URL.revokeObjectURL(objectUrl);
         resolve(file);
@@ -159,7 +188,6 @@ async function uploadFilesToR2(files: File[]): Promise<string[]> {
     const file = await prepareFileForUpload(originalFile);
     const formData = new FormData();
     formData.append('file', file);
-    formData.append('files', file);
 
     const res = await fetch('/api/upload', {
       method: 'POST',
