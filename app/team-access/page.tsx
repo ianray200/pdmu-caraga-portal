@@ -332,6 +332,7 @@ export default function TeamAccessPage() {
     setSelectedStatus('All');
     setSearchQuery('');
     setOnlyLacking(false);
+    setSelectedProjectCode(null);
     setShowExecutiveBrief(false);
   }
 
@@ -345,16 +346,19 @@ export default function TeamAccessPage() {
     setSelectedStatus('All');
     setSearchQuery('');
     setOnlyLacking(false);
+    setSelectedProjectCode(null);
     setProjectPage(1);
   }
 
   function handleClearSubFilters() {
+    setSelectedMunicipality('All');
     setSelectedProgram('All');
     setSelectedYear('All');
     setSelectedProjectId('All');
     setSelectedStatus('All');
     setSearchQuery('');
     setOnlyLacking(false);
+    setSelectedProjectCode(null);
     setProjectPage(1);
   }
 
@@ -795,6 +799,28 @@ export default function TeamAccessPage() {
     activeAccount,
   ]);
 
+  const activeFilterCount = useMemo(() => {
+    let count = 0;
+    if (selectedProvince !== 'All') count += 1;
+    if (selectedMunicipality !== 'All') count += 1;
+    if (selectedProgram !== 'All') count += 1;
+    if (selectedYear !== 'All') count += 1;
+    if (selectedProjectId !== 'All') count += 1;
+    if (selectedStatus !== 'All') count += 1;
+    if (searchQuery.trim().length > 0) count += 1;
+    if (onlyLacking) count += 1;
+    return count;
+  }, [
+    selectedProvince,
+    selectedMunicipality,
+    selectedProgram,
+    selectedYear,
+    selectedProjectId,
+    selectedStatus,
+    searchQuery,
+    onlyLacking,
+  ]);
+
   function buildPlainExecutiveText(): string {
     const lines: string[] = [
       'REPUBLIC OF THE PHILIPPINES',
@@ -872,6 +898,13 @@ export default function TeamAccessPage() {
     }, 150);
   }
 
+  const filterSelectClass = (isActive: boolean) =>
+    `w-full rounded-xl border px-3 py-2 text-xs font-semibold transition focus:outline-none ${
+      isActive
+        ? 'border-amber-400 bg-amber-50/70 text-[#061534] ring-2 ring-amber-400/30'
+        : 'border-slate-300 bg-white text-slate-800 hover:border-slate-400 focus:border-[#061534]'
+    }`;
+
   return (
     <div className="min-h-screen bg-[#f4f6fb] text-slate-900 flex flex-col">
       <style jsx global>{`
@@ -902,17 +935,18 @@ export default function TeamAccessPage() {
         <Navbar />
       </div>
 
-      <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 print-only-container">
-        <div className="no-print mb-4 flex flex-wrap items-center justify-between gap-3">
+      <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-7 print-only-container">
+        {/* Top Action Bar */}
+        <div className="no-print mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-2.5 shadow-sm">
           <div className="flex flex-wrap items-center gap-3">
-            <Link href="/" className="text-xs font-semibold text-blue-900 hover:underline">
+            <Link href="/" className="text-xs font-bold text-[#061534] hover:underline">
               &larr; Back to Home
             </Link>
             {activeAccount && (
               <button
                 type="button"
                 onClick={handleResetProvinceScope}
-                className="rounded-lg border border-slate-300 bg-white px-3 py-1 text-xs font-bold text-slate-800 hover:bg-slate-50 transition cursor-pointer"
+                className="rounded-lg border border-slate-300 bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-800 hover:bg-slate-100 transition cursor-pointer"
               >
                 &#8634; All Provinces
               </button>
@@ -921,20 +955,20 @@ export default function TeamAccessPage() {
 
           {activeAccount && (
             <div className="flex flex-wrap items-center gap-2.5">
-              <span className="rounded-full bg-amber-100 px-3 py-1 text-[11px] font-bold text-amber-950">
+              <span className="rounded-full border border-amber-300 bg-amber-100 px-3 py-1 text-[11px] font-bold text-amber-950">
                 {activeAccount.label} ({activeAccount.username})
               </span>
               <button
                 type="button"
                 onClick={handleSwitchAccount}
-                className="rounded-lg border border-slate-300 bg-white px-3 py-1 text-xs font-bold text-slate-700 hover:bg-slate-50 transition cursor-pointer"
+                className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50 transition cursor-pointer"
               >
                 Switch Province / Focal
               </button>
               <button
                 type="button"
                 onClick={handleSwitchAccount}
-                className="text-xs font-bold text-rose-700 hover:underline cursor-pointer"
+                className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-bold text-rose-700 hover:bg-rose-100 transition cursor-pointer"
               >
                 Sign Out
               </button>
@@ -942,17 +976,28 @@ export default function TeamAccessPage() {
           )}
         </div>
 
+        {/* Hero Header */}
         <div className="no-print w-full bg-[#061534] text-white rounded-2xl p-6 sm:p-7 border-b-4 border-amber-500 shadow-md mb-6 flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <span className="inline-block bg-amber-500 text-slate-950 text-[11px] font-black uppercase tracking-wider px-3 py-1 rounded-full mb-2">
-              PDMU Caraga &bull; Project Monitoring &amp; Briefing Hub
-            </span>
-            <h1 className="text-2xl sm:text-3xl font-black tracking-tight">
-              Project Status, Accomplishment &amp; Lacking Docs Tracker
-            </h1>
-            <p className="text-xs sm:text-sm text-slate-200 mt-1 max-w-3xl">
-              PULSE Updating &amp; Document Tracker &bull; Real-time project status &amp; accomplishments via PULSE, lacking documents tracking, multi-filters, and print-ready Executive Summary briefs.
-            </p>
+          <div className="flex items-start gap-4">
+            {!logoLoadError && (
+              <img
+                src="/dilg-logo.png"
+                alt="DILG Caraga Logo"
+                onError={() => setLogoLoadError(true)}
+                className="hidden sm:block h-12 w-12 rounded-xl border border-amber-400/40 bg-white/10 object-contain p-1 shrink-0"
+              />
+            )}
+            <div>
+              <span className="inline-block bg-amber-500 text-slate-950 text-[11px] font-black uppercase tracking-wider px-3 py-1 rounded-full mb-2">
+                PDMU Caraga &bull; Project Monitoring &amp; Briefing Hub
+              </span>
+              <h1 className="text-2xl sm:text-3xl font-black tracking-tight">
+                Project Status, Accomplishment &amp; Lacking Docs Tracker
+              </h1>
+              <p className="text-xs sm:text-sm text-slate-200 mt-1 max-w-3xl">
+                PULSE Updating &amp; Document Tracker &bull; Real-time project status &amp; accomplishments via PULSE, lacking documents tracking, multi-filters, and print-ready Executive Summary briefs.
+              </p>
+            </div>
           </div>
 
           {activeAccount && (
@@ -976,9 +1021,9 @@ export default function TeamAccessPage() {
         </div>
 
         {!activeAccount ? (
-          <div className="max-w-md mx-auto rounded-2xl border border-slate-200/90 bg-white p-6 sm:p-8 shadow-sm">
+          <div className="max-w-md mx-auto rounded-2xl border border-slate-200 bg-white p-6 sm:p-8 shadow-sm">
             <div className="mb-5">
-              <span className="inline-block rounded-full bg-blue-50 border border-blue-200 px-3 py-0.5 text-[10px] font-bold uppercase tracking-wider text-blue-900">
+              <span className="inline-block rounded-full bg-amber-100 border border-amber-300 px-3 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-950">
                 Restricted Team Portal
               </span>
               <h2 className="mt-2.5 text-xl font-black text-[#061534]">
@@ -991,139 +1036,135 @@ export default function TeamAccessPage() {
 
             <form onSubmit={handleLogin} className="space-y-4">
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                  Username
+                <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
+                  Focal Username
                 </label>
                 <input
                   type="text"
-                  autoComplete="username"
+                  required
                   value={usernameInput}
                   onChange={(e) => setUsernameInput(e.target.value)}
-                  required
-                  placeholder="Enter username"
-                  className="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#061534] transition"
+                  placeholder="e.g., pdmu.regional or pdmu.ads"
+                  className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 focus:border-[#061534] focus:bg-white focus:outline-none"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
                   Access Code
                 </label>
                 <input
                   type="password"
-                  autoComplete="current-password"
+                  required
                   value={passcodeInput}
                   onChange={(e) => setPasscodeInput(e.target.value)}
-                  required
                   placeholder="Enter access code"
-                  className="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#061534] transition"
+                  className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 focus:border-[#061534] focus:bg-white focus:outline-none"
                 />
               </div>
 
               {authError && (
-                <div className="rounded-xl bg-rose-50 border border-rose-200 px-3.5 py-2.5 text-xs font-semibold text-rose-800">
+                <p className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-semibold text-rose-700">
                   {authError}
-                </div>
+                </p>
               )}
 
               <button
                 type="submit"
-                className="w-full bg-[#061534] hover:bg-[#0d2558] text-white text-xs font-extrabold uppercase tracking-wider py-3 rounded-xl shadow-sm transition cursor-pointer"
+                className="w-full cursor-pointer rounded-xl bg-[#061534] px-4 py-3 text-xs font-black uppercase tracking-wider text-amber-300 shadow transition hover:bg-[#0c2456]"
               >
-                Sign In to Workspace &rarr;
+                Sign In to Tracker
               </button>
             </form>
           </div>
         ) : (
           <div className="space-y-6">
-            {dataError && (
-              <div className="no-print rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-xs font-semibold text-rose-800">
-                {dataError}
-              </div>
-            )}
-            {lackingError && (
-              <div className="no-print rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs font-semibold text-amber-950">
-                Lacking Docs Source Notice: {lackingError}
-              </div>
-            )}
-
-            <div className="no-print rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 shadow-sm space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-xs font-black uppercase tracking-wider text-[#061534]">
+            {/* Highlighted Multi-Filter Panel */}
+            <section className="no-print rounded-2xl border border-slate-200 border-l-4 border-l-amber-500 bg-white p-5 sm:p-6 shadow-sm">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <span className="rounded-lg bg-[#061534] px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-amber-300">
+                    Filters
+                  </span>
+                  <h2 className="text-sm sm:text-base font-black text-[#061534]">
                     Province, LGU, Program, Year &amp; Project ID Filters
-                  </span>
-                  <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-bold text-slate-700">
-                    Active Scope: {briefData.scopeLabel}
-                  </span>
+                  </h2>
+                  {activeFilterCount > 0 && (
+                    <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-bold text-amber-950">
+                      {activeFilterCount} active
+                    </span>
+                  )}
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
                     onClick={handleClearSubFilters}
-                    className="rounded-lg border border-slate-300 bg-white hover:bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-700 transition cursor-pointer"
+                    className="cursor-pointer rounded-xl border border-slate-300 bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-700 transition hover:bg-slate-100"
                   >
                     Clear Filters
                   </button>
                   <button
                     type="button"
                     onClick={handleResetProvinceScope}
-                    className="rounded-lg border border-slate-300 bg-slate-50 hover:bg-slate-100 px-3 py-1.5 text-xs font-bold text-slate-800 transition cursor-pointer"
+                    className="cursor-pointer rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 transition hover:bg-slate-50"
                   >
-                    &#8634; All Provinces
+                    Reset Scope
                   </button>
                   <button
                     type="button"
                     onClick={loadAllData}
-                    className="rounded-lg border border-slate-300 bg-white hover:bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-700 transition cursor-pointer"
+                    disabled={loadingData}
+                    className="cursor-pointer rounded-xl bg-[#061534] px-3.5 py-1.5 text-xs font-bold text-amber-300 transition hover:bg-[#0c2456] disabled:opacity-50"
                   >
-                    {loadingData ? 'Refreshing...' : 'Refresh'}
+                    {loadingData ? 'Refreshing...' : 'Refresh Data'}
                   </button>
                 </div>
               </div>
 
-              {provinceOptions.length > 1 && (
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSelectedProvince('All');
-                      setSelectedMunicipality('All');
-                      setSelectedProjectId('All');
-                    }}
-                    className={`rounded-full px-3 py-1 text-xs font-bold transition cursor-pointer ${
-                      selectedProvince === 'All'
-                        ? 'bg-[#061534] text-white'
-                        : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                    }`}
-                  >
-                    All Provinces
-                  </button>
-                  {provinceOptions.map((prov) => (
+              {/* Quick Province Pills */}
+              <div className="mt-4 flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedProvince('All');
+                    setSelectedMunicipality('All');
+                  }}
+                  className={`cursor-pointer rounded-full px-3 py-1 text-xs font-bold transition ${
+                    selectedProvince === 'All'
+                      ? 'bg-[#061534] text-amber-300 shadow-xs'
+                      : 'border border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-300 hover:bg-slate-100'
+                  }`}
+                >
+                  All Provinces
+                </button>
+                {provinceOptions.map((prov) => {
+                  const isSelected =
+                    normalizeProvince(selectedProvince) === normalizeProvince(prov);
+                  return (
                     <button
                       key={prov}
                       type="button"
                       onClick={() => {
                         setSelectedProvince(prov);
                         setSelectedMunicipality('All');
-                        setSelectedProjectId('All');
                       }}
-                      className={`rounded-full px-3 py-1 text-xs font-bold transition cursor-pointer ${
-                        normalizeProvince(selectedProvince) === normalizeProvince(prov)
-                          ? 'bg-[#061534] text-white'
-                          : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                      className={`cursor-pointer rounded-full px-3 py-1 text-xs font-bold transition ${
+                        isSelected
+                          ? 'bg-[#061534] text-amber-300 shadow-xs'
+                          : 'border border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-300 hover:bg-slate-100'
                       }`}
                     >
                       {prov}
                     </button>
-                  ))}
-                </div>
-              )}
+                  );
+                })}
+              </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+              {/* Dropdown Grid */}
+              <div className="mt-4 grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-5">
                 <div>
-                  <label className="block text-[11px] font-bold uppercase text-slate-500 mb-1">
+                  <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600">
                     Province
                   </label>
                   <select
@@ -1131,9 +1172,8 @@ export default function TeamAccessPage() {
                     onChange={(e) => {
                       setSelectedProvince(e.target.value);
                       setSelectedMunicipality('All');
-                      setSelectedProjectId('All');
                     }}
-                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-900 focus:border-[#061534] focus:outline-none"
+                    className={filterSelectClass(selectedProvince !== 'All')}
                   >
                     <option value="All">All Provinces</option>
                     {provinceOptions.map((prov) => (
@@ -1145,16 +1185,13 @@ export default function TeamAccessPage() {
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-bold uppercase text-slate-500 mb-1">
+                  <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600">
                     City / Municipality
                   </label>
                   <select
                     value={selectedMunicipality}
-                    onChange={(e) => {
-                      setSelectedMunicipality(e.target.value);
-                      setSelectedProjectId('All');
-                    }}
-                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-900 focus:border-[#061534] focus:outline-none"
+                    onChange={(e) => setSelectedMunicipality(e.target.value)}
+                    className={filterSelectClass(selectedMunicipality !== 'All')}
                   >
                     <option value="All">All Municipalities</option>
                     {municipalityOptions.map((muni) => (
@@ -1166,16 +1203,13 @@ export default function TeamAccessPage() {
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-bold uppercase text-slate-500 mb-1">
+                  <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600">
                     Program
                   </label>
                   <select
                     value={selectedProgram}
-                    onChange={(e) => {
-                      setSelectedProgram(e.target.value);
-                      setSelectedProjectId('All');
-                    }}
-                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-900 focus:border-[#061534] focus:outline-none"
+                    onChange={(e) => setSelectedProgram(e.target.value)}
+                    className={filterSelectClass(selectedProgram !== 'All')}
                   >
                     <option value="All">All Programs</option>
                     {programOptions.map((prog) => (
@@ -1187,16 +1221,13 @@ export default function TeamAccessPage() {
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-bold uppercase text-slate-500 mb-1">
-                    Year
+                  <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                    Funding Year
                   </label>
                   <select
                     value={selectedYear}
-                    onChange={(e) => {
-                      setSelectedYear(e.target.value);
-                      setSelectedProjectId('All');
-                    }}
-                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-900 focus:border-[#061534] focus:outline-none"
+                    onChange={(e) => setSelectedYear(e.target.value)}
+                    className={filterSelectClass(selectedYear !== 'All')}
                   >
                     <option value="All">All Years</option>
                     {yearOptions.map((yr) => (
@@ -1208,38 +1239,40 @@ export default function TeamAccessPage() {
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-bold uppercase text-slate-500 mb-1">
-                    Project ID / Code
+                  <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                    Project ID ({projectIdOptions.length})
                   </label>
                   <select
                     value={selectedProjectId}
                     onChange={(e) => {
-                      setSelectedProjectId(e.target.value);
-                      if (e.target.value !== 'All') {
-                        setSelectedProjectCode(e.target.value);
+                      const val = e.target.value;
+                      setSelectedProjectId(val);
+                      if (val !== 'All') {
+                        setSelectedProjectCode(val);
                       }
                     }}
-                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-900 focus:border-[#061534] focus:outline-none"
+                    className={filterSelectClass(selectedProjectId !== 'All')}
                   >
                     <option value="All">All Project IDs ({projectIdOptions.length})</option>
-                    {projectIdOptions.map((pid) => (
-                      <option key={pid} value={pid}>
-                        {pid}
+                    {projectIdOptions.map((code) => (
+                      <option key={code} value={code}>
+                        {code}
                       </option>
                     ))}
                   </select>
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-1 border-t border-slate-100">
-                <div>
-                  <label className="block text-[11px] font-bold uppercase text-slate-500 mb-1">
-                    Status (PULSE)
+              {/* Status + Keyword Search + Lacking Docs Toggle */}
+              <div className="mt-3.5 grid grid-cols-1 gap-3.5 border-t border-slate-100 pt-3.5 md:grid-cols-12 items-end">
+                <div className="md:col-span-3">
+                  <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                    Project Status
                   </label>
                   <select
                     value={selectedStatus}
                     onChange={(e) => setSelectedStatus(e.target.value)}
-                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-900 focus:border-[#061534] focus:outline-none"
+                    className={filterSelectClass(selectedStatus !== 'All')}
                   >
                     <option value="All">All Statuses</option>
                     {statusOptions.map((st) => (
@@ -1250,508 +1283,370 @@ export default function TeamAccessPage() {
                   </select>
                 </div>
 
-                <div className="lg:col-span-2">
-                  <label className="block text-[11px] font-bold uppercase text-slate-500 mb-1">
-                    Search Project ID / Title / Program / Year
+                <div className="md:col-span-6">
+                  <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                    Search Project ID, Title, Program, or LGU
                   </label>
                   <input
                     type="text"
                     value={searchQuery}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      setSearchQuery(val);
-                      if (val.trim().length > 0) {
-                        setSelectedYear('All');
-                        setSelectedProgram('All');
-                        setSelectedStatus('All');
-                        setSelectedProjectId('All');
-                      }
-                    }}
-                    placeholder="Type Project ID, title, program, or year..."
-                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 focus:border-[#061534] focus:outline-none"
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Type project code, title, municipality, or program..."
+                    className={`w-full rounded-xl border px-3.5 py-2 text-xs font-medium transition focus:outline-none ${
+                      searchQuery.trim().length > 0
+                        ? 'border-amber-400 bg-amber-50/70 text-[#061534] ring-2 ring-amber-400/30'
+                        : 'border-slate-300 bg-slate-50/70 text-slate-900 focus:border-[#061534] focus:bg-white'
+                    }`}
                   />
                 </div>
 
-                <div className="flex items-end pb-1.5">
-                  <label className="inline-flex items-center gap-2 text-xs font-bold text-slate-800 cursor-pointer select-none">
+                <div className="md:col-span-3">
+                  <label className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2 text-xs font-bold text-slate-800 transition hover:bg-amber-50/60">
                     <input
                       type="checkbox"
                       checked={onlyLacking}
                       onChange={(e) => setOnlyLacking(e.target.checked)}
-                      className="rounded border-slate-300"
+                      className="h-4 w-4 rounded border-slate-400 accent-[#061534]"
                     />
                     <span>With Lacking Docs Only</span>
                   </label>
                 </div>
               </div>
-            </div>
+            </section>
 
-            <div className="no-print grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-                <div className="text-[11px] font-bold uppercase text-slate-400">
-                  Filtered Projects
-                </div>
-                <div className="mt-1 text-2xl font-black text-[#061534]">
-                  {briefData.totalProjects.toLocaleString('en-PH')}
-                </div>
-                <div className="text-[11px] text-emerald-700 font-semibold mt-0.5">
-                  Completion Rate: {briefData.completionRatePct.toFixed(1)}% ({briefData.completedCount} Completed)
-                </div>
+            {/* Error Banners */}
+            {(dataError || lackingError) && (
+              <div className="no-print space-y-2">
+                {dataError && (
+                  <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-700">
+                    {dataError}
+                  </div>
+                )}
+                {lackingError && (
+                  <div className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs font-semibold text-amber-950">
+                    {lackingError}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* KPI Summary Row */}
+            <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  Total Projects
+                </p>
+                <p className="mt-2 text-3xl font-black text-[#061534] tabular-nums">
+                  {briefData.totalProjects.toLocaleString()}
+                </p>
+                <p className="mt-1.5 text-xs font-semibold text-emerald-700 tabular-nums">
+                  {briefData.completionRatePct.toFixed(1)}% ({briefData.completedCount} Completed)
+                </p>
               </div>
 
-              <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-                <div className="text-[11px] font-bold uppercase text-slate-400">
-                  Projects With Lacking Docs
-                </div>
-                <div className="mt-1 text-2xl font-black text-rose-700">
-                  {briefData.projectsWithLacking.length.toLocaleString('en-PH')}
-                </div>
-                <div className="text-[11px] text-slate-500 mt-0.5">
+              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  With Lacking Documents
+                </p>
+                <p className="mt-2 text-3xl font-black text-rose-700 tabular-nums">
+                  {briefData.projectsWithLacking.length.toLocaleString()}
+                </p>
+                <p className="mt-1.5 text-xs font-medium text-slate-500 tabular-nums">
                   {briefData.totalLackingEntries} total lacking document items
-                </div>
+                </p>
               </div>
 
-              <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-                <div className="text-[11px] font-bold uppercase text-slate-400">
+              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
                   National Subsidy
-                </div>
-                <div className="mt-1 text-xl font-black text-slate-900">
+                </p>
+                <p className="mt-2 text-xl sm:text-2xl font-black text-[#061534] tabular-nums">
                   {formatCurrency(briefData.totalSubsidy)}
-                </div>
-                <div className="text-[11px] text-slate-500 mt-0.5">
-                  From PULSE &bull; Utilization: {briefData.financialUtilizationPct.toFixed(1)}%
-                </div>
+                </p>
+                <p className="mt-1.5 text-xs font-medium text-slate-500 tabular-nums">
+                  Financial Utilization: {briefData.financialUtilizationPct.toFixed(1)}%
+                </p>
               </div>
 
-              <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-                <div className="text-[11px] font-bold uppercase text-slate-400">
+              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
                   Financial Accomplishment (FA2)
-                </div>
-                <div className="mt-1 text-xl font-black text-blue-900">
+                </p>
+                <p className="mt-2 text-xl sm:text-2xl font-black text-[#061534] tabular-nums">
                   {formatCurrency(briefData.totalFa2)}
-                </div>
-                <div className="text-[11px] text-slate-500 mt-0.5">
+                </p>
+                <p className="mt-1.5 text-xs font-medium text-slate-500 tabular-nums">
                   Avg. Physical: {briefData.avgPhysical.toFixed(1)}%
-                </div>
+                </p>
               </div>
-            </div>
+            </section>
 
+            {/* Executive Summary Brief Panel */}
             {showExecutiveBrief && (
-              <section className="rounded-2xl border border-slate-300 bg-white p-6 sm:p-8 shadow-sm space-y-6">
-                <div className="flex flex-wrap items-start justify-between gap-4 border-b-2 border-[#061534] pb-4">
-                  <div className="flex items-start gap-3.5">
-                    {!logoLoadError && (
-                      <img
-                        src="/logo/dilg-logo.png"
-                        alt="DILG Caraga Logo"
-                        onError={() => setLogoLoadError(true)}
-                        className="h-16 w-16 sm:h-20 sm:w-20 object-contain shrink-0"
-                      />
-                    )}
-                    <div>
-                      <p className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                        Republic of the Philippines &bull; Department of the Interior and Local Government
-                      </p>
-                      <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#061534]">
-                        Caraga Region (Region XIII) &bull; Project Development and Management Unit (PDMU)
-                      </p>
-                      <h2 className="text-xl sm:text-2xl font-black text-[#061534] mt-1">
-                        Executive Summary Brief &mdash; Portfolio Status &amp; Lacking Documents
-                      </h2>
-                      <p className="text-xs text-slate-600 mt-1">
-                        <strong>Scope / Filters:</strong> {briefData.scopeLabel} &bull;{' '}
-                        <strong>Prepared By:</strong> {activeAccount.label} &bull;{' '}
-                        <strong>Date:</strong> {generatedDateStr || 'Current'}
-                      </p>
-                    </div>
+              <section className="rounded-2xl border border-amber-300 bg-white p-5 sm:p-6 shadow-md print-only-container">
+                <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 pb-4">
+                  <div>
+                    <span className="inline-block rounded-full bg-amber-100 px-3 py-0.5 text-[10px] font-black uppercase tracking-wider text-amber-950">
+                      Executive Summary Brief
+                    </span>
+                    <h2 className="mt-1.5 text-lg font-black text-[#061534]">
+                      {briefData.scopeLabel}
+                    </h2>
+                    <p className="text-xs text-slate-500">
+                      Prepared by {activeAccount.label} &bull; {generatedDateStr || 'Current Date'}
+                    </p>
                   </div>
 
                   <div className="no-print flex flex-wrap items-center gap-2">
                     <button
                       type="button"
                       onClick={handleCopySummary}
-                      className="rounded-lg border border-slate-300 bg-white hover:bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-800 cursor-pointer"
+                      className="cursor-pointer rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2 text-xs font-bold text-slate-800 hover:bg-slate-100"
                     >
-                      {copiedSummary ? 'Copied Summary!' : 'Copy Summary'}
+                      {copiedSummary ? 'Copied Brief!' : 'Copy Brief Text'}
                     </button>
                     <button
                       type="button"
                       onClick={handlePrintBrief}
-                      className="rounded-lg bg-[#061534] hover:bg-[#0d2558] text-white px-3.5 py-1.5 text-xs font-bold cursor-pointer"
+                      className="cursor-pointer rounded-xl bg-[#061534] px-3.5 py-2 text-xs font-bold text-amber-300 hover:bg-[#0c2456]"
                     >
-                      Print Formal Brief
+                      Print Brief
                     </button>
                   </div>
                 </div>
 
-                <div>
-                  <h3 className="text-xs font-black uppercase tracking-wider text-[#061534] mb-2">
-                    1. Portfolio Accomplishment &amp; Completion Rate (PULSE)
-                  </h3>
-                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
-                    <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
-                      <div className="text-[10px] font-bold uppercase text-slate-500">
-                        Total Projects
-                      </div>
-                      <div className="text-base font-black text-[#061534] mt-0.5">
-                        {briefData.totalProjects}
-                      </div>
-                    </div>
-                    <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
-                      <div className="text-[10px] font-bold uppercase text-slate-500">
-                        Completion Rate
-                      </div>
-                      <div className="text-base font-black text-emerald-700 mt-0.5">
-                        {briefData.completionRatePct.toFixed(1)}%
-                      </div>
-                      <div className="text-[10px] text-slate-500">
-                        {briefData.completedCount} Completed
-                      </div>
-                    </div>
-                    <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
-                      <div className="text-[10px] font-bold uppercase text-slate-500">
-                        Avg. Physical Acc.
-                      </div>
-                      <div className="text-base font-black text-blue-900 mt-0.5">
-                        {briefData.avgPhysical.toFixed(1)}%
-                      </div>
-                    </div>
-                    <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
-                      <div className="text-[10px] font-bold uppercase text-slate-500">
-                        Financial Utilization
-                      </div>
-                      <div className="text-base font-black text-slate-900 mt-0.5">
-                        {briefData.financialUtilizationPct.toFixed(1)}%
-                      </div>
-                    </div>
-                    <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
-                      <div className="text-[10px] font-bold uppercase text-slate-500">
-                        National Subsidy
-                      </div>
-                      <div className="text-xs sm:text-sm font-black text-slate-900 mt-0.5">
-                        {formatCurrency(briefData.totalSubsidy)}
-                      </div>
-                    </div>
-                    <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
-                      <div className="text-[10px] font-bold uppercase text-slate-500">
-                        FA2 Accomplishment
-                      </div>
-                      <div className="text-xs sm:text-sm font-black text-blue-900 mt-0.5">
-                        {formatCurrency(briefData.totalFa2)}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                <div>
-                  <h3 className="text-xs font-black uppercase tracking-wider text-[#061534] mb-2">
-                    2. Portfolio Status Breakdown (All PULSE Statuses)
-                  </h3>
-                  {briefData.statusBreakdown.length === 0 ? (
-                    <p className="text-xs text-slate-600 rounded-xl border border-slate-200 bg-slate-50 p-3">
-                      No status records under the selected filter.
-                    </p>
-                  ) : (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                <div className="mt-4 grid grid-cols-1 gap-5 lg:grid-cols-2">
+                  <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+                    <h3 className="text-xs font-black uppercase tracking-wider text-[#061534]">
+                      Status Breakdown
+                    </h3>
+                    <div className="mt-3 space-y-2">
                       {briefData.statusBreakdown.map((st) => (
                         <div
                           key={st.status}
-                          className="rounded-xl border border-slate-200 bg-white p-3.5"
+                          className="flex items-center justify-between rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs"
                         >
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="text-xs font-black text-slate-900">
-                              {st.status}
-                            </span>
-                            <span className="rounded-full bg-blue-50 border border-blue-200 px-2.5 py-0.5 text-[11px] font-bold text-blue-950">
-                              {st.count} ({st.sharePct.toFixed(1)}%)
-                            </span>
-                          </div>
-                          <div className="mt-2 h-2 w-full rounded-full bg-slate-100 overflow-hidden">
-                            <div
-                              className="h-full bg-[#061534] rounded-full"
-                              style={{ width: `${Math.min(100, Math.max(2, st.sharePct))}%` }}
-                            />
-                          </div>
-                          <div className="mt-2 flex items-center justify-between text-[11px] text-slate-600">
-                            <span>Subsidy: <strong>{formatCurrency(st.subsidy)}</strong></span>
-                            <span>FA2: <strong>{formatCurrency(st.fa2)}</strong></span>
-                          </div>
+                          <span className="font-bold text-slate-800">{st.status}</span>
+                          <span className="font-semibold text-slate-600 tabular-nums">
+                            {st.count} ({st.sharePct.toFixed(1)}%) &bull; {formatCurrency(st.fa2)}
+                          </span>
                         </div>
                       ))}
                     </div>
-                  )}
-                </div>
+                  </div>
 
-                <div>
-                  <h3 className="text-xs font-black uppercase tracking-wider text-[#061534] mb-2">
-                    3. Summary of Lacking Documents ({briefData.projectsWithLacking.length} Projects &bull; {briefData.totalLackingEntries} Items)
-                  </h3>
-                  {briefData.topLackingDocuments.length === 0 ? (
-                    <p className="text-xs text-slate-600 rounded-xl border border-slate-200 bg-slate-50 p-3">
-                      No lacking documents recorded for the selected scope.
-                    </p>
-                  ) : (
-                    <div className="overflow-x-auto border border-slate-200 rounded-xl">
-                      <table className="w-full text-left border-collapse text-xs">
-                        <thead className="bg-slate-100 border-b border-slate-200">
-                          <tr>
-                            <th className="py-2 px-3 font-bold">Document Checklist Item</th>
-                            <th className="py-2 px-3 font-bold">Affected Projects</th>
-                            <th className="py-2 px-3 font-bold">Remarks</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-100">
-                          {briefData.topLackingDocuments.map((item) => (
-                            <tr key={item.documentName}>
-                              <td className="py-2 px-3 font-semibold text-slate-900">
-                                {item.documentName}
-                              </td>
-                              <td className="py-2 px-3 font-bold text-rose-700">
-                                {item.projectCount}
-                              </td>
-                              <td className="py-2 px-3 text-slate-700">
-                                {item.remarks || 'Lacking'}
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  )}
-                </div>
-
-                <div>
-                  <h3 className="text-xs font-black uppercase tracking-wider text-[#061534] mb-2">
-                    4. Action Items &mdash; Projects With Lacking Documents
-                  </h3>
-                  {briefData.projectsWithLacking.length === 0 ? (
-                    <p className="text-xs text-slate-600 rounded-xl border border-slate-200 bg-slate-50 p-3">
-                      All projects under this filter have complied with document requirements.
-                    </p>
-                  ) : (
-                    <div className="overflow-x-auto border border-slate-200 rounded-xl">
-                      <table className="w-full text-left border-collapse text-xs">
-                        <thead className="bg-slate-100 border-b border-slate-200">
-                          <tr>
-                            <th className="py-2 px-3 font-bold">Project Code</th>
-                            <th className="py-2 px-3 font-bold">Project Title</th>
-                            <th className="py-2 px-3 font-bold">Program / Year</th>
-                            <th className="py-2 px-3 font-bold">Municipality / Province</th>
-                            <th className="py-2 px-3 font-bold">Status / Physical / FA2</th>
-                            <th className="py-2 px-3 font-bold">Lacking Documents</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-100">
-                          {briefData.projectsWithLacking.map((proj) => (
-                            <tr key={proj.code}>
-                              <td className="py-2 px-3 font-mono font-bold whitespace-nowrap">
-                                {proj.code}
-                              </td>
-                              <td className="py-2 px-3 font-semibold text-slate-900">
-                                {proj.title}
-                              </td>
-                              <td className="py-2 px-3 text-slate-700 whitespace-nowrap">
-                                {[proj.program, proj.year].filter(Boolean).join(' • ')}
-                              </td>
-                              <td className="py-2 px-3 text-slate-700 whitespace-nowrap">
-                                {[proj.municipality, proj.province].filter(Boolean).join(', ')}
-                              </td>
-                              <td className="py-2 px-3 text-blue-950 whitespace-nowrap">
-                                <div className="font-bold">{proj.status}</div>
-                                <div className="text-[11px] text-slate-600">
-                                  Phys: {proj.physical.toFixed(1)}% &bull; FA2: {formatCurrency(proj.fa2)}
-                                </div>
-                              </td>
-                              <td className="py-2 px-3 text-rose-800">
-                                {proj.lackingDocs
-                                  .map((d) => `${d.documentName} (${d.remark})`)
-                                  .join('; ')}
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  )}
+                  <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+                    <h3 className="text-xs font-black uppercase tracking-wider text-[#061534]">
+                      Top Lacking Documents
+                    </h3>
+                    {briefData.topLackingDocuments.length === 0 ? (
+                      <p className="mt-3 text-xs text-slate-500">
+                        No lacking documents recorded under current filters.
+                      </p>
+                    ) : (
+                      <div className="mt-3 space-y-2">
+                        {briefData.topLackingDocuments.slice(0, 6).map((doc) => (
+                          <div
+                            key={doc.documentName}
+                            className="rounded-lg border border-rose-200 bg-rose-50/60 px-3 py-2 text-xs"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-bold text-rose-950">
+                                {doc.documentName}
+                              </span>
+                              <span className="rounded-full bg-rose-100 px-2 py-0.5 text-[11px] font-bold text-rose-800 tabular-nums">
+                                {doc.projectCount} proj
+                              </span>
+                            </div>
+                            {doc.remarks && (
+                              <p className="mt-0.5 text-[11px] text-rose-700">
+                                {doc.remarks}
+                              </p>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
                 </div>
               </section>
             )}
 
-            <div className="no-print rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-              <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+            {/* Municipalities Summary Section */}
+            <section className="no-print rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 shadow-sm">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3.5">
                 <div>
-                  <h2 className="text-sm font-black uppercase tracking-wider text-[#061534]">
+                  <h2 className="text-sm sm:text-base font-black text-[#061534]">
                     Municipalities ({municipalitySummaries.length})
                   </h2>
                   <p className="text-xs text-slate-500">
-                    Click any municipality (e.g., Buenavista) to view its project list directly below.
+                    Click any municipality card to filter the project list below.
                   </p>
                 </div>
+
                 {selectedMunicipality !== 'All' && (
                   <button
                     type="button"
-                    onClick={() => {
-                      setSelectedMunicipality('All');
-                      setSelectedProjectId('All');
-                    }}
-                    className="rounded-lg bg-slate-100 hover:bg-slate-200 px-3 py-1 text-xs font-bold text-slate-800 cursor-pointer"
+                    onClick={() => setSelectedMunicipality('All')}
+                    className="cursor-pointer rounded-lg border border-amber-300 bg-amber-50 px-3 py-1 text-xs font-bold text-amber-950 hover:bg-amber-100"
                   >
-                    Show All Municipalities
+                    Clear Municipality: {selectedMunicipality} &times;
                   </button>
                 )}
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 max-h-[260px] overflow-y-auto pr-1">
-                {municipalitySummaries.map((m) => {
-                  const isActive =
-                    selectedMunicipality.toLowerCase() === m.municipality.toLowerCase();
-                  return (
-                    <button
-                      key={`${m.municipality}-${m.province}`}
-                      type="button"
-                      onClick={() => {
-                        setSelectedMunicipality(m.municipality);
-                        setSelectedProjectId('All');
-                        if (m.province && selectedProvince === 'All') {
-                          setSelectedProvince(m.province);
+              {municipalitySummaries.length === 0 ? (
+                <p className="mt-4 text-xs text-slate-500">
+                  No municipality records available for the selected scope.
+                </p>
+              ) : (
+                <div className="mt-4 max-h-64 overflow-y-auto pr-1 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                  {municipalitySummaries.map((m) => {
+                    const isActive =
+                      selectedMunicipality.toLowerCase() === m.municipality.toLowerCase();
+                    return (
+                      <button
+                        key={`${m.municipality}-${m.province}`}
+                        type="button"
+                        onClick={() =>
+                          setSelectedMunicipality(isActive ? 'All' : m.municipality)
                         }
-                      }}
-                      className={`text-left rounded-xl border p-3 transition cursor-pointer ${
-                        isActive
-                          ? 'border-[#061534] bg-blue-50/60 ring-1 ring-[#061534]'
-                          : 'border-slate-200 bg-white hover:bg-slate-50'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-black text-slate-900 truncate">
-                          {m.municipality}
-                        </span>
-                        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-700 shrink-0">
-                          {m.totalProjects} proj
-                        </span>
-                      </div>
-                      <div className="text-[11px] text-slate-500 mt-0.5 truncate">
-                        {m.province}
-                      </div>
-                      <div className="mt-1.5 flex items-center justify-between text-[11px] font-bold">
-                        <span
-                          className={
-                            m.lackingProjects > 0 ? 'text-rose-700' : 'text-emerald-700'
-                          }
-                        >
-                          {m.lackingProjects > 0
-                            ? `${m.lackingProjects} w/ lacking docs`
-                            : 'Complied'}
-                        </span>
-                        <span className="text-slate-600">
-                          {formatCurrency(m.totalSubsidy)}
-                        </span>
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+                        className={`cursor-pointer rounded-xl border p-3.5 text-left transition ${
+                          isActive
+                            ? 'border-amber-400 bg-amber-50/80 ring-2 ring-amber-400/40'
+                            : 'border-slate-200 bg-slate-50/50 hover:border-slate-300 hover:bg-white'
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <span className="text-xs font-black text-[#061534] line-clamp-1">
+                            {m.municipality}
+                          </span>
+                          <span className="shrink-0 rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-bold text-slate-700 tabular-nums">
+                            {m.totalProjects} proj
+                          </span>
+                        </div>
+                        {m.province && (
+                          <p className="mt-0.5 text-[11px] text-slate-500 truncate">
+                            {m.province}
+                          </p>
+                        )}
+                        <div className="mt-2.5 flex items-center justify-between text-[11px] tabular-nums">
+                          {m.lackingProjects > 0 ? (
+                            <span className="font-bold text-rose-700">
+                              {m.lackingProjects} w/ lacking docs
+                            </span>
+                          ) : (
+                            <span className="font-semibold text-emerald-700">
+                              Complete docs
+                            </span>
+                          )}
+                          <span className="font-semibold text-slate-600">
+                            {formatCurrency(m.totalFa2)}
+                          </span>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
 
-            <div className="no-print grid grid-cols-1 gap-6 lg:grid-cols-12">
-              <div className="lg:col-span-7 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-                <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+            {/* Split View: Project List + Project Details */}
+            <section className="grid grid-cols-1 gap-6 lg:grid-cols-12 items-start">
+              {/* Left Column: Project List */}
+              <div className="lg:col-span-7 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 shadow-sm">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3.5">
                   <div>
-                    <h2 className="text-sm font-black uppercase tracking-wider text-[#061534]">
+                    <h2 className="text-sm sm:text-base font-black text-[#061534]">
                       Project List &mdash; {briefData.scopeLabel}
                     </h2>
-                    <p className="text-xs text-slate-500">
+                    <p className="text-xs text-slate-500 tabular-nums">
                       {filteredProjects.length === 0
-                        ? 'Showing 0 projects'
-                        : `Showing ${startIdx + 1}–${endIdx} of ${filteredProjects.length} projects`}
+                        ? 'Showing 0 of 0 projects'
+                        : `Showing ${startIdx + 1}-${endIdx} of ${filteredProjects.length} projects`}
                     </p>
                   </div>
                 </div>
 
-                {loadingData && scopedProjects.length === 0 ? (
-                  <div className="py-8 text-center text-xs text-slate-500">
-                    Loading PULSE and Lacking Docs data...
-                  </div>
+                {loadingData ? (
+                  <p className="mt-5 text-xs font-medium text-slate-500">
+                    Loading PULSE projects and lacking documents...
+                  </p>
                 ) : paginatedProjects.length === 0 ? (
-                  <div className="py-8 text-center text-xs text-slate-500">
-                    No projects found for the selected filters.
+                  <div className="mt-5 rounded-xl border border-dashed border-slate-300 bg-slate-50 p-8 text-center text-xs text-slate-500">
+                    No projects match the current filter criteria.
                   </div>
                 ) : (
-                  <div className="space-y-2.5">
+                  <div className="mt-4 space-y-3">
                     {paginatedProjects.map((proj) => {
                       const isSelected = selectedProject?.code === proj.code;
-                      const lackingCount = proj.lackingDocs.length;
-
                       return (
-                        <button
+                        <div
                           key={proj.code}
-                          type="button"
                           onClick={() => setSelectedProjectCode(proj.code)}
-                          className={`w-full text-left rounded-xl border p-3.5 transition cursor-pointer ${
+                          className={`cursor-pointer rounded-xl border p-4 transition ${
                             isSelected
-                              ? 'border-[#061534] bg-slate-50 ring-1 ring-[#061534]'
-                              : 'border-slate-200 bg-white hover:bg-slate-50'
+                              ? 'border-amber-400 bg-amber-50/40 ring-2 ring-amber-400/40'
+                              : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/70'
                           }`}
                         >
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <span className="font-mono text-[11px] font-bold text-[#061534]">
+                          <div className="flex flex-wrap items-start justify-between gap-2">
+                            <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-mono font-bold text-slate-700">
                               {proj.code}
                             </span>
-                            <div className="flex items-center gap-1.5">
-                              <span className="rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-[10px] font-bold text-blue-950">
+
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[11px] font-bold text-[#061534]">
                                 {proj.status}
                               </span>
-                              {lackingCount > 0 ? (
-                                <span className="rounded-full border border-rose-200 bg-rose-100 px-2.5 py-0.5 text-[10px] font-bold text-rose-800">
-                                  {lackingCount} Lacking
-                                </span>
-                              ) : (
-                                <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[10px] font-bold text-emerald-800">
-                                  Complied
+                              {proj.lackingDocs.length > 0 && (
+                                <span className="rounded-full border border-rose-200 bg-rose-50 px-2.5 py-0.5 text-[11px] font-bold text-rose-700 tabular-nums">
+                                  {proj.lackingDocs.length} lacking
                                 </span>
                               )}
                             </div>
                           </div>
 
-                          <div className="mt-1 text-xs sm:text-sm font-bold text-slate-900 line-clamp-2">
+                          <h3 className="mt-2 text-sm font-bold text-[#061534] leading-snug">
                             {proj.title}
-                          </div>
+                          </h3>
 
-                          <div className="mt-1 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+                          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
                             <span>
                               {[proj.municipality, proj.province, proj.program, proj.year]
                                 .filter(Boolean)
                                 .join(' • ')}
                             </span>
-                            <span className="font-semibold text-slate-700">
-                              {formatCurrency(proj.subsidy)}
+                            <span className="font-bold text-slate-800 tabular-nums">
+                              FA2: {formatCurrency(proj.fa2)}
                             </span>
                           </div>
-                        </button>
+                        </div>
                       );
                     })}
                   </div>
                 )}
 
+                {/* Pagination */}
                 {filteredProjects.length > pageSize && (
-                  <div className="mt-4 flex items-center justify-between text-xs">
-                    <span className="text-slate-600">
-                      Page <strong>{safePage}</strong> of <strong>{totalPages}</strong>
+                  <div className="no-print mt-5 flex items-center justify-between border-t border-slate-100 pt-4 text-xs">
+                    <span className="font-medium text-slate-500 tabular-nums">
+                      Page {safePage} of {totalPages}
                     </span>
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex items-center gap-2">
                       <button
                         type="button"
-                        onClick={() => setProjectPage((p) => Math.max(1, p - 1))}
                         disabled={safePage <= 1}
-                        className="rounded-lg border border-slate-300 bg-white px-3 py-1 font-bold text-slate-700 disabled:opacity-40 cursor-pointer"
+                        onClick={() => setProjectPage((p) => Math.max(1, p - 1))}
+                        className="cursor-pointer rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-40"
                       >
                         &larr; Prev
                       </button>
                       <button
                         type="button"
-                        onClick={() => setProjectPage((p) => Math.min(totalPages, p + 1))}
                         disabled={safePage >= totalPages}
-                        className="rounded-lg bg-[#061534] px-3 py-1 font-bold text-white disabled:opacity-40 cursor-pointer"
+                        onClick={() => setProjectPage((p) => Math.min(totalPages, p + 1))}
+                        className="cursor-pointer rounded-lg bg-[#061534] px-3 py-1.5 font-bold text-amber-300 hover:bg-[#0c2456] disabled:opacity-40"
                       >
                         Next &rarr;
                       </button>
@@ -1760,119 +1655,103 @@ export default function TeamAccessPage() {
                 )}
               </div>
 
-              <div className="lg:col-span-5 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 shadow-sm">
-                {selectedProject ? (
-                  <>
-                    <div className="border-b border-slate-100 pb-4">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="font-mono text-xs font-bold text-[#061534]">
-                          {selectedProject.code}
-                        </span>
-                        <span className="rounded-full border border-blue-200 bg-blue-50 px-3 py-0.5 text-xs font-bold text-blue-950">
-                          {selectedProject.status}
-                        </span>
-                      </div>
+              {/* Right Column: Selected Project Details & Lacking Docs */}
+              <div className="lg:col-span-5 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 shadow-sm lg:sticky lg:top-6">
+                {!selectedProject ? (
+                  <p className="text-xs text-slate-500">
+                    Select a project from the list to view full accomplishment and lacking documents details.
+                  </p>
+                ) : (
+                  <div className="space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                      <span className="rounded-md bg-[#061534] px-2.5 py-1 text-[11px] font-mono font-bold text-amber-300">
+                        {selectedProject.code}
+                      </span>
+                      <span className="rounded-full border border-slate-200 bg-slate-50 px-3 py-0.5 text-xs font-bold text-[#061534]">
+                        {selectedProject.status}
+                      </span>
+                    </div>
 
-                      <h3 className="mt-2 text-base sm:text-lg font-black text-slate-900">
+                    <div>
+                      <h3 className="text-base font-black text-[#061534] leading-snug">
                         {selectedProject.title}
                       </h3>
-                      <p className="mt-1 text-xs text-slate-600">
+                      <p className="mt-1 text-xs text-slate-500">
                         {[
                           selectedProject.barangay,
                           selectedProject.municipality,
                           selectedProject.province,
-                          selectedProject.program,
-                          selectedProject.year,
                         ]
                           .filter(Boolean)
-                          .join(' • ')}
+                          .join(', ')}{' '}
+                        &bull; {selectedProject.program} ({selectedProject.year})
                       </p>
+                    </div>
 
-                      <div className="mt-3 flex flex-wrap items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => setShowExecutiveBrief(true)}
-                          className="rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 px-3 py-1.5 text-[11px] font-black uppercase tracking-wider transition cursor-pointer"
-                        >
-                          Executive Summary
-                        </button>
-                        <button
-                          type="button"
-                          onClick={handlePrintBrief}
-                          className="rounded-lg bg-[#061534] hover:bg-[#0d2558] text-white px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider transition cursor-pointer"
-                        >
-                          Print Summary
-                        </button>
+                    <div className="grid grid-cols-3 gap-2.5">
+                      <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+                        <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                          Subsidy
+                        </p>
+                        <p className="mt-1 text-xs font-black text-[#061534] tabular-nums">
+                          {formatCurrency(selectedProject.subsidy)}
+                        </p>
                       </div>
 
-                      <div className="mt-3 grid grid-cols-3 gap-2 text-xs">
-                        <div className="rounded-xl bg-slate-50 p-2.5">
-                          <div className="text-[10px] font-bold uppercase text-slate-400">
-                            Subsidy
-                          </div>
-                          <div className="font-bold text-slate-900 mt-0.5 truncate">
-                            {formatCurrency(selectedProject.subsidy)}
-                          </div>
-                        </div>
-                        <div className="rounded-xl bg-slate-50 p-2.5">
-                          <div className="text-[10px] font-bold uppercase text-slate-400">
-                            FA2
-                          </div>
-                          <div className="font-bold text-slate-900 mt-0.5 truncate">
-                            {formatCurrency(selectedProject.fa2)}
-                          </div>
-                        </div>
-                        <div className="rounded-xl bg-slate-50 p-2.5">
-                          <div className="text-[10px] font-bold uppercase text-slate-400">
-                            Physical
-                          </div>
-                          <div className="font-bold text-blue-900 mt-0.5">
-                            {selectedProject.physical.toFixed(1)}%
-                          </div>
-                        </div>
+                      <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+                        <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                          FA2
+                        </p>
+                        <p className="mt-1 text-xs font-black text-[#061534] tabular-nums">
+                          {formatCurrency(selectedProject.fa2)}
+                        </p>
+                      </div>
+
+                      <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+                        <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                          Physical
+                        </p>
+                        <p className="mt-1 text-xs font-black text-[#061534] tabular-nums">
+                          {selectedProject.physical.toFixed(1)}%
+                        </p>
                       </div>
                     </div>
 
-                    <div className="mt-4">
-                      <div className="flex items-center justify-between gap-2 mb-2.5">
+                    <div className="border-t border-slate-100 pt-3.5">
+                      <div className="flex items-center justify-between">
                         <h4 className="text-xs font-black uppercase tracking-wider text-[#061534]">
                           Lacking Documents ({selectedProject.lackingDocs.length})
                         </h4>
-                        <span className="text-[11px] text-slate-400">
-                          Blank = Complied
-                        </span>
                       </div>
 
                       {selectedProject.lackingDocs.length === 0 ? (
-                        <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-xs font-semibold text-emerald-900">
-                          Complied — no lacking document entries recorded in the separate Lacking Docs sheet.
+                        <div className="mt-2.5 rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 text-xs font-semibold text-emerald-800">
+                          No lacking documents recorded for this project.
                         </div>
                       ) : (
-                        <div className="max-h-[340px] overflow-y-auto space-y-2 pr-1">
+                        <div className="mt-2.5 max-h-64 overflow-y-auto space-y-2 pr-1">
                           {selectedProject.lackingDocs.map((doc, idx) => (
                             <div
                               key={`${doc.documentName}-${idx}`}
-                              className="rounded-xl border border-rose-200/80 bg-rose-50/40 p-3"
+                              className="rounded-xl border border-rose-200 bg-rose-50/60 p-3 text-xs"
                             >
-                              <div className="text-xs font-bold text-slate-900">
+                              <p className="font-bold text-rose-950">
                                 {doc.documentName}
-                              </div>
-                              <div className="mt-0.5 text-[11px] font-semibold text-rose-800">
-                                {doc.remark}
-                              </div>
+                              </p>
+                              {doc.remark && (
+                                <p className="mt-1 text-[11px] font-medium text-rose-700">
+                                  {doc.remark}
+                                </p>
+                              )}
                             </div>
                           ))}
                         </div>
                       )}
                     </div>
-                  </>
-                ) : (
-                  <p className="text-xs text-slate-500">
-                    Select a project to view details and lacking documents.
-                  </p>
+                  </div>
                 )}
               </div>
-            </div>
+            </section>
           </div>
         )}
       </main>
