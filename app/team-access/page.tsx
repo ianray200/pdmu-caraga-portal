@@ -46,6 +46,8 @@ interface EnrichedProject {
   lackingDocs: LackingDocEntry[];
 }
 
+type BriefMode = 'filtered' | 'single';
+
 const FOCAL_ACCOUNTS: FocalAccount[] = [
   {
     username: 'pdmu.regional',
@@ -234,6 +236,7 @@ export default function TeamAccessPage() {
   const pageSize = 10;
 
   const [showExecutiveBrief, setShowExecutiveBrief] = useState<boolean>(false);
+  const [briefMode, setBriefMode] = useState<BriefMode>('filtered');
   const [copiedSummary, setCopiedSummary] = useState<boolean>(false);
   const [generatedDateStr, setGeneratedDateStr] = useState<string>('');
   const [logoCandidateIdx, setLogoCandidateIdx] = useState<number>(0);
@@ -346,6 +349,7 @@ export default function TeamAccessPage() {
     setOnlyLacking(false);
     setSelectedProjectCode(null);
     setShowExecutiveBrief(false);
+    setBriefMode('filtered');
   }
 
   function handleResetProvinceScope() {
@@ -700,14 +704,21 @@ export default function TeamAccessPage() {
     );
   }, [scopedProjects, selectedProvince]);
 
+  const briefSourceProjects = useMemo(() => {
+    if (briefMode === 'single' && selectedProject) {
+      return [selectedProject];
+    }
+    return filteredProjects;
+  }, [briefMode, selectedProject, filteredProjects]);
+
   const briefData = useMemo(() => {
-    const totalProjects = filteredProjects.length;
-    const totalSubsidy = filteredProjects.reduce((acc, p) => acc + p.subsidy, 0);
-    const totalFa2 = filteredProjects.reduce((acc, p) => acc + p.fa2, 0);
+    const totalProjects = briefSourceProjects.length;
+    const totalSubsidy = briefSourceProjects.reduce((acc, p) => acc + p.subsidy, 0);
+    const totalFa2 = briefSourceProjects.reduce((acc, p) => acc + p.fa2, 0);
     const financialUtilizationPct =
       totalSubsidy > 0 ? (totalFa2 / totalSubsidy) * 100 : 0;
 
-    const physValid = filteredProjects.filter((p) => p.physical > 0);
+    const physValid = briefSourceProjects.filter((p) => p.physical > 0);
     const avgPhysical =
       physValid.length > 0
         ? physValid.reduce((acc, p) => acc + p.physical, 0) / physValid.length
@@ -716,7 +727,7 @@ export default function TeamAccessPage() {
     const statusMap = new Map<string, { count: number; subsidy: number; fa2: number }>();
     let completedCount = 0;
 
-    filteredProjects.forEach((p) => {
+    briefSourceProjects.forEach((p) => {
       const st = p.status || 'Unspecified';
       if (st.toLowerCase().includes('complet')) {
         completedCount += 1;
@@ -741,7 +752,7 @@ export default function TeamAccessPage() {
       }))
       .sort((a, b) => b.count - a.count);
 
-    const projectsWithLacking = filteredProjects.filter((p) => p.lackingDocs.length > 0);
+    const projectsWithLacking = briefSourceProjects.filter((p) => p.lackingDocs.length > 0);
     const totalLackingEntries = projectsWithLacking.reduce(
       (acc, p) => acc + p.lackingDocs.length,
       0
@@ -783,10 +794,16 @@ export default function TeamAccessPage() {
     if (selectedProjectId !== 'All') extraFilters.push(`Project ID: ${selectedProjectId}`);
     if (selectedStatus !== 'All') extraFilters.push(`Status: ${selectedStatus}`);
 
-    const scopeLabel =
+    const filteredScopeLabel =
       extraFilters.length > 0 ? `${baseScope} (${extraFilters.join(' • ')})` : baseScope;
 
+    const scopeLabel =
+      briefMode === 'single' && selectedProject
+        ? `Single Project: [${selectedProject.code}] ${selectedProject.title}`
+        : filteredScopeLabel;
+
     return {
+      filteredScopeLabel,
       scopeLabel,
       totalProjects,
       completedCount,
@@ -801,7 +818,9 @@ export default function TeamAccessPage() {
       topLackingDocuments,
     };
   }, [
-    filteredProjects,
+    briefSourceProjects,
+    briefMode,
+    selectedProject,
     selectedProvince,
     selectedMunicipality,
     selectedProgram,
@@ -842,14 +861,33 @@ export default function TeamAccessPage() {
     }, 80);
   }
 
-  function handleToggleExecutiveBrief() {
-    setShowExecutiveBrief((prev) => {
-      const next = !prev;
-      if (next) {
-        scrollToBriefBottom();
-      }
-      return next;
-    });
+  function handleToggleFilteredBrief() {
+    if (showExecutiveBrief && briefMode === 'filtered') {
+      setShowExecutiveBrief(false);
+      return;
+    }
+    setBriefMode('filtered');
+    setShowExecutiveBrief(true);
+    scrollToBriefBottom();
+  }
+
+  function handlePrintFilteredBrief() {
+    setBriefMode('filtered');
+    setShowExecutiveBrief(true);
+    scrollToBriefBottom();
+    setTimeout(() => {
+      window.print();
+    }, 250);
+  }
+
+  function handlePrintSingleProject() {
+    if (!selectedProject) return;
+    setBriefMode('single');
+    setShowExecutiveBrief(true);
+    scrollToBriefBottom();
+    setTimeout(() => {
+      window.print();
+    }, 250);
   }
 
   function buildPlainExecutiveText(): string {
@@ -857,23 +895,25 @@ export default function TeamAccessPage() {
       'REPUBLIC OF THE PHILIPPINES',
       'DEPARTMENT OF THE INTERIOR AND LOCAL GOVERNMENT - CARAGA REGION XIII',
       'PROJECT DEVELOPMENT AND MANAGEMENT UNIT (PDMU)',
-      'EXECUTIVE SUMMARY BRIEF (FILTERED PORTFOLIO) — STATUS, ACCOMPLISHMENT & LACKING DOCUMENTS',
-      `Scope / Filters: ${briefData.scopeLabel} (${briefData.totalProjects} filtered projects)`,
+      briefMode === 'single'
+        ? 'SINGLE PROJECT BRIEF — STATUS, ACCOMPLISHMENT & LACKING DOCUMENTS'
+        : 'EXECUTIVE SUMMARY BRIEF (FILTERED PORTFOLIO) — STATUS, ACCOMPLISHMENT & LACKING DOCUMENTS',
+      `Scope: ${briefData.scopeLabel}`,
       `Prepared By: ${activeAccount?.label || 'PDMU Focal'} (${activeAccount?.username || ''})`,
       `Date Generated: ${generatedDateStr || 'Current'}`,
       '',
-      '1. PORTFOLIO AT A GLANCE (PULSE)',
-      `- Total Projects: ${briefData.totalProjects}`,
+      '1. SUMMARY AT A GLANCE (PULSE)',
+      `- Projects Covered: ${briefData.totalProjects}`,
       `- Completion Rate: ${briefData.completionRatePct.toFixed(1)}% (${briefData.completedCount} Completed)`,
       `- Average Physical Accomplishment: ${briefData.avgPhysical.toFixed(1)}%`,
       `- Financial Utilization: ${briefData.financialUtilizationPct.toFixed(1)}% (${formatCurrency(briefData.totalFa2)} FA2 of ${formatCurrency(briefData.totalSubsidy)} Subsidy)`,
       `- Projects with Lacking Documents: ${briefData.projectsWithLacking.length} (${briefData.totalLackingEntries} lacking entries)`,
       '',
-      '2. PORTFOLIO STATUS BREAKDOWN (PULSE)',
+      '2. STATUS BREAKDOWN (PULSE)',
     ];
 
     if (briefData.statusBreakdown.length === 0) {
-      lines.push('- No projects under current filter.');
+      lines.push('- No projects under current scope.');
     } else {
       briefData.statusBreakdown.forEach((st) => {
         lines.push(
@@ -884,7 +924,7 @@ export default function TeamAccessPage() {
 
     lines.push('', '3. LACKING DOCUMENTS SUMMARY');
     if (briefData.topLackingDocuments.length === 0) {
-      lines.push('- No lacking documents recorded under the current filter.');
+      lines.push('- No lacking documents recorded under the current scope.');
     } else {
       briefData.topLackingDocuments.forEach((doc, idx) => {
         lines.push(
@@ -920,14 +960,6 @@ export default function TeamAccessPage() {
     } catch {
       setCopiedSummary(false);
     }
-  }
-
-  function handlePrintBrief() {
-    setShowExecutiveBrief(true);
-    scrollToBriefBottom();
-    setTimeout(() => {
-      window.print();
-    }, 250);
   }
 
   const filterSelectClass = (isActive: boolean) =>
@@ -1041,16 +1073,16 @@ export default function TeamAccessPage() {
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                onClick={handleToggleExecutiveBrief}
+                onClick={handleToggleFilteredBrief}
                 className="rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 px-4 py-2.5 text-xs font-black uppercase tracking-wider shadow transition cursor-pointer"
               >
-                {showExecutiveBrief
+                {showExecutiveBrief && briefMode === 'filtered'
                   ? 'Hide Filtered Brief'
                   : `Filtered Brief (${filteredProjects.length})`}
               </button>
               <button
                 type="button"
-                onClick={handlePrintBrief}
+                onClick={handlePrintFilteredBrief}
                 className="rounded-xl bg-white/10 hover:bg-white/20 border border-white/25 text-white px-4 py-2.5 text-xs font-bold uppercase tracking-wider transition cursor-pointer"
               >
                 Print Filtered Brief
@@ -1376,10 +1408,22 @@ export default function TeamAccessPage() {
                   Total Projects
                 </p>
                 <p className="mt-2 text-3xl font-black text-[#061534] tabular-nums">
-                  {briefData.totalProjects.toLocaleString()}
+                  {filteredProjects.length.toLocaleString()}
                 </p>
                 <p className="mt-1.5 text-xs font-semibold text-emerald-700 tabular-nums">
-                  {briefData.completionRatePct.toFixed(1)}% ({briefData.completedCount} Completed)
+                  {filteredProjects.length > 0
+                    ? `${(
+                        (filteredProjects.filter((p) =>
+                          p.status.toLowerCase().includes('complet')
+                        ).length /
+                          filteredProjects.length) *
+                        100
+                      ).toFixed(1)}% (${
+                        filteredProjects.filter((p) =>
+                          p.status.toLowerCase().includes('complet')
+                        ).length
+                      } Completed)`
+                    : '0.0% (0 Completed)'}
                 </p>
               </div>
 
@@ -1388,10 +1432,12 @@ export default function TeamAccessPage() {
                   With Lacking Documents
                 </p>
                 <p className="mt-2 text-3xl font-black text-rose-700 tabular-nums">
-                  {briefData.projectsWithLacking.length.toLocaleString()}
+                  {filteredProjects
+                    .filter((p) => p.lackingDocs.length > 0)
+                    .length.toLocaleString()}
                 </p>
                 <p className="mt-1.5 text-xs font-medium text-slate-500 tabular-nums">
-                  {briefData.totalLackingEntries} total lacking document items
+                  {filteredProjects.reduce((acc, p) => acc + p.lackingDocs.length, 0)} total lacking document items
                 </p>
               </div>
 
@@ -1400,10 +1446,17 @@ export default function TeamAccessPage() {
                   National Subsidy
                 </p>
                 <p className="mt-2 text-xl sm:text-2xl font-black text-[#061534] tabular-nums">
-                  {formatCurrency(briefData.totalSubsidy)}
+                  {formatCurrency(
+                    filteredProjects.reduce((acc, p) => acc + p.subsidy, 0)
+                  )}
                 </p>
                 <p className="mt-1.5 text-xs font-medium text-slate-500 tabular-nums">
-                  Financial Utilization: {briefData.financialUtilizationPct.toFixed(1)}%
+                  Financial Utilization:{' '}
+                  {(() => {
+                    const sub = filteredProjects.reduce((acc, p) => acc + p.subsidy, 0);
+                    const fa = filteredProjects.reduce((acc, p) => acc + p.fa2, 0);
+                    return sub > 0 ? `${((fa / sub) * 100).toFixed(1)}%` : '0.0%';
+                  })()}
                 </p>
               </div>
 
@@ -1412,10 +1465,20 @@ export default function TeamAccessPage() {
                   Financial Accomplishment (FA2)
                 </p>
                 <p className="mt-2 text-xl sm:text-2xl font-black text-[#061534] tabular-nums">
-                  {formatCurrency(briefData.totalFa2)}
+                  {formatCurrency(
+                    filteredProjects.reduce((acc, p) => acc + p.fa2, 0)
+                  )}
                 </p>
                 <p className="mt-1.5 text-xs font-medium text-slate-500 tabular-nums">
-                  Avg. Physical: {briefData.avgPhysical.toFixed(1)}%
+                  Avg. Physical:{' '}
+                  {(() => {
+                    const valid = filteredProjects.filter((p) => p.physical > 0);
+                    return valid.length > 0
+                      ? `${(
+                          valid.reduce((acc, p) => acc + p.physical, 0) / valid.length
+                        ).toFixed(1)}%`
+                      : '0.0%';
+                  })()}
                 </p>
               </div>
             </section>
@@ -1501,12 +1564,12 @@ export default function TeamAccessPage() {
 
             {/* Split View: Project List + Project Details */}
             <section className="no-print grid grid-cols-1 gap-6 lg:grid-cols-12 items-start">
-              {/* Left Column: Project List */}
+              {/* Left Column: Project List (Filtered Portfolio Brief) */}
               <div className="lg:col-span-7 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 shadow-sm">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3.5">
                   <div>
                     <h2 className="text-sm sm:text-base font-black text-[#061534]">
-                      Project List &mdash; {briefData.scopeLabel}
+                      Project List &mdash; {briefData.filteredScopeLabel}
                     </h2>
                     <p className="text-xs text-slate-500 tabular-nums">
                       {filteredProjects.length === 0
@@ -1518,16 +1581,16 @@ export default function TeamAccessPage() {
                   <div className="no-print flex flex-wrap items-center gap-2">
                     <button
                       type="button"
-                      onClick={handleToggleExecutiveBrief}
+                      onClick={handleToggleFilteredBrief}
                       className="cursor-pointer rounded-xl bg-amber-500 px-3 py-1.5 text-[11px] font-black uppercase tracking-wider text-slate-950 shadow-xs transition hover:bg-amber-400"
                     >
-                      {showExecutiveBrief
+                      {showExecutiveBrief && briefMode === 'filtered'
                         ? 'Hide Filtered Brief'
                         : `Filtered Brief (${filteredProjects.length})`}
                     </button>
                     <button
                       type="button"
-                      onClick={handlePrintBrief}
+                      onClick={handlePrintFilteredBrief}
                       className="cursor-pointer rounded-xl bg-[#061534] px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-amber-300 shadow-xs transition hover:bg-[#0c2456]"
                     >
                       Print Filtered Brief
@@ -1622,7 +1685,7 @@ export default function TeamAccessPage() {
                 )}
               </div>
 
-              {/* Right Column: Selected Project Details & Lacking Docs */}
+              {/* Right Column: Selected Project Details & Lacking Docs (Single Project Print) */}
               <div className="lg:col-span-5 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 shadow-sm lg:sticky lg:top-6">
                 {!selectedProject ? (
                   <p className="text-xs text-slate-500">
@@ -1631,12 +1694,22 @@ export default function TeamAccessPage() {
                 ) : (
                   <div className="space-y-4">
                     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
-                      <span className="rounded-md bg-[#061534] px-2.5 py-1 text-[11px] font-mono font-bold text-amber-300">
-                        {selectedProject.code}
-                      </span>
-                      <span className="rounded-full border border-slate-200 bg-slate-50 px-3 py-0.5 text-xs font-bold text-[#061534]">
-                        {selectedProject.status}
-                      </span>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="rounded-md bg-[#061534] px-2.5 py-1 text-[11px] font-mono font-bold text-amber-300">
+                          {selectedProject.code}
+                        </span>
+                        <span className="rounded-full border border-slate-200 bg-slate-50 px-3 py-0.5 text-xs font-bold text-[#061534]">
+                          {selectedProject.status}
+                        </span>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={handlePrintSingleProject}
+                        className="cursor-pointer rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 px-3 py-1.5 text-[11px] font-black uppercase tracking-wider shadow-xs transition"
+                      >
+                        Print This Project
+                      </button>
                     </div>
 
                     <div>
@@ -1720,7 +1793,7 @@ export default function TeamAccessPage() {
               </div>
             </section>
 
-            {/* Bottom Section: Formal Print-Ready Executive Summary Brief (Filtered Scope) */}
+            {/* Bottom Section: Formal Print-Ready Brief (Filtered or Single Project) */}
             {showExecutiveBrief && (
               <section
                 ref={briefSectionRef}
@@ -1752,11 +1825,16 @@ export default function TeamAccessPage() {
                         Project Development and Management Unit (PDMU)
                       </p>
                       <h2 className="mt-2 text-lg sm:text-xl font-black uppercase tracking-tight text-[#061534]">
-                        Executive Summary Brief (Filtered Portfolio) &mdash; Status, Accomplishment &amp; Lacking Docs
+                        {briefMode === 'single'
+                          ? 'Single Project Brief — Status, Accomplishment & Lacking Docs'
+                          : 'Executive Summary Brief (Filtered Portfolio) — Status, Accomplishment & Lacking Docs'}
                       </h2>
                       <p className="mt-1 text-xs text-slate-600">
-                        <span className="font-bold text-slate-800">Scope / Filters:</span>{' '}
-                        {briefData.scopeLabel} ({briefData.totalProjects} filtered projects)
+                        <span className="font-bold text-slate-800">Scope:</span>{' '}
+                        {briefData.scopeLabel}
+                        {briefMode === 'filtered'
+                          ? ` (${briefData.totalProjects} filtered projects)`
+                          : ''}
                       </p>
                       <p className="text-xs text-slate-500">
                         <span className="font-semibold text-slate-700">Prepared by:</span>{' '}
@@ -1770,6 +1848,19 @@ export default function TeamAccessPage() {
                   <div className="no-print flex flex-wrap items-center gap-2">
                     <button
                       type="button"
+                      onClick={() =>
+                        setBriefMode((prev) =>
+                          prev === 'filtered' ? 'single' : 'filtered'
+                        )
+                      }
+                      className="cursor-pointer rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-800 hover:bg-slate-50"
+                    >
+                      {briefMode === 'single'
+                        ? 'Switch to Filtered Brief'
+                        : 'Switch to Single Project'}
+                    </button>
+                    <button
+                      type="button"
                       onClick={handleCopySummary}
                       className="cursor-pointer rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2 text-xs font-bold text-slate-800 hover:bg-slate-100"
                     >
@@ -1777,23 +1868,25 @@ export default function TeamAccessPage() {
                     </button>
                     <button
                       type="button"
-                      onClick={handlePrintBrief}
+                      onClick={() => window.print()}
                       className="cursor-pointer rounded-xl bg-[#061534] px-3.5 py-2 text-xs font-bold text-amber-300 hover:bg-[#0c2456]"
                     >
-                      Print Filtered Brief
+                      {briefMode === 'single'
+                        ? 'Print This Project'
+                        : 'Print Filtered Brief'}
                     </button>
                   </div>
                 </div>
 
-                {/* 1. Portfolio at a Glance */}
+                {/* 1. Summary at a Glance */}
                 <div>
                   <h3 className="text-xs font-black uppercase tracking-wider text-[#061534] mb-3">
-                    1. Portfolio at a Glance (PULSE)
+                    1. Summary at a Glance (PULSE)
                   </h3>
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
                     <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
                       <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                        Total Projects
+                        {briefMode === 'single' ? 'Project Covered' : 'Total Projects'}
                       </p>
                       <p className="mt-1 text-xl font-black text-[#061534] tabular-nums">
                         {briefData.totalProjects.toLocaleString()}
@@ -1811,7 +1904,9 @@ export default function TeamAccessPage() {
                         {briefData.avgPhysical.toFixed(1)}%
                       </p>
                       <p className="mt-1 text-[11px] text-slate-500">
-                        Across filtered PULSE records
+                        {briefMode === 'single'
+                          ? 'Selected project accomplishment'
+                          : 'Across filtered PULSE records'}
                       </p>
                     </div>
 
@@ -1841,13 +1936,13 @@ export default function TeamAccessPage() {
                   </div>
                 </div>
 
-                {/* 2. Portfolio Status Breakdown */}
+                {/* 2. Status Breakdown */}
                 <div>
                   <h3 className="text-xs font-black uppercase tracking-wider text-[#061534] mb-3">
-                    2. Portfolio Status Breakdown (PULSE)
+                    2. Status Breakdown (PULSE)
                   </h3>
                   {briefData.statusBreakdown.length === 0 ? (
-                    <p className="text-xs text-slate-500">No projects under current filter.</p>
+                    <p className="text-xs text-slate-500">No projects under current scope.</p>
                   ) : (
                     <div className="overflow-x-auto rounded-xl border border-slate-200">
                       <table className="w-full text-left border-collapse text-xs">
@@ -1885,7 +1980,7 @@ export default function TeamAccessPage() {
                   </h3>
                   {briefData.topLackingDocuments.length === 0 ? (
                     <p className="text-xs text-slate-500">
-                      No lacking documents recorded under the current filter.
+                      No lacking documents recorded under the current scope.
                     </p>
                   ) : (
                     <div className="overflow-x-auto rounded-xl border border-slate-200">
@@ -1929,7 +2024,7 @@ export default function TeamAccessPage() {
                   </h3>
                   {briefData.projectsWithLacking.length === 0 ? (
                     <p className="text-xs text-emerald-700 font-semibold">
-                      All projects in this scope have complied (no lacking document remarks).
+                      No lacking document remarks recorded under this scope.
                     </p>
                   ) : (
                     <div className="overflow-x-auto rounded-xl border border-slate-200">
