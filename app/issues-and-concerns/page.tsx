@@ -15,6 +15,67 @@ const CATEGORIES = [
 
 const PRIORITIES = ['Low', 'Normal', 'High', 'Urgent'];
 
+function validateImageFiles(
+  files: FileList | null,
+  onError: (msg: string) => void
+): File[] {
+  if (!files || files.length === 0) return [];
+  const validFiles: File[] = [];
+
+  for (const file of Array.from(files)) {
+    if (!file.type.startsWith('image/')) {
+      onError(`"${file.name}" is not a valid image file (JPG, PNG, WEBP).`);
+      return [];
+    }
+    validFiles.push(file);
+  }
+
+  return validFiles;
+}
+
+async function uploadFilesToSupabaseStorage(files: File[]): Promise<string[]> {
+  const uploadedUrls: string[] = [];
+
+  for (const file of files) {
+    const formData = new FormData();
+    formData.append('file', file);
+
+    const res = await fetch('/api/upload', {
+      method: 'POST',
+      body: formData,
+    });
+
+    const rawText = await res.text();
+    let data: Record<string, unknown> = {};
+    try {
+      data = rawText ? JSON.parse(rawText) : {};
+    } catch {
+      data = {};
+    }
+
+    if (!res.ok) {
+      throw new Error(
+        typeof data?.error === 'string' && data.error.trim().length > 0
+          ? data.error
+          : `Failed to upload "${file.name}" (HTTP ${res.status})`
+      );
+    }
+
+    if (Array.isArray(data.urls) && data.urls.length > 0) {
+      const batch = (data.urls as unknown[])
+        .map((u) => (typeof u === 'string' ? u.trim() : ''))
+        .filter((u) => u.length > 0);
+      uploadedUrls.push(...batch);
+    } else if (typeof data.url === 'string' && data.url.trim().length > 0) {
+      uploadedUrls.push(data.url.trim());
+    } else {
+      throw new Error(`No URL returned after uploading "${file.name}".`);
+    }
+  }
+
+  return uploadedUrls;
+}
+
 export default function IssuesAndConcernsPage() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -22,16 +83,67 @@ export default function IssuesAndConcernsPage() {
   const [category, setCategory] = useState(CATEGORIES[0]);
   const [priority, setPriority] = useState('Normal');
   const [message, setMessage] = useState('');
+
+  const [photoUrls, setPhotoUrls] = useState<string[]>([]);
+  const [uploadingPhotos, setUploadingPhotos] = useState(false);
+
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitSuccess, setSubmitSuccess] = useState<{
     id: string;
   } | null>(null);
 
+  async function handlePhotoSelect(e: React.ChangeEvent<HTMLInputElement>) {
+    setSubmitError(null);
+    setSubmitSuccess(null);
+
+    const validFiles = validateImageFiles(e.target.files, (msg) =>
+      setSubmitError(msg)
+    );
+    e.target.value = '';
+    if (validFiles.length === 0) return;
+
+    const previews = validFiles.map((file) => URL.createObjectURL(file));
+    setPhotoUrls((prev) => [...prev, ...previews]);
+    setUploadingPhotos(true);
+
+    try {
+      const uploaded = await uploadFilesToSupabaseStorage(validFiles);
+      setPhotoUrls((prev) => {
+        const withoutPreviews = prev.filter((u) => !previews.includes(u));
+        return [...withoutPreviews, ...uploaded];
+      });
+      previews.forEach((u) => URL.revokeObjectURL(u));
+    } catch (err) {
+      setPhotoUrls((prev) => prev.filter((u) => !previews.includes(u)));
+      previews.forEach((u) => URL.revokeObjectURL(u));
+      setSubmitError(
+        err instanceof Error ? err.message : 'Napakyas ang pag-upload sa photo.'
+      );
+    } finally {
+      setUploadingPhotos(false);
+    }
+  }
+
+  function handleRemovePhoto(indexToRemove: number) {
+    const target = photoUrls[indexToRemove];
+    if (target && target.startsWith('blob:')) {
+      URL.revokeObjectURL(target);
+    }
+    setPhotoUrls((prev) => prev.filter((_, idx) => idx !== indexToRemove));
+  }
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setSubmitError(null);
     setSubmitSuccess(null);
+
+    if (uploadingPhotos) {
+      setSubmitError(
+        'Palihug hulata nga mahuman ang pag-upload sa photo ayha mo-submit.'
+      );
+      return;
+    }
 
     if (!name.trim() || !email.trim() || !message.trim()) {
       setSubmitError(
@@ -39,6 +151,11 @@ export default function IssuesAndConcernsPage() {
       );
       return;
     }
+
+    const cleanPhotos = photoUrls
+      .filter((u) => !u.startsWith('blob:'))
+      .map((u) => u.trim())
+      .filter((u) => u.length > 0);
 
     setSubmitting(true);
     const generatedId = `ISS-${Date.now().toString().slice(-6)}`;
@@ -55,6 +172,7 @@ export default function IssuesAndConcernsPage() {
       category,
       priority,
       message: message.trim(),
+      photos: cleanPhotos,
       submittedAt,
     };
 
@@ -85,6 +203,7 @@ export default function IssuesAndConcernsPage() {
       setCategory(CATEGORIES[0]);
       setPriority('Normal');
       setMessage('');
+      setPhotoUrls([]);
     } catch (err) {
       setSubmitError(
         err instanceof Error ? err.message : 'May sayop sa pagpadala sa concern.'
@@ -242,10 +361,60 @@ export default function IssuesAndConcernsPage() {
                 />
               </div>
 
+              {/* Photo Attachment Field */}
+              <div>
+                <label className="mb-1.5 block text-xs font-bold text-slate-700">
+                  Attach Photos (Optional)
+                </label>
+                <div className="flex flex-wrap items-center gap-3">
+                  <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-slate-300 bg-slate-50 px-4 py-2 text-xs font-bold text-[#0b1736] transition hover:border-[#0b1736] hover:bg-slate-100">
+                    <span>
+                      {uploadingPhotos ? 'Uploading photo(s)...' : '+ Choose Photos'}
+                    </span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      multiple
+                      disabled={uploadingPhotos || submitting}
+                      onChange={handlePhotoSelect}
+                      className="hidden"
+                    />
+                  </label>
+                  <span className="text-xs text-slate-500">
+                    JPG, PNG, WEBP &bull; Ma-save sa Supabase
+                  </span>
+                </div>
+
+                {photoUrls.length > 0 && (
+                  <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                    {photoUrls.map((url, idx) => (
+                      <div
+                        key={`${url}-${idx}`}
+                        className="relative overflow-hidden rounded-xl border border-slate-200 bg-slate-100"
+                      >
+                        <img
+                          src={url}
+                          alt={`Attached photo ${idx + 1}`}
+                          className="h-24 w-full object-cover"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => handleRemovePhoto(idx)}
+                          aria-label={`Remove photo ${idx + 1}`}
+                          className="absolute right-1.5 top-1.5 flex h-6 w-6 cursor-pointer items-center justify-center rounded-full bg-red-600 text-xs font-bold text-white shadow hover:bg-red-700"
+                        >
+                          &times;
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
               <div className="flex flex-wrap items-center justify-end gap-3 pt-2">
                 <button
                   type="submit"
-                  disabled={submitting}
+                  disabled={submitting || uploadingPhotos}
                   className="rounded-xl bg-[#0b1736] px-6 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-[#162859] disabled:opacity-60"
                 >
                   {submitting ? 'Submitting...' : 'Submit Concern'}
