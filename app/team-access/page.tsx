@@ -1752,6 +1752,23 @@ export default function TeamAccessPage() {
                         : `Showing ${startIdx + 1}-${endIdx} of ${filteredProjects.length} projects`}
                     </p>
                   </div>
+
+                  <div className="no-print flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setShowExecutiveBrief((prev) => !prev)}
+                      className="cursor-pointer rounded-xl bg-amber-500 px-3 py-1.5 text-[11px] font-black uppercase tracking-wider text-slate-950 shadow-xs transition hover:bg-amber-400"
+                    >
+                      {showExecutiveBrief ? 'Hide Brief' : 'Executive Brief'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handlePrintBrief}
+                      className="cursor-pointer rounded-xl bg-[#061534] px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-amber-300 shadow-xs transition hover:bg-[#0c2456]"
+                    >
+                      Print Summary
+                    </button>
+                  </div>
                 </div>
 
                 {loadingData ? (
