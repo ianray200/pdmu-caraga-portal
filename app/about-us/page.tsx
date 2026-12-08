@@ -31,38 +31,77 @@ export default function Page() {
       title="About Us"
       subtitle="Mandate, functions, and regional team of the Project Development and Management Unit in Caraga."
     >
-      <div className="-mx-4 -my-2 w-[calc(100%+2rem)] max-w-none sm:-mx-6 sm:w-[calc(100%+3rem)] lg:-mx-10 lg:w-[calc(100%+5rem)] px-4 sm:px-6 lg:px-10">
-        
-        {/* Editorial Poster Style Leadership Section */}
-        <section className="mt-6 w-full overflow-hidden rounded-3xl border border-slate-200/90 bg-white shadow-xl">
-          <div className="grid w-full grid-cols-1 lg:grid-cols-12 min-h-[600px]">
-            
-            {/* Left Column: Big Typography Quote & Full Official Message */}
-            <div className="lg:col-span-7 p-8 sm:p-12 lg:p-14 flex flex-col justify-between bg-gradient-to-br from-white via-slate-50/50 to-blue-50/30 relative">
-              
-              {/* Background Quote Mark Watermark */}
-              <div className="absolute top-4 left-6 text-slate-100 font-serif text-[180px] leading-none select-none pointer-events-none z-0 opacity-75">
-                “
-              </div>
+      <div className="mx-auto max-w-6xl space-y-8 py-2">
+        {/* Clean Modern Split Leadership Card */}
+        <section className="relative overflow-hidden rounded-3xl border border-slate-200/80 bg-white p-4 shadow-[0_20px_50px_rgba(15,23,42,0.06)] sm:p-6 lg:p-8">
+          {/* Subtle Ambient Glows Matching Reference */}
+          <div className="pointer-events-none absolute -top-24 -right-24 h-72 w-72 rounded-full bg-indigo-200/45 blur-3xl" />
+          <div className="pointer-events-none absolute -bottom-24 -left-24 h-64 w-64 rounded-full bg-sky-100/70 blur-3xl" />
 
-              <div className="relative z-10">
-                {/* Header Tag */}
-                <span className="inline-block bg-[#061534] text-white text-[10px] font-black uppercase tracking-widest px-3.5 py-1.5 rounded-full mb-6">
-                  LEADERSHIP STATEMENT
+          <div className="relative z-10 grid grid-cols-1 items-stretch gap-7 lg:grid-cols-12 lg:gap-10">
+            {/* Left Column: Soft Indigo/Blue Card + Portrait */}
+            <div className="flex flex-col justify-between rounded-3xl bg-gradient-to-b from-[#5b6ef5] via-[#4f62e8] to-[#3f52d1] p-6 text-white shadow-sm sm:p-7 lg:col-span-5">
+              <div>
+                <span className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-[11px] font-semibold tracking-wide text-indigo-50">
+                  <span className="h-1.5 w-1.5 rounded-full bg-amber-300" />
+                  DILG Caraga • Region XIII
                 </span>
 
-                {/* Main Hero Quote Banner */}
-                <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black text-[#061534] tracking-tight leading-tight mb-4 lowercase">
-                  systems are only as strong as the people behind them.
+                <h2 className="mt-4 text-2xl font-bold leading-snug tracking-tight sm:text-3xl">
+                  Systems are only as strong as the people behind them.
                 </h2>
-                
-                <p className="text-sm font-semibold text-amber-600 uppercase tracking-wider mb-8">
-                  technology empowers. human judgment delivers.
-                </p>
 
-                {/* Quote Block with Vertical Accent Line */}
-                <div className="pl-5 border-l-2 border-[#061534] space-y-4 text-xs sm:text-sm text-slate-700 leading-relaxed">
-                  <p className="font-semibold text-slate-900">
+                <p className="mt-2 text-xs font-medium uppercase tracking-wider text-indigo-100/90">
+                  Technology empowers. Human judgment delivers.
+                </p>
+              </div>
+
+              <div className="mt-6 overflow-hidden rounded-2xl border border-white/20 bg-white/10">
+                {!chiefImgError ? (
+                  <img
+                    src="/logo/pdmu-chief.png"
+                    alt="Jojo A. Serenado — PDMU Head"
+                    onError={() => setChiefImgError(true)}
+                    className="h-72 w-full object-cover object-top sm:h-80"
+                  />
+                ) : (
+                  <div className="flex h-72 w-full flex-col items-center justify-center p-6 text-center sm:h-80">
+                    <span className="text-xs font-semibold text-indigo-100">
+                      Upload photo to public/logo/pdmu-chief.png
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              <div className="mt-5 flex items-center justify-between border-t border-white/15 pt-4">
+                <div>
+                  <p className="text-sm font-bold tracking-tight text-white">
+                    JOJO A. SERENADO
+                  </p>
+                  <p className="text-xs text-indigo-100/90">
+                    LGOO VI • PDMU Head, DILG Caraga
+                  </p>
+                </div>
+                <span className="rounded-full bg-white/15 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-white">
+                  Leadership
+                </span>
+              </div>
+            </div>
+
+            {/* Right Column: Minimal Editorial Message */}
+            <div className="flex flex-col justify-between py-1 lg:col-span-7 lg:py-3">
+              <div>
+                <div className="mb-5">
+                  <p className="text-xs font-semibold uppercase tracking-widest text-[#4f62e8]">
+                    Leadership Statement
+                  </p>
+                  <h3 className="mt-1 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
+                    People, Integrity &amp; Public Trust
+                  </h3>
+                </div>
+
+                <div className="space-y-4 text-sm leading-relaxed text-slate-600">
+                  <p className="font-medium text-slate-800">
                     Welcome to the official web portal of the Project Development and Management Unit (PDMU) of DILG Region XIII (Caraga).
                   </p>
 
@@ -82,75 +121,33 @@ export default function Page() {
                     This PDMU web portal stands as both a window into our operations and a testament to our enduring commitment. It reflects our resolve to uphold transparency, strengthen LGU capacities, and champion excellence in infrastructure governance across every province, city, and municipality in Caraga.
                   </p>
 
-                  <p className="pt-2 font-bold text-[#061534]">
+                  <p className="rounded-2xl border border-slate-200/80 bg-slate-50/80 p-4 font-medium text-slate-800">
                     Together—powered by technology, driven by competent people, and anchored on public service—we remain steadfast in building resilient and progressive communities across the region.
                   </p>
                 </div>
               </div>
 
-              {/* Chief Name & Designation Stamp */}
-              <div className="relative z-10 mt-10 pt-6 border-t border-slate-200/80">
-                <h3 className="text-xl font-black text-[#061534] tracking-tight uppercase">
-                  JOJO A. SERENADO
-                </h3>
-                <p className="text-xs font-bold text-slate-600">
-                  LGOO VI – Project Development and Management Unit - Head
-                </p>
-                <p className="text-[11px] font-medium text-slate-500 mt-0.5">
-                  DILG Region XIII (Caraga)
-                </p>
+              <div className="mt-7 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-4 text-xs text-slate-500">
+                <span className="font-semibold text-slate-700">
+                  JOJO A. SERENADO • LGOO VI, PDMU Head
+                </span>
+                <span>DILG Region XIII (Caraga)</span>
               </div>
-            </div>
-
-            {/* Right Column: Hero Portrait Showcase with Subtle Overlay */}
-            <div className="lg:col-span-5 bg-gradient-to-b from-[#061534] via-[#091f4a] to-[#040e24] relative flex flex-col justify-end overflow-hidden p-8 sm:p-12">
-              
-              {/* Background Glow Effect */}
-              <div className="absolute inset-0 bg-gradient-to-t from-[#061534] via-transparent to-transparent z-10 opacity-80" />
-
-              {/* Photo Display Card */}
-              <div className="relative z-0 w-full h-full min-h-[420px] flex items-center justify-center">
-                {!chiefImgError ? (
-                  <img
-                    src="/logo/pdmu-chief.png"
-                    alt="Jojo A. Serenado — PDMU Head"
-                    onError={() => setChiefImgError(true)}
-                    className="w-full h-full object-cover object-top rounded-2xl shadow-2xl border border-white/10 filter drop-shadow-xl"
-                  />
-                ) : (
-                  <div className="w-full h-80 rounded-2xl border-2 border-dashed border-amber-400/60 bg-[#0d2558] flex flex-col items-center justify-center p-6 text-center">
-                    <span className="text-xs font-bold text-amber-300">
-                      Upload photo to public/logo/pdmu-chief.png
-                    </span>
-                  </div>
-                )}
-              </div>
-
-              {/* Floating Badge Overlay */}
-              <div className="relative z-20 mt-6 bg-white/10 backdrop-blur-md border border-white/15 p-4 rounded-2xl text-white">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-[10px] font-black uppercase tracking-widest text-amber-400">
-                      DILG Caraga Region XIII
-                    </p>
-                    <p className="text-xs font-extrabold text-white">
-                      PDMU Executive Leadership
-                    </p>
-                  </div>
-                  <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse"></span>
-                </div>
-              </div>
-
             </div>
           </div>
         </section>
 
-        {/* Meet the Core Team Section */}
-        <section className="mt-8 w-full overflow-hidden rounded-3xl bg-[#061534] p-6 text-white shadow-lg sm:p-8 lg:p-10">
-          <div className="mb-6 flex flex-wrap items-center justify-between gap-4 border-b border-white/10 pb-4">
+        {/* Minimal Modern Core Team Section */}
+        <section className="overflow-hidden rounded-3xl border border-slate-200/80 bg-white p-6 shadow-[0_16px_40px_rgba(15,23,42,0.05)] sm:p-8">
+          <div className="mb-6 flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 pb-4">
             <div>
-              <h2 className="text-2xl sm:text-3xl font-black tracking-wide">MEET THE CORE TEAM</h2>
-              <p className="mt-1 text-xs sm:text-sm text-slate-300">
+              <p className="text-xs font-semibold uppercase tracking-widest text-[#4f62e8]">
+                Regional Structure
+              </p>
+              <h2 className="mt-1 text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
+                Meet the Core Team
+              </h2>
+              <p className="mt-1 text-xs text-slate-500 sm:text-sm">
                 DILG Caraga • Region XIII — Project Development and Management Unit
               </p>
             </div>
@@ -158,13 +155,13 @@ export default function Page() {
             <button
               type="button"
               onClick={handleOpenModal}
-              className="rounded-xl border border-white/20 bg-[#0d2558] px-5 py-2.5 text-xs font-bold text-white transition hover:border-amber-400 hover:bg-amber-400 hover:text-[#061534]"
+              className="cursor-pointer rounded-xl border border-slate-200 bg-slate-50 px-4 py-2 text-xs font-semibold text-slate-700 transition hover:border-[#4f62e8] hover:bg-[#4f62e8] hover:text-white"
             >
               View Fullscreen &amp; Zoom
             </button>
           </div>
 
-          <div className="w-full rounded-2xl bg-white p-4 text-center shadow-md sm:p-8">
+          <div className="w-full overflow-hidden rounded-2xl border border-slate-100 bg-slate-50/60 p-3 text-center sm:p-6">
             <img
               src="/org-chart-pdmu.jpg"
               alt="PDMU Caraga Organizational Chart"
@@ -173,27 +170,26 @@ export default function Page() {
             />
           </div>
         </section>
-
       </div>
 
       {/* Fullscreen Modal */}
       {isModalOpen && (
         <div
           onClick={() => setIsModalOpen(false)}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/85 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-xs"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="flex max-h-[92vh] w-full max-w-7xl flex-col overflow-hidden rounded-2xl border border-white/15 bg-[#0b1936] text-white shadow-2xl"
+            className="flex max-h-[92vh] w-full max-w-7xl flex-col overflow-hidden rounded-2xl border border-white/15 bg-slate-900 text-white shadow-2xl"
           >
-            <div className="flex flex-wrap items-center justify-between gap-3 bg-[#07132b] px-5 py-3.5">
-              <span className="text-sm font-bold">PDMU Organizational Chart</span>
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 bg-slate-950 px-5 py-3.5">
+              <span className="text-sm font-semibold">PDMU Organizational Chart</span>
 
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={handleZoomOut}
-                  className="rounded-lg bg-[#0d2558] px-3 py-1.5 text-xs font-bold hover:bg-amber-400 hover:text-[#061534]"
+                  className="cursor-pointer rounded-lg bg-white/10 px-3 py-1.5 text-xs font-semibold hover:bg-white/20"
                 >
                   -
                 </button>
@@ -203,21 +199,21 @@ export default function Page() {
                 <button
                   type="button"
                   onClick={handleZoomIn}
-                  className="rounded-lg bg-[#0d2558] px-3 py-1.5 text-xs font-bold hover:bg-amber-400 hover:text-[#061534]"
+                  className="cursor-pointer rounded-lg bg-white/10 px-3 py-1.5 text-xs font-semibold hover:bg-white/20"
                 >
                   +
                 </button>
                 <button
                   type="button"
                   onClick={handleZoomReset}
-                  className="rounded-lg bg-white/10 px-3 py-1.5 text-xs font-semibold hover:bg-white/20"
+                  className="cursor-pointer rounded-lg bg-white/10 px-3 py-1.5 text-xs font-semibold hover:bg-white/20"
                 >
                   Reset
                 </button>
                 <button
                   type="button"
                   onClick={() => setIsModalOpen(false)}
-                  className="rounded-lg bg-rose-600/80 px-3.5 py-1.5 text-xs font-bold hover:bg-rose-600"
+                  className="cursor-pointer rounded-lg bg-rose-600/85 px-3.5 py-1.5 text-xs font-semibold hover:bg-rose-600"
                 >
                   ✕ Close
                 </button>
