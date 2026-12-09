@@ -1004,7 +1004,7 @@ export default function TeamAccessPage() {
         <Navbar />
       </div>
 
-      <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-7 print-only-container">
+      <main className="flex-1 w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-8 print-only-container">
         {/* Top Action Bar */}
         <div className="no-print mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-2.5 shadow-sm">
           <div className="flex flex-wrap items-center gap-3">
