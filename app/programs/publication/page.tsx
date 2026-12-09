@@ -28,7 +28,7 @@ export default function Page() {
     <PortalPageShell
       badge="DILG Programs & Initiatives"
       title="Publication"
-      subtitle="Official publications, IEC materials, bulletins, and knowledge products."
+      subtitle="PDMU Coffee Table Publication,."
     >
       <section className="rounded-2xl border border-slate-200 bg-white p-6 sm:p-8 shadow-sm">
         <div className="border-b border-slate-200 pb-5">
