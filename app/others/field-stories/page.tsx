@@ -32,6 +32,97 @@ const PROVINCE_FILTERS = [
 ] as const;
 
 const FIELD_STORIES: FieldStory[] = [
+  // PROVINCE OF AGUSAN DEL NORTE
+  {
+    id: 'adn-poblacion-1',
+    title: 'Brgy. Poblacion Field Documentation',
+    province: 'Agusan del Norte',
+    lgu: 'Brgy. Poblacion, Agusan del Norte',
+    program: 'LGSF / SubayBAYANI',
+    dateLabel: '2026 Field Documentation',
+    summary: 'Field documentation and highlights from Brgy. Poblacion, Agusan del Norte.',
+    narrative:
+      'Ibutang dinhi ang kompletong caption o field narrative para sa Brgy. Poblacion, Agusan del Norte.',
+    photos: [
+      {
+        src: 'https://htkglufoolcyypwfgetz.supabase.co/storage/v1/object/public/field-stories/agusan-del-norte/brgy-poblacion/1.jpg',
+        alt: 'Brgy. Poblacion Agusan del Norte photo 1',
+        caption: 'Brgy. Poblacion (Agusan del Norte) — Photo 1',
+      },
+      {
+        src: 'https://htkglufoolcyypwfgetz.supabase.co/storage/v1/object/public/field-stories/agusan-del-norte/brgy-poblacion/2.JPG',
+        alt: 'Brgy. Poblacion Agusan del Norte photo 2',
+        caption: 'Brgy. Poblacion (Agusan del Norte) — Photo 2',
+      },
+      {
+        src: 'https://htkglufoolcyypwfgetz.supabase.co/storage/v1/object/public/field-stories/agusan-del-norte/brgy-poblacion/3.JPG',
+        alt: 'Brgy. Poblacion Agusan del Norte photo 3',
+        caption: 'Brgy. Poblacion (Agusan del Norte) — Photo 3',
+      },
+    ],
+  },
+  {
+    id: 'adn-kitcharao-1',
+    title: 'Kitcharao Field Documentation',
+    province: 'Agusan del Norte',
+    lgu: 'Kitcharao, Agusan del Norte',
+    program: 'LGSF / SubayBAYANI',
+    dateLabel: '2026 Field Documentation',
+    summary: 'Field documentation and highlights from Kitcharao, Agusan del Norte.',
+    narrative:
+      'Ibutang dinhi ang kompletong caption o field narrative para sa Kitcharao, Agusan del Norte.',
+    photos: [
+      {
+        src: 'https://htkglufoolcyypwfgetz.supabase.co/storage/v1/object/public/field-stories/agusan-del-norte/kitcharao/1.JPG',
+        alt: 'Kitcharao photo 1',
+        caption: 'Kitcharao — Photo 1',
+      },
+      {
+        src: 'https://htkglufoolcyypwfgetz.supabase.co/storage/v1/object/public/field-stories/agusan-del-norte/kitcharao/2.JPG',
+        alt: 'Kitcharao photo 2',
+        caption: 'Kitcharao — Photo 2',
+      },
+      {
+        src: 'https://htkglufoolcyypwfgetz.supabase.co/storage/v1/object/public/field-stories/agusan-del-norte/kitcharao/3.JPG',
+        alt: 'Kitcharao photo 3',
+        caption: 'Kitcharao — Photo 3',
+      },
+      {
+        src: 'https://htkglufoolcyypwfgetz.supabase.co/storage/v1/object/public/field-stories/agusan-del-norte/kitcharao/4.JPG',
+        alt: 'Kitcharao photo 4',
+        caption: 'Kitcharao — Photo 4',
+      },
+    ],
+  },
+  {
+    id: 'adn-sitio-mantingue-1',
+    title: 'Sitio Mantingue Field Documentation',
+    province: 'Agusan del Norte',
+    lgu: 'Sitio Mantingue, Agusan del Norte',
+    program: 'LGSF / SubayBAYANI',
+    dateLabel: '2026 Field Documentation',
+    summary: 'Field documentation and highlights from Sitio Mantingue, Agusan del Norte.',
+    narrative:
+      'Ibutang dinhi ang kompletong caption o field narrative para sa Sitio Mantingue, Agusan del Norte.',
+    photos: [
+      {
+        src: 'https://htkglufoolcyypwfgetz.supabase.co/storage/v1/object/public/field-stories/agusan-del-norte/sitio-mantingue/1.JPG',
+        alt: 'Sitio Mantingue photo 1',
+        caption: 'Sitio Mantingue — Photo 1',
+      },
+      {
+        src: 'https://htkglufoolcyypwfgetz.supabase.co/storage/v1/object/public/field-stories/agusan-del-norte/sitio-mantingue/2.JPG',
+        alt: 'Sitio Mantingue photo 2',
+        caption: 'Sitio Mantingue — Photo 2',
+      },
+      {
+        src: 'https://htkglufoolcyypwfgetz.supabase.co/storage/v1/object/public/field-stories/agusan-del-norte/sitio-mantingue/3.JPG',
+        alt: 'Sitio Mantingue photo 3',
+        caption: 'Sitio Mantingue — Photo 3',
+      },
+    ],
+  },
+
   // PROVINCE OF AGUSAN DEL SUR
   {
     id: 'ads-katipunan-1',
