@@ -32,54 +32,6 @@ const PROVINCE_FILTERS = [
 ] as const;
 
 const FIELD_STORIES: FieldStory[] = [
-  // PROVINCE OF AGUSAN DEL NORTE
-  {
-    id: 'adn-barobo-1',
-    title: 'Barobo Field Documentation',
-    province: 'Agusan del Norte',
-    lgu: 'Barobo (Agusan del Norte)',
-    program: 'LGSF / SubayBAYANI',
-    dateLabel: '2026 Field Documentation',
-    summary: 'Field photos and documentation for Barobo.',
-    narrative:
-      'Ibutang dinhi ang kompletong caption o field narrative para sa Barobo.',
-    photos: [
-      {
-        src: 'https://htkglufoolcyypwfgetz.supabase.co/storage/v1/object/public/field-stories/surigao-del-sur/barobo/1.png',
-        alt: 'Barobo photo 1',
-        caption: 'Barobo — Photo 1',
-      },
-      {
-        src: 'https://htkglufoolcyypwfwfgetz.supabase.co/storage/v1/object/public/field-stories/surigao-del-sur/barobo/2.png',
-        alt: 'Barobo photo 2',
-        caption: 'Barobo — Photo 2',
-      },
-    ],
-  },
-  {
-    id: 'adn-poblacion-1',
-    title: 'Brgy. Poblacion Field Documentation',
-    province: 'Agusan del Norte',
-    lgu: 'Brgy. Poblacion (Agusan del Norte)',
-    program: 'LGSF / SubayBAYANI',
-    dateLabel: '2026 Field Documentation',
-    summary: 'Field photos and documentation for Brgy. Poblacion.',
-    narrative:
-      'Ibutang dinhi ang kompletong caption o field narrative para sa Brgy. Poblacion.',
-    photos: [
-      {
-        src: 'https://htkglufoolcyypwfgetz.supabase.co/storage/v1/object/public/field-stories/surigao-del-sur/brgy-poblacion/1.png',
-        alt: 'Brgy. Poblacion photo 1',
-        caption: 'Brgy. Poblacion — Photo 1',
-      },
-      {
-        src: 'https://htkglufoolcyypwfgetz.supabase.co/storage/v1/object/public/field-stories/surigao-del-sur/brgy-poblacion/2.png',
-        alt: 'Brgy. Poblacion photo 2',
-        caption: 'Brgy. Poblacion — Photo 2',
-      },
-    ],
-  },
-
   // PROVINCE OF AGUSAN DEL SUR
   {
     id: 'ads-katipunan-1',
