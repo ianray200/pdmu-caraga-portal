@@ -46,7 +46,7 @@ interface HeroLandscapeSlideshowProps {
 
 export default function HeroLandscapeSlideshow({
   slides = DEFAULT_HERO_SLIDES,
-  autoPlayMs = 4500,
+  autoPlayMs = 2000,
 }: HeroLandscapeSlideshowProps) {
   const [activeIndex, setActiveIndex] = useState<number>(0);
   const [isPaused, setIsPaused] = useState<boolean>(false);
