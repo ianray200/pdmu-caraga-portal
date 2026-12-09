@@ -823,7 +823,7 @@ export default function AdminPortalPage() {
                 </div>
 
                 <div className="mt-6 flex items-center justify-center">
-                  <div className="h-28 w-28 overflow-hidden rounded-full border-4 border-amber-400/75 bg-slate-900 shadow-lg">
+                  <div className="h-32 w-32 overflow-hidden rounded-2xl bg-slate-900 shadow-lg">
                     {!adminAvatarFailed && adminAvatar ? (
                       <img
                         src={adminAvatar}
@@ -903,11 +903,11 @@ export default function AdminPortalPage() {
           </section>
         ) : (
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-            {/* Left Sidebar with Big Centered Circle Profile Avatar */}
+            {/* Left Sidebar with Big Box-Type Centered Profile Avatar */}
             <aside className="flex flex-col justify-between rounded-3xl border border-slate-200/90 bg-white p-5 shadow-sm lg:col-span-3">
               <div>
                 <div className="flex flex-col items-center border-b border-slate-100 pb-5 text-center">
-                  <div className="relative flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-full border-4 border-amber-400/80 bg-[#061534] text-xl font-black text-amber-400 shadow-md">
+                  <div className="relative flex h-32 w-32 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-[#061534] text-2xl font-black text-amber-400 shadow-md">
                     {!adminAvatarFailed && adminAvatar ? (
                       <img
                         src={adminAvatar}
@@ -920,9 +920,9 @@ export default function AdminPortalPage() {
                     )}
                   </div>
 
-                  <div className="mt-3 min-w-0 w-full">
+                  <div className="mt-3.5 min-w-0 w-full">
                     <h3 className="truncate text-base font-extrabold text-[#061534]">
-                      PDMU Admin
+                      PDMU ADMIN
                     </h3>
                     <p className="truncate text-xs font-semibold text-slate-500">
                       DILG Caraga • Region XIII
