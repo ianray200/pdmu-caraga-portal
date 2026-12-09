@@ -82,7 +82,7 @@ export default function HeroLandscapeSlideshow({
     <div
       onMouseEnter={() => setIsPaused(true)}
       onMouseLeave={() => setIsPaused(false)}
-      className="group relative w-full rounded-2xl border border-amber-400/25 bg-[#091c45]/90 p-2.5 shadow-[0_22px_50px_rgba(2,8,24,0.65)] backdrop-blur-md transition-transform duration-500 hover:-translate-y-1"
+      className="group relative w-full rounded-2xl border border-amber-400/25 bg-[#091c45]/90 p-2.5 shadow-[0_22px_50px_rgba(2,8,24,0.65)] backdrop-blur-md transition-transform duration-300 hover:-translate-y-1"
     >
       {/* Clean Landscape Frame (16:10, no text overlay on photo) */}
       <div className="relative aspect-[16/10] w-full overflow-hidden rounded-xl border border-white/10 bg-[#051029]">
@@ -94,10 +94,10 @@ export default function HeroLandscapeSlideshow({
             onError={() =>
               setBrokenSlides((prev) => ({ ...prev, [current.id]: true }))
             }
-            className={`h-full w-full object-cover transition-all duration-700 ease-out ${
+            className={`h-full w-full object-cover transition-all duration-300 ease-out ${
               slideDir === 'next'
-                ? 'animate-[fadeSlideNext_0.65s_ease-out]'
-                : 'animate-[fadeSlidePrev_0.65s_ease-out]'
+                ? 'animate-[fadeSlideNext_0.35s_ease-out]'
+                : 'animate-[fadeSlidePrev_0.35s_ease-out]'
             }`}
           />
         ) : (
