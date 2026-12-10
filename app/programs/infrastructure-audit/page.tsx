@@ -418,6 +418,33 @@ export default function Page() {
     submissionFilter,
   ]);
 
+  // Auto-update LGU Checklist Breakdown whenever filters/search change
+  useEffect(() => {
+    if (filteredRecords.length === 0) {
+      setSelectedRecord(null);
+      return;
+    }
+
+    setSelectedRecord((prev) => {
+      if (
+        prev &&
+        filteredRecords.some((item) => item.id === prev.id) &&
+        selectedMunicipality === 'All' &&
+        selectedProvince === 'All' &&
+        !searchQuery.trim()
+      ) {
+        return prev;
+      }
+      return filteredRecords[0];
+    });
+  }, [
+    filteredRecords,
+    selectedMunicipality,
+    selectedProvince,
+    searchQuery,
+    submissionFilter,
+  ]);
+
   const stats = useMemo(() => {
     const totalLgus = filteredRecords.length;
     const submittedCount = filteredRecords.filter((r) => r.hasSubmission).length;
@@ -666,7 +693,7 @@ export default function Page() {
                 </p>
               </div>
               <span className="rounded-full bg-[#061534]/10 px-3 py-1 text-[11px] font-bold text-[#061534]">
-                Click an LGU row to view checklist items
+                Auto-syncs on filter &bull; Click row to inspect
               </span>
             </div>
 
