@@ -319,11 +319,13 @@ export default function Page() {
   const [selectedRecord, setSelectedRecord] =
     useState<LguChecklistRecord | null>(null);
 
-  const loadAuditSheet = useCallback(async () => {
-    setIsLoadingSheet(true);
+  const loadAuditSheet = useCallback(async (silent = false) => {
+    if (!silent) {
+      setIsLoadingSheet(true);
+    }
     setSheetNotice(null);
     try {
-      const cacheBust = `&_cb=${Date.now()}&r=${Math.random().toString(36).slice(2, 8)}`;
+      const cacheBust = `&_t=${Date.now()}&r=${Math.random().toString(36).slice(2, 8)}`;
       const response = await fetch(`${AUDIT_CSV_URL}${cacheBust}`, {
         cache: 'no-store',
         headers: {
@@ -362,12 +364,26 @@ export default function Page() {
       setSelectedRecord(null);
       setSheetNotice('Unable to load CSV data from Google Sheet.');
     } finally {
-      setIsLoadingSheet(false);
+      if (!silent) {
+        setIsLoadingSheet(false);
+      }
     }
   }, []);
 
+  // Fetch fresh sheet data immediately on page load / refresh and when tab becomes visible
   useEffect(() => {
-    loadAuditSheet();
+    loadAuditSheet(false);
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        loadAuditSheet(true);
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
   }, [loadAuditSheet]);
 
   const provinces = useMemo(() => {
@@ -501,8 +517,7 @@ export default function Page() {
             </span>
             {lastSyncedAt && (
               <span className="text-xs text-slate-500">
-                &bull; Last synced: {lastSyncedAt} (Google published CSV may take
-                1–3 mins to reflect edits)
+                &bull; Auto-loaded on refresh at {lastSyncedAt}
               </span>
             )}
             {sheetNotice && (
@@ -514,7 +529,7 @@ export default function Page() {
 
           <button
             type="button"
-            onClick={loadAuditSheet}
+            onClick={() => loadAuditSheet(false)}
             disabled={isLoadingSheet}
             className="rounded-xl bg-[#061534] hover:bg-[#0d2558] disabled:opacity-60 text-white px-4 py-2 text-xs font-bold transition cursor-pointer"
           >
@@ -705,7 +720,7 @@ export default function Page() {
                 </p>
               </div>
               <span className="rounded-full bg-[#061534]/10 px-3 py-1 text-[11px] font-bold text-[#061534]">
-                Auto-syncs on filter &bull; Click row to inspect
+                Auto-syncs on refresh &amp; filter
               </span>
             </div>
 
