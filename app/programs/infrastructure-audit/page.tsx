@@ -28,12 +28,29 @@ const KNOWN_PROVINCES = [
   'Dinagat Islands',
 ];
 
+const DEFAULT_DOC_LABELS = [
+  'Inventory of LGUs Infrastructure for Infra Audit',
+  'Executive Order (End of FY 2025 3rd Qtr)',
+  'Work Plan',
+  'Form 1',
+  'Form 2A',
+  'Form 2B',
+];
+
 function normalizeKey(value: string): string {
   return value.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 }
 
+function cleanHeaderLabel(raw: string, fallbackIndex: number): string {
+  const collapsed = raw.replace(/\s+/g, ' ').trim();
+  if (collapsed && !/^\d+$/.test(collapsed)) {
+    return collapsed;
+  }
+  return DEFAULT_DOC_LABELS[fallbackIndex] || `Document ${fallbackIndex + 1}`;
+}
+
 function toProperProvinceName(raw: string): string {
-  const cleaned = raw.trim();
+  const cleaned = raw.replace(/\s+/g, ' ').trim();
   const matched = KNOWN_PROVINCES.find(
     (p) => normalizeKey(p) === normalizeKey(cleaned)
   );
@@ -117,13 +134,47 @@ function mapCsvToLguRecords(csvText: string): LguChecklistRecord[] {
   const rows = parseCsvRows(csvText);
   if (rows.length < 2) return [];
 
-  let headerRowIndex = -1;
-  let lguColIndex = -1;
+  let docHeaderRowIndex = -1;
+  let docStartCol = -1;
+  let docEndCol = -1;
   let ratingColIndex = -1;
 
-  for (let i = 0; i < Math.min(rows.length, 10); i++) {
-    const normalizedCells = rows[i].map((c) => normalizeKey(c));
-    const foundLgu = normalizedCells.findIndex(
+  for (let i = 0; i < Math.min(rows.length, 12); i++) {
+    const row = rows[i];
+    const norm = row.map((c) => normalizeKey(c));
+
+    const invIdx = norm.findIndex((c) => c.includes('inventory'));
+    const eoIdx = norm.findIndex((c) => c.includes('executive order'));
+    const wpIdx = norm.findIndex((c) => c.includes('work plan'));
+    const f1Idx = norm.findIndex((c) => c.includes('form 1'));
+
+    const candidateStart = [invIdx, eoIdx, wpIdx, f1Idx].filter(
+      (idx) => idx !== -1
+    );
+
+    if (candidateStart.length > 0) {
+      docHeaderRowIndex = i;
+      docStartCol = Math.min(...candidateStart);
+
+      const ratingIdx = norm.findIndex(
+        (c, idx) =>
+          idx > docStartCol &&
+          (c.includes('rating') || c.includes('percent') || c === '%')
+      );
+      if (ratingIdx !== -1) {
+        ratingColIndex = ratingIdx;
+        docEndCol = Math.min(ratingIdx, docStartCol + 6);
+      } else {
+        docEndCol = Math.min(row.length, docStartCol + 6);
+      }
+      break;
+    }
+  }
+
+  let lguColIndex = -1;
+  for (let i = 0; i < Math.min(rows.length, 12); i++) {
+    const norm = rows[i].map((c) => normalizeKey(c));
+    const foundLgu = norm.findIndex(
       (c) =>
         c.includes('province city') ||
         c.includes('municipality') ||
@@ -131,59 +182,50 @@ function mapCsvToLguRecords(csvText: string): LguChecklistRecord[] {
         c === 'province' ||
         c === 'city'
     );
-    const foundRating = normalizedCells.findIndex(
-      (c) => c.includes('rating') || c.includes('percent') || c === '%'
-    );
-
     if (foundLgu !== -1) {
-      headerRowIndex = i;
       lguColIndex = foundLgu;
-      if (foundRating !== -1) ratingColIndex = foundRating;
+      if (ratingColIndex === -1) {
+        const foundRating = norm.findIndex(
+          (c) => c.includes('rating') || c.includes('percent') || c === '%'
+        );
+        if (foundRating !== -1) ratingColIndex = foundRating;
+      }
+      if (docHeaderRowIndex === -1) {
+        docHeaderRowIndex = i;
+        docStartCol = foundLgu + 1;
+        docEndCol =
+          ratingColIndex > docStartCol
+            ? Math.min(ratingColIndex, docStartCol + 6)
+            : Math.min(rows[i].length, docStartCol + 6);
+      }
       break;
     }
   }
 
-  if (ratingColIndex === -1) {
-    for (let i = 0; i < Math.min(rows.length, 10); i++) {
-      const normalizedCells = rows[i].map((c) => normalizeKey(c));
-      const foundRating = normalizedCells.findIndex(
-        (c) => c.includes('rating') || c.includes('percent') || c === '%'
-      );
-      if (foundRating !== -1) {
-        ratingColIndex = foundRating;
-        break;
-      }
-    }
+  if (docHeaderRowIndex === -1) {
+    docHeaderRowIndex = 0;
+    lguColIndex = 0;
+    docStartCol = 1;
+    docEndCol = Math.min(rows[0].length, 7);
   }
 
-  if (headerRowIndex === -1) {
-    headerRowIndex = 0;
-    lguColIndex = rows[0].findIndex((c) => c.trim().length > 0);
-    if (lguColIndex === -1) lguColIndex = 0;
+  if (lguColIndex === -1) {
+    lguColIndex = Math.max(0, docStartCol - 1);
   }
 
-  const headerRow = rows[headerRowIndex] || [];
-  const checkStartCol = lguColIndex + 1;
-  const maxColsFromRating =
-    ratingColIndex > checkStartCol ? ratingColIndex : headerRow.length;
-  const checkEndCol = Math.min(maxColsFromRating, checkStartCol + 6);
-
+  const headerRow = rows[docHeaderRowIndex] || [];
   const docLabels: string[] = [];
-  for (let col = checkStartCol; col < checkEndCol; col++) {
-    const rawHeader = (headerRow[col] || '').trim();
-    if (!rawHeader || /^\d+$/.test(rawHeader)) {
-      docLabels.push(`Document ${col - checkStartCol + 1}`);
-    } else {
-      docLabels.push(rawHeader);
-    }
+  for (let col = docStartCol; col < docEndCol; col++) {
+    const idx = col - docStartCol;
+    docLabels.push(cleanHeaderLabel(headerRow[col] || '', idx));
   }
 
   let currentProvince = 'Caraga Region';
   const results: LguChecklistRecord[] = [];
 
-  for (let r = headerRowIndex + 1; r < rows.length; r++) {
+  for (let r = docHeaderRowIndex + 1; r < rows.length; r++) {
     const row = rows[r];
-    const nameCell = (row[lguColIndex] || '').trim();
+    const nameCell = (row[lguColIndex] || '').replace(/\s+/g, ' ').trim();
     if (!nameCell) continue;
 
     const otherCellsText = row
@@ -208,13 +250,13 @@ function mapCsvToLguRecords(csvText: string): LguChecklistRecord[] {
     const docStatuses: Array<{ label: string; checked: boolean }> = [];
     let checkedCount = 0;
 
-    for (let col = checkStartCol; col < checkEndCol; col++) {
-      const idx = col - checkStartCol;
+    for (let col = docStartCol; col < docEndCol; col++) {
+      const idx = col - docStartCol;
       const cellVal = row[col] || '';
       const checked = isCheckedCell(cellVal);
       if (checked) checkedCount++;
       docStatuses.push({
-        label: docLabels[idx] || `Document ${idx + 1}`,
+        label: docLabels[idx] || DEFAULT_DOC_LABELS[idx] || `Item ${idx + 1}`,
         checked,
       });
     }
@@ -225,7 +267,7 @@ function mapCsvToLguRecords(csvText: string): LguChecklistRecord[] {
       ratingColIndex >= 0 ? parsePercentValue(row[ratingColIndex] || '') : null;
 
     if (parsedRating === null) {
-      for (let col = checkEndCol; col < row.length; col++) {
+      for (let col = docEndCol; col < row.length; col++) {
         const pct = parsePercentValue(row[col] || '');
         if (pct !== null) {
           parsedRating = pct;
@@ -706,15 +748,17 @@ export default function Page() {
                   {selectedRecord.docStatuses.map((doc, idx) => (
                     <div
                       key={`${selectedRecord.id}-doc-${idx}`}
-                      className={`flex items-center justify-between rounded-xl border px-3.5 py-2.5 text-xs ${
+                      className={`flex items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-xs ${
                         doc.checked
                           ? 'border-emerald-200 bg-emerald-50/50 text-emerald-950'
                           : 'border-slate-200 bg-slate-50 text-slate-600'
                       }`}
                     >
-                      <span className="font-semibold">{doc.label}</span>
+                      <span className="font-semibold leading-snug">
+                        {doc.label}
+                      </span>
                       <span
-                        className={`rounded-md px-2 py-0.5 text-[10px] font-extrabold uppercase ${
+                        className={`shrink-0 rounded-md px-2 py-0.5 text-[10px] font-extrabold uppercase ${
                           doc.checked
                             ? 'bg-emerald-100 text-emerald-800'
                             : 'bg-slate-200 text-slate-700'
