@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import PortalPageShell from '@/components/PortalPageShell';
 
 const IA_CSV_URL =
-  'https://docs.google.com/spreadsheets/d/e/2PACX-1vSzbruwwYkkUFJ8SYzgehDZ38wqQ9-x8oXFymrbBWQCMcAUuOznV6P8fuUOt5rFAQ/pub?gid=1303941226&single=true&output=csv';
+  'https://docs.google.com/spreadsheets/d/e/2PACX-1vSzbruwwYkkUFJ8SYzgehDZ38wqQ9-x8oXFyrmbBWQCMcAUuOznV6P8fuUOt5rFAQ/pub?gid=1303941226&single=true&output=csv';
 
 const PAGE_SIZE = 15;
 
@@ -163,11 +163,44 @@ function parsePercentValue(raw: string): number | null {
   return Math.max(0, Math.min(100, Number(num.toFixed(2))));
 }
 
+function isChecklistHeaderCell(normHeader: string): boolean {
+  if (!normHeader) return false;
+  if (
+    normHeader === 'documents and other forms required' ||
+    normHeader === 'infrastructure audit implementation' ||
+    normHeader === 'province' ||
+    normHeader === 'municipality' ||
+    normHeader === 'city municipality' ||
+    normHeader === 'lgu' ||
+    normHeader === 'rating' ||
+    normHeader === 'percent' ||
+    normHeader === '%' ||
+    normHeader === 'remarks' ||
+    normHeader === 'notes' ||
+    normHeader === 'date' ||
+    normHeader === 'timestamp'
+  ) {
+    return false;
+  }
+
+  return (
+    normHeader.includes('inventory of lgus') ||
+    normHeader.includes('executive order') ||
+    normHeader.includes('work plan') ||
+    /^form\s*\d*[a-z0-9]*$/i.test(normHeader.trim()) ||
+    normHeader.includes('infra audit') ||
+    normHeader.includes('checklist') ||
+    normHeader.includes('report') ||
+    normHeader.includes('certification') ||
+    normHeader.includes('resolution')
+  );
+}
+
 function mapCsvToIaRecords(csvText: string): IaRecord[] {
   const rows = parseCsvRows(csvText);
   if (rows.length < 2) return [];
 
-  let headerRowIndex = -1;
+  let checklistHeaderRowIndex = -1;
   let lguColIndex = -1;
   let provinceColIndex = -1;
   let ratingColIndex = -1;
@@ -175,81 +208,101 @@ function mapCsvToIaRecords(csvText: string): IaRecord[] {
   for (let i = 0; i < Math.min(rows.length, 15); i++) {
     const norm = rows[i].map((c) => normalizeKey(c));
 
-    const foundProv = norm.findIndex(
-      (c) => c === 'province' || c.includes('province name')
-    );
-    const foundLgu = norm.findIndex(
-      (c) =>
-        c.includes('province city') ||
-        c.includes('city municipality') ||
-        c.includes('municipality') ||
-        c.includes('lgu') ||
-        c === 'city' ||
-        c === 'lgu name'
-    );
-    const foundRating = norm.findIndex(
-      (c) => c.includes('rating') || c.includes('percent') || c === '%'
-    );
+    if (provinceColIndex === -1) {
+      const foundProv = norm.findIndex(
+        (c) => c === 'province' || c.includes('province name')
+      );
+      if (foundProv !== -1) provinceColIndex = foundProv;
+    }
 
-    if (foundLgu !== -1 || foundProv !== -1) {
-      headerRowIndex = i;
-      provinceColIndex = foundProv;
-      lguColIndex = foundLgu !== -1 ? foundLgu : foundProv;
+    if (lguColIndex === -1) {
+      const foundLgu = norm.findIndex(
+        (c) =>
+          c.includes('province city') ||
+          c.includes('city municipality') ||
+          c.includes('municipality') ||
+          c.includes('lgu') ||
+          c === 'city' ||
+          c === 'lgu name'
+      );
+      if (foundLgu !== -1) lguColIndex = foundLgu;
+    }
+
+    if (ratingColIndex === -1) {
+      const foundRating = norm.findIndex(
+        (c) => c.includes('rating') || c.includes('percent') || c === '%'
+      );
       if (foundRating !== -1) ratingColIndex = foundRating;
-      break;
+    }
+
+    const checklistMatches = norm.filter((c) => isChecklistHeaderCell(c)).length;
+    if (checklistMatches >= 2 && checklistHeaderRowIndex === -1) {
+      checklistHeaderRowIndex = i;
     }
   }
 
-  if (headerRowIndex === -1) {
-    headerRowIndex = 0;
-    lguColIndex = rows[0].findIndex((c) => c.trim().length > 0);
-    if (lguColIndex === -1) lguColIndex = 0;
+  if (lguColIndex === -1) {
+    lguColIndex = provinceColIndex !== -1 ? provinceColIndex : 0;
   }
 
-  const headerRow = rows[headerRowIndex] || [];
+  if (checklistHeaderRowIndex === -1) {
+    for (let i = 0; i < Math.min(rows.length, 15); i++) {
+      const norm = rows[i].map((c) => normalizeKey(c));
+      if (
+        norm.some(
+          (c) =>
+            c.includes('province city') ||
+            c.includes('city municipality') ||
+            c.includes('municipality') ||
+            c.includes('lgu') ||
+            c === 'city' ||
+            c === 'lgu name'
+        )
+      ) {
+        checklistHeaderRowIndex = i;
+        break;
+      }
+    }
+  }
+
+  if (checklistHeaderRowIndex === -1) {
+    checklistHeaderRowIndex = 0;
+  }
+
+  const headerRow = rows[checklistHeaderRowIndex] || [];
 
   const candidateCols: number[] = [];
-  const startScan = lguColIndex + 1;
-  const endScan = ratingColIndex > startScan ? ratingColIndex : headerRow.length;
-
-  for (let col = startScan; col < endScan; col++) {
-    if (col === provinceColIndex) continue;
+  for (let col = 0; col < headerRow.length; col++) {
+    if (col === lguColIndex || col === provinceColIndex || col === ratingColIndex) {
+      continue;
+    }
     const h = cleanCellText(headerRow[col] || '');
     const hKey = normalizeKey(h);
     if (
+      !h ||
       hKey === 'remarks' ||
       hKey === 'notes' ||
       hKey === 'date' ||
-      hKey === 'timestamp'
+      hKey === 'timestamp' ||
+      hKey === 'documents and other forms required' ||
+      hKey === 'infrastructure audit implementation'
     ) {
       continue;
     }
-    candidateCols.push(col);
-  }
-
-  if (candidateCols.length === 0) {
-    for (let col = 0; col < headerRow.length; col++) {
-      if (
-        col !== lguColIndex &&
-        col !== provinceColIndex &&
-        col !== ratingColIndex
-      ) {
-        candidateCols.push(col);
-      }
+    if (col > lguColIndex || isChecklistHeaderCell(hKey)) {
+      candidateCols.push(col);
     }
   }
 
   const itemLabels = candidateCols.map((col, idx) => {
     const cleaned = cleanCellText(headerRow[col] || '');
-    return cleaned && !/^\d+$/.test(cleaned)
-      ? cleaned
-      : `Audit Requirement ${idx + 1}`;
+    return cleaned || `Audit Requirement ${idx + 1}`;
   });
 
   let currentProvince = 'Agusan del Norte';
   const results: IaRecord[] = [];
 
-  for (let r = headerRowIndex + 1; r < rows.length; r++) {
+  for (let r = checklistHeaderRowIndex + 1; r < rows.length; r++) {
     const row = rows[r];
 
     if (provinceColIndex !== -1 && provinceColIndex !== lguColIndex) {
