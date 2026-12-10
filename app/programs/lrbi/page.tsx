@@ -8,6 +8,14 @@ const LRBI_CSV_URL =
 
 const PAGE_SIZE = 15;
 
+const CARAGA_PROVINCES = [
+  'Agusan del Norte',
+  'Agusan del Sur',
+  'Surigao del Norte',
+  'Surigao del Sur',
+  'Dinagat Islands',
+];
+
 function parseCsvRows(csvText: string): string[][] {
   const rows: string[][] = [];
   let currentRow: string[] = [];
@@ -54,6 +62,31 @@ function parseCsvRows(csvText: string): string[][] {
   }
 
   return rows.filter((row) => row.some((cell) => cell.length > 0));
+}
+
+function extractProvinceName(text: string): string {
+  const cleaned = text.trim();
+  if (!cleaned) return '';
+
+  for (const prov of CARAGA_PROVINCES) {
+    if (cleaned.toLowerCase().includes(prov.toLowerCase())) {
+      return prov;
+    }
+  }
+
+  const provinceMatch = cleaned.match(
+    /(?:province of\s+)?([a-zA-Z\s]+?)(?:\s*\(|$)/i
+  );
+  if (provinceMatch && provinceMatch[1]) {
+    const candidate = provinceMatch[1].trim();
+    if (candidate.toLowerCase().includes('agusan del norte')) return 'Agusan del Norte';
+    if (candidate.toLowerCase().includes('agusan del sur')) return 'Agusan del Sur';
+    if (candidate.toLowerCase().includes('surigao del norte')) return 'Surigao del Norte';
+    if (candidate.toLowerCase().includes('surigao del sur')) return 'Surigao del Sur';
+    if (candidate.toLowerCase().includes('dinagat')) return 'Dinagat Islands';
+  }
+
+  return cleaned;
 }
 
 export default function Page() {
@@ -114,79 +147,163 @@ export default function Page() {
     };
   }, [loadLrbiSheet]);
 
-  const headerRowIndex = useMemo(() => {
-    if (rows.length === 0) return 0;
-    const found = rows.findIndex(
-      (r) => r.filter((cell) => cell.trim().length > 0).length >= 2
+  const parsedTable = useMemo(() => {
+    if (rows.length === 0) {
+      return {
+        headers: [] as string[],
+        records: [] as { province: string; municipality: string; cells: string[] }[],
+        provinceColIndex: -1,
+        municipalityColIndex: -1,
+      };
+    }
+
+    const maxCols = rows.reduce((max, r) => Math.max(max, r.length), 0);
+
+    // Detect if row 1 is a sub-header row (like "City/ Municipality" or "Total No. of Road Section")
+    const firstRow = rows[0] || [];
+    const secondRow = rows[1] || [];
+    const secondRowLooksLikeSubheader =
+      secondRow.length > 0 &&
+      secondRow.some((cell) => {
+        const c = cell.toLowerCase();
+        return (
+          c.includes('city/') ||
+          c.includes('municipality') ||
+          c.includes('total no.') ||
+          c.includes('total road') ||
+          c.includes('road classification')
+        );
+      });
+
+    let headers: string[] = [];
+    let dataStartIndex = 1;
+    let headerBannerProvince = '';
+
+    if (secondRowLooksLikeSubheader) {
+      dataStartIndex = 2;
+      headerBannerProvince = extractProvinceName(firstRow.join(' '));
+
+      headers = Array.from({ length: maxCols }, (_, idx) => {
+        const top = (firstRow[idx] || '').trim();
+        const sub = (secondRow[idx] || '').trim();
+        if (sub) return sub;
+        if (top && !top.toLowerCase().includes('region xiii')) return top;
+        return idx === 0 ? 'Province / Classification' : `Column ${idx + 1}`;
+      });
+    } else {
+      const foundIdx = rows.findIndex(
+        (r) => r.filter((cell) => cell.trim().length > 0).length >= 2
+      );
+      const hIdx = foundIdx >= 0 ? foundIdx : 0;
+      dataStartIndex = hIdx + 1;
+      const rawHeaders = rows[hIdx] || [];
+      headers = Array.from({ length: maxCols }, (_, idx) => {
+        const h = (rawHeaders[idx] || '').trim();
+        return h || `Column ${idx + 1}`;
+      });
+    }
+
+    const provinceColIndex = headers.findIndex((h) =>
+      h.toLowerCase().includes('province')
     );
-    return found >= 0 ? found : 0;
-  }, [rows]);
 
-  const headers = useMemo(() => {
-    const rawHeaders = rows[headerRowIndex] || [];
-    const maxCols = rows.reduce((max, r) => Math.max(max, r.length), rawHeaders.length);
-    return Array.from({ length: maxCols }, (_, idx) => {
-      const h = (rawHeaders[idx] || '').trim();
-      return h || `Column ${idx + 1}`;
-    });
-  }, [rows, headerRowIndex]);
-
-  const dataRows = useMemo(() => {
-    return rows.slice(headerRowIndex + 1).map((r) =>
-      Array.from({ length: headers.length }, (_, idx) => (r[idx] || '').trim())
-    );
-  }, [rows, headerRowIndex, headers.length]);
-
-  const provinceColIndex = useMemo(() => {
-    return headers.findIndex((h) => h.toLowerCase().includes('province'));
-  }, [headers]);
-
-  const municipalityColIndex = useMemo(() => {
-    const exactOrSpecific = headers.findIndex((h) => {
+    const municipalityColIndex = headers.findIndex((h) => {
       const lower = h.toLowerCase();
       return (
         lower.includes('municipality') ||
+        lower.includes('city/ municipality') ||
         lower.includes('city/municipality') ||
         lower.includes('city_municipality') ||
         lower.includes('lgu') ||
         lower === 'city'
       );
     });
-    return exactOrSpecific;
-  }, [headers]);
+
+    let currentGroupProvince = headerBannerProvince;
+
+    const records = rows
+      .slice(dataStartIndex)
+      .map((rawRow) => {
+        const cells = Array.from({ length: maxCols }, (_, idx) =>
+          (rawRow[idx] || '').trim()
+        );
+
+        const joinedRow = cells.join(' ');
+        const matchedBannerProv = extractProvinceName(joinedRow);
+
+        const isGroupHeaderRow =
+          matchedBannerProv &&
+          CARAGA_PROVINCES.some(
+            (p) => p.toLowerCase() === matchedBannerProv.toLowerCase()
+          ) &&
+          cells.filter((c) => c.length > 0).length <= 2 &&
+          (!municipalityColIndex ||
+            municipalityColIndex === -1 ||
+            !(cells[municipalityColIndex] || '').trim());
+
+        if (isGroupHeaderRow) {
+          currentGroupProvince = matchedBannerProv;
+          return null;
+        }
+
+        const rowProvince =
+          provinceColIndex !== -1 && (cells[provinceColIndex] || '').trim()
+            ? extractProvinceName(cells[provinceColIndex])
+            : currentGroupProvince;
+
+        const rowMunicipality =
+          municipalityColIndex !== -1
+            ? (cells[municipalityColIndex] || '').trim()
+            : '';
+
+        const hasAnyMeaningfulCell = cells.some(
+          (c) => c.length > 0 && c.toLowerCase() !== 'n/a'
+        );
+        if (!hasAnyMeaningfulCell && !rowMunicipality) {
+          return null;
+        }
+
+        return {
+          province: rowProvince || 'Unassigned',
+          municipality: rowMunicipality,
+          cells,
+        };
+      })
+      .filter(
+        (item): item is { province: string; municipality: string; cells: string[] } =>
+          item !== null
+      );
+
+    return {
+      headers,
+      records,
+      provinceColIndex,
+      municipalityColIndex,
+    };
+  }, [rows]);
+
+  const { headers, records, municipalityColIndex } = parsedTable;
 
   const provinces = useMemo(() => {
-    if (provinceColIndex === -1) return ['All'];
     const unique = Array.from(
-      new Set(
-        dataRows
-          .map((r) => (r[provinceColIndex] || '').trim())
-          .filter(Boolean)
-      )
+      new Set(records.map((r) => r.province).filter(Boolean))
     ).sort((a, b) => a.localeCompare(b));
     return ['All', ...unique];
-  }, [dataRows, provinceColIndex]);
+  }, [records]);
 
   const municipalities = useMemo(() => {
-    if (municipalityColIndex === -1) return ['All'];
-    const scopedRows =
-      selectedProvince === 'All' || provinceColIndex === -1
-        ? dataRows
-        : dataRows.filter(
-            (r) =>
-              (r[provinceColIndex] || '').trim().toLowerCase() ===
-              selectedProvince.toLowerCase()
+    const scoped =
+      selectedProvince === 'All'
+        ? records
+        : records.filter(
+            (r) => r.province.toLowerCase() === selectedProvince.toLowerCase()
           );
 
     const unique = Array.from(
-      new Set(
-        scopedRows
-          .map((r) => (r[municipalityColIndex] || '').trim())
-          .filter(Boolean)
-      )
+      new Set(scoped.map((r) => r.municipality).filter(Boolean))
     ).sort((a, b) => a.localeCompare(b));
     return ['All', ...unique];
-  }, [dataRows, municipalityColIndex, provinceColIndex, selectedProvince]);
+  }, [records, selectedProvince]);
 
   const handleProvinceChange = (nextProvince: string) => {
     setSelectedProvince(nextProvince);
@@ -201,52 +318,45 @@ export default function Page() {
     setSelectedRowIndex(0);
   };
 
-  const filteredRows = useMemo(() => {
+  const filteredRecords = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return dataRows.filter((row) => {
+    return records.filter((rec) => {
       const matchesProvince =
         selectedProvince === 'All' ||
-        provinceColIndex === -1 ||
-        (row[provinceColIndex] || '').trim().toLowerCase() ===
-          selectedProvince.toLowerCase();
+        rec.province.toLowerCase() === selectedProvince.toLowerCase();
 
       const matchesMunicipality =
         selectedMunicipality === 'All' ||
-        municipalityColIndex === -1 ||
-        (row[municipalityColIndex] || '').trim().toLowerCase() ===
-          selectedMunicipality.toLowerCase();
+        rec.municipality.toLowerCase() === selectedMunicipality.toLowerCase();
 
       const matchesSearch =
-        !q || row.some((cell) => cell.toLowerCase().includes(q));
+        !q ||
+        rec.province.toLowerCase().includes(q) ||
+        rec.municipality.toLowerCase().includes(q) ||
+        rec.cells.some((cell) => cell.toLowerCase().includes(q));
 
       return matchesProvince && matchesMunicipality && matchesSearch;
     });
-  }, [
-    dataRows,
-    searchQuery,
-    selectedProvince,
-    selectedMunicipality,
-    provinceColIndex,
-    municipalityColIndex,
-  ]);
+  }, [records, searchQuery, selectedProvince, selectedMunicipality]);
 
   useEffect(() => {
     setCurrentPage(1);
     setSelectedRowIndex(0);
-  }, [searchQuery, dataRows.length]);
+  }, [searchQuery, records.length]);
 
-  const totalPages = Math.max(1, Math.ceil(filteredRows.length / PAGE_SIZE));
+  const totalPages = Math.max(1, Math.ceil(filteredRecords.length / PAGE_SIZE));
   const safePage = Math.min(currentPage, totalPages);
   const startIndex = (safePage - 1) * PAGE_SIZE;
-  const paginatedRows = useMemo(
-    () => filteredRows.slice(startIndex, startIndex + PAGE_SIZE),
-    [filteredRows, startIndex]
+  const paginatedRecords = useMemo(
+    () => filteredRecords.slice(startIndex, startIndex + PAGE_SIZE),
+    [filteredRecords, startIndex]
   );
 
-  const activeRow = filteredRows[selectedRowIndex] || paginatedRows[0] || null;
+  const activeRecord =
+    filteredRecords[selectedRowIndex] || paginatedRecords[0] || null;
 
-  const hasProvince = provinceColIndex !== -1;
-  const hasMunicipality = municipalityColIndex !== -1;
+  const hasMunicipality =
+    municipalityColIndex !== -1 || municipalities.length > 1;
 
   return (
     <PortalPageShell
@@ -260,12 +370,12 @@ export default function Page() {
           <div className="flex flex-wrap items-center gap-2.5">
             <span
               className={`inline-flex items-center rounded-full border px-3 py-1 text-xs font-bold ${
-                dataRows.length > 0
+                records.length > 0
                   ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
                   : 'border-amber-200 bg-amber-50 text-amber-900'
               }`}
             >
-              Source: {dataRows.length > 0 ? 'Live Google Sheet' : 'No Data'}
+              Source: {records.length > 0 ? 'Live Google Sheet' : 'No Data'}
             </span>
             <span className="text-xs text-slate-500">LRBI Monitoring Sheet</span>
             {lastSyncedAt && (
@@ -298,7 +408,7 @@ export default function Page() {
             </p>
             <div className="mt-2 flex items-end justify-between">
               <span className="text-3xl font-black text-[#061534]">
-                {dataRows.length}
+                {records.length}
               </span>
               <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-bold text-slate-700">
                 All Entries
@@ -312,7 +422,7 @@ export default function Page() {
             </p>
             <div className="mt-2 flex items-end justify-between">
               <span className="text-3xl font-black text-[#061534]">
-                {filteredRows.length}
+                {filteredRecords.length}
               </span>
               <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-bold text-amber-900">
                 {selectedProvince !== 'All' || selectedMunicipality !== 'All'
@@ -329,9 +439,9 @@ export default function Page() {
             <div className="mt-2 flex items-end justify-between gap-2">
               <span className="truncate text-lg font-black text-emerald-800">
                 {selectedMunicipality !== 'All'
-                  ? `${selectedMunicipality}`
+                  ? selectedMunicipality
                   : selectedProvince !== 'All'
-                  ? `${selectedProvince}`
+                  ? selectedProvince
                   : 'All Areas'}
               </span>
               <span className="shrink-0 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800">
@@ -346,11 +456,7 @@ export default function Page() {
           <div className="grid grid-cols-1 gap-4 md:grid-cols-12 md:items-end">
             <div
               className={
-                hasProvince && hasMunicipality
-                  ? 'md:col-span-5'
-                  : hasProvince || hasMunicipality
-                  ? 'md:col-span-7'
-                  : 'md:col-span-10'
+                hasMunicipality ? 'md:col-span-5' : 'md:col-span-7'
               }
             >
               <label
@@ -369,28 +475,26 @@ export default function Page() {
               />
             </div>
 
-            {hasProvince && (
-              <div className={hasMunicipality ? 'md:col-span-3' : 'md:col-span-3'}>
-                <label
-                  htmlFor="lrbi-province"
-                  className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-600"
-                >
-                  Province
-                </label>
-                <select
-                  id="lrbi-province"
-                  value={selectedProvince}
-                  onChange={(e) => handleProvinceChange(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm font-medium text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#061534]"
-                >
-                  {provinces.map((prov) => (
-                    <option key={prov} value={prov}>
-                      {prov === 'All' ? 'All Provinces' : prov}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
+            <div className="md:col-span-3">
+              <label
+                htmlFor="lrbi-province"
+                className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-600"
+              >
+                Province
+              </label>
+              <select
+                id="lrbi-province"
+                value={selectedProvince}
+                onChange={(e) => handleProvinceChange(e.target.value)}
+                className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm font-medium text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#061534]"
+              >
+                {provinces.map((prov) => (
+                  <option key={prov} value={prov}>
+                    {prov === 'All' ? 'All Provinces' : prov}
+                  </option>
+                ))}
+              </select>
+            </div>
 
             {hasMunicipality && (
               <div className="md:col-span-2">
@@ -442,8 +546,8 @@ export default function Page() {
                   LRBI Masterlist &amp; Monitoring Table
                 </h2>
                 <p className="text-xs text-slate-500">
-                  Showing {paginatedRows.length} of {filteredRows.length} records
-                  &bull; Page {safePage} of {totalPages}
+                  Showing {paginatedRecords.length} of {filteredRecords.length}{' '}
+                  records &bull; Page {safePage} of {totalPages}
                 </p>
               </div>
               <span className="rounded-full bg-[#061534]/10 px-3 py-1 text-[11px] font-bold text-[#061534]">
@@ -463,7 +567,7 @@ export default function Page() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 text-sm">
-                  {paginatedRows.length === 0 ? (
+                  {paginatedRecords.length === 0 ? (
                     <tr>
                       <td
                         colSpan={Math.max(1, headers.length)}
@@ -475,7 +579,7 @@ export default function Page() {
                       </td>
                     </tr>
                   ) : (
-                    paginatedRows.map((row, rowOffset) => {
+                    paginatedRecords.map((rec, rowOffset) => {
                       const globalIdx = startIndex + rowOffset;
                       const isSelected = globalIdx === selectedRowIndex;
                       return (
@@ -486,7 +590,7 @@ export default function Page() {
                             isSelected ? 'bg-amber-50/70' : 'hover:bg-slate-50'
                           }`}
                         >
-                          {row.map((cell, cellIdx) => (
+                          {rec.cells.map((cell, cellIdx) => (
                             <td
                               key={`cell-${globalIdx}-${cellIdx}`}
                               className={`px-4 py-3 align-top text-xs ${
@@ -506,7 +610,7 @@ export default function Page() {
               </table>
             </div>
 
-            {filteredRows.length > 0 && (
+            {filteredRecords.length > 0 && (
               <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-slate-50 px-6 py-3.5">
                 <p className="text-xs font-medium text-slate-600">
                   Showing{' '}
@@ -515,11 +619,11 @@ export default function Page() {
                   </span>{' '}
                   to{' '}
                   <span className="font-bold text-slate-900">
-                    {Math.min(startIndex + PAGE_SIZE, filteredRows.length)}
+                    {Math.min(startIndex + PAGE_SIZE, filteredRecords.length)}
                   </span>{' '}
                   of{' '}
                   <span className="font-bold text-slate-900">
-                    {filteredRows.length}
+                    {filteredRecords.length}
                   </span>{' '}
                   entries
                 </p>
@@ -572,8 +676,17 @@ export default function Page() {
               Record Details
             </p>
 
-            {activeRow ? (
+            {activeRecord ? (
               <div className="mt-3 space-y-2.5">
+                <div className="rounded-xl border border-amber-200/80 bg-amber-50/50 px-3.5 py-2.5">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-amber-800">
+                    Province
+                  </p>
+                  <p className="mt-0.5 text-xs font-bold text-slate-900">
+                    {activeRecord.province || '—'}
+                  </p>
+                </div>
+
                 {headers.map((header, idx) => (
                   <div
                     key={`detail-${idx}`}
@@ -583,7 +696,7 @@ export default function Page() {
                       {header}
                     </p>
                     <p className="mt-0.5 text-xs font-semibold text-slate-900 break-words">
-                      {activeRow[idx] || '—'}
+                      {activeRecord.cells[idx] || '—'}
                     </p>
                   </div>
                 ))}
