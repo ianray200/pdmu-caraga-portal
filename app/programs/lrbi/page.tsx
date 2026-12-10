@@ -6,7 +6,7 @@ import PortalPageShell from '@/components/PortalPageShell';
 const FALLBACK_LRBI_CSV_URL =
   'https://docs.google.com/spreadsheets/d/e/2PACX-1vSgi-qqDrdgHQWy7zhHMSaIupvX3M3JJW6f4lsy_c-Y73hQm8frROcBEtQyoJCDnw/pub?output=csv';
 
-// I-paste diri ang published CSV link sa matag province tab gikan sa "Publish to the web".
+// I-paste dito ang published CSV link ng bawat province tab mula sa "Publish to the web".
 const PROVINCE_CSV_URLS: Record<string, string> = {
   'Agusan del Norte':
     'https://docs.google.com/spreadsheets/d/e/2PACX-1vSgi-qqDrdgHQWy7zhHMSaIupvX3M3JJW6f4lsy_c-Y73hQm8frROcBEtQyoJCDnw/pub?output=csv',
@@ -29,6 +29,8 @@ const PAGE_SIZE = 15;
 interface LrbiRecord {
   province: string;
   municipality: string;
+  enrolledLength: string;
+  targetRoadLength: string;
   cells: string[];
 }
 
@@ -94,13 +96,39 @@ function extractProvinceName(text: string): string {
   return cleaned;
 }
 
+function parseNumericValue(val: string): number {
+  if (!val) return 0;
+  const cleaned = val.replace(/,/g, '').replace(/[^0-9.-]/g, '').trim();
+  const num = parseFloat(cleaned);
+  return Number.isFinite(num) ? num : 0;
+}
+
+function formatKm(num: number): string {
+  return num.toLocaleString('en-US', {
+    minimumFractionDigits: 3,
+    maximumFractionDigits: 3,
+  });
+}
+
 function parseSheetCsv(
   csvText: string,
   forcedProvince?: string
-): { headers: string[]; records: LrbiRecord[] } {
+): {
+  headers: string[];
+  records: LrbiRecord[];
+  enrolledColIndex: number;
+  targetColIndex: number;
+  municipalityColIndex: number;
+} {
   const rows = parseCsvRows(csvText);
   if (rows.length === 0) {
-    return { headers: [], records: [] };
+    return {
+      headers: [],
+      records: [],
+      enrolledColIndex: -1,
+      targetColIndex: -1,
+      municipalityColIndex: -1,
+    };
   }
 
   const maxCols = rows.reduce((max, r) => Math.max(max, r.length), 0);
@@ -116,6 +144,8 @@ function parseSheetCsv(
         c.includes('municipality') ||
         c.includes('total no.') ||
         c.includes('total road') ||
+        c.includes('target road') ||
+        c.includes('overall length') ||
         c.includes('road classification')
       );
     });
@@ -167,6 +197,20 @@ function parseSheetCsv(
     );
   });
 
+  const enrolledColIndex = headers.findIndex((h) => {
+    const lower = h.toLowerCase();
+    return (
+      lower.includes('overall length enrolled') ||
+      lower.includes('enrolled as of') ||
+      lower.includes('total overall length')
+    );
+  });
+
+  const targetColIndex = headers.findIndex((h) => {
+    const lower = h.toLowerCase();
+    return lower.includes('target road length');
+  });
+
   let currentGroupProvince = headerBannerProvince;
 
   const records: LrbiRecord[] = rows
@@ -204,6 +248,12 @@ function parseSheetCsv(
           ? (cells[municipalityColIndex] || '').trim()
           : '';
 
+      const enrolledLength =
+        enrolledColIndex !== -1 ? (cells[enrolledColIndex] || '').trim() : '';
+
+      const targetRoadLength =
+        targetColIndex !== -1 ? (cells[targetColIndex] || '').trim() : '';
+
       const hasAnyMeaningfulCell = cells.some(
         (c) => c.length > 0 && c.toLowerCase() !== 'n/a'
       );
@@ -214,17 +264,31 @@ function parseSheetCsv(
       return {
         province: rowProvince || 'Unassigned',
         municipality: rowMunicipality,
+        enrolledLength,
+        targetRoadLength,
         cells,
       };
     })
     .filter((item): item is LrbiRecord => item !== null);
 
-  return { headers, records };
+  return {
+    headers,
+    records,
+    enrolledColIndex,
+    targetColIndex,
+    municipalityColIndex,
+  };
 }
 
 export default function Page() {
   const [headers, setHeaders] = useState<string[]>([]);
   const [records, setRecords] = useState<LrbiRecord[]>([]);
+  const [keyColIndices, setKeyColIndices] = useState<{
+    municipality: number;
+    enrolled: number;
+    target: number;
+  }>({ municipality: -1, enrolled: -1, target: -1 });
+
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
@@ -277,6 +341,11 @@ export default function Page() {
       const mergedRecords = results.flatMap((r) => r.records);
 
       setHeaders(firstWithHeaders ? firstWithHeaders.headers : []);
+      setKeyColIndices({
+        municipality: firstWithHeaders ? firstWithHeaders.municipalityColIndex : -1,
+        enrolled: firstWithHeaders ? firstWithHeaders.enrolledColIndex : -1,
+        target: firstWithHeaders ? firstWithHeaders.targetColIndex : -1,
+      });
       setRecords(mergedRecords);
       setLastSyncedAt(new Date().toLocaleTimeString());
     } catch {
@@ -320,7 +389,7 @@ export default function Page() {
 
     const unique = Array.from(
       new Set(scoped.map((r) => r.municipality).filter(Boolean))
-    ).sort((a, b) => a.localeCompare(b));
+    );
     return ['All', ...unique];
   }, [records, selectedProvince]);
 
@@ -358,6 +427,21 @@ export default function Page() {
     });
   }, [records, searchQuery, selectedProvince, selectedMunicipality]);
 
+  const totals = useMemo(() => {
+    let enrolledSum = 0;
+    let targetSum = 0;
+
+    for (const rec of filteredRecords) {
+      enrolledSum += parseNumericValue(rec.enrolledLength);
+      targetSum += parseNumericValue(rec.targetRoadLength);
+    }
+
+    return {
+      enrolledSum,
+      targetSum,
+    };
+  }, [filteredRecords]);
+
   useEffect(() => {
     setCurrentPage(1);
     setSelectedRowIndex(0);
@@ -378,7 +462,7 @@ export default function Page() {
     <PortalPageShell
       badge="DILG Programs & Initiatives"
       title="LRBI"
-      subtitle="Local Road and Bridge Inventory (LRBI) records, status, and LGU monitoring across Caraga Region."
+      subtitle="Local Road and Bridge Inventory (LRBI) records, enrolled road lengths, targets, and LGU monitoring across Caraga Region."
     >
       <div className="mx-auto w-full max-w-[1600px] space-y-6">
         {/* Top Status & Sync Bar */}
@@ -396,6 +480,7 @@ export default function Page() {
             <span className="text-xs text-slate-500">
               LRBI Monitoring Sheet
               {selectedProvince !== 'All' ? ` • ${selectedProvince}` : ''}
+              {selectedMunicipality !== 'All' ? ` • ${selectedMunicipality}` : ''}
             </span>
             {lastSyncedAt && (
               <span className="text-xs text-slate-500">
@@ -419,51 +504,63 @@ export default function Page() {
           </button>
         </div>
 
-        {/* Summary Cards */}
-        <section className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        {/* Summary Cards (Including Enrolled & Target Road Length) */}
+        <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
             <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-              Total LRBI Records
-            </p>
-            <div className="mt-2 flex items-end justify-between">
-              <span className="text-3xl font-black text-[#061534]">
-                {records.length}
-              </span>
-              <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-bold text-slate-700">
-                Loaded Entries
-              </span>
-            </div>
-          </div>
-
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-amber-700">
-              Filtered Results
+              Filtered LGUs / Records
             </p>
             <div className="mt-2 flex items-end justify-between">
               <span className="text-3xl font-black text-[#061534]">
                 {filteredRecords.length}
               </span>
+              <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-bold text-slate-700">
+                of {records.length} Total
+              </span>
+            </div>
+          </div>
+
+          <div className="rounded-2xl border border-emerald-200 bg-white p-5 shadow-sm">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-700">
+              Total Overall Length Enrolled (Nov 30, 2026)
+            </p>
+            <div className="mt-2 flex items-end justify-between gap-2">
+              <span className="text-2xl font-black text-emerald-800">
+                {formatKm(totals.enrolledSum)}
+              </span>
+              <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800">
+                Km
+              </span>
+            </div>
+          </div>
+
+          <div className="rounded-2xl border border-amber-200 bg-white p-5 shadow-sm">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-amber-800">
+              Target Road Length (Km)
+            </p>
+            <div className="mt-2 flex items-end justify-between gap-2">
+              <span className="text-2xl font-black text-[#061534]">
+                {formatKm(totals.targetSum)}
+              </span>
               <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-bold text-amber-900">
-                {selectedProvince !== 'All' || selectedMunicipality !== 'All'
-                  ? 'Filtered View'
-                  : 'Matching View'}
+                Km Target
               </span>
             </div>
           </div>
 
           <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-700">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
               Active Area Scope
             </p>
             <div className="mt-2 flex items-end justify-between gap-2">
-              <span className="truncate text-lg font-black text-emerald-800">
+              <span className="truncate text-lg font-black text-[#061534]">
                 {selectedMunicipality !== 'All'
                   ? selectedMunicipality
                   : selectedProvince !== 'All'
                   ? selectedProvince
                   : 'All Areas'}
               </span>
-              <span className="shrink-0 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800">
+              <span className="shrink-0 rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-bold text-slate-700">
                 {headers.length} Cols
               </span>
             </div>
@@ -485,7 +582,7 @@ export default function Page() {
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search LGU, province, municipality, road/bridge name, or status..."
+                placeholder="Search municipality, province, road length, or status..."
                 className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#061534]"
               />
             </div>
@@ -516,7 +613,7 @@ export default function Page() {
                 htmlFor="lrbi-municipality"
                 className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-600"
               >
-                Municipality / City
+                City / Municipality
               </label>
               <select
                 id="lrbi-municipality"
@@ -526,7 +623,7 @@ export default function Page() {
               >
                 {municipalities.map((muni) => (
                   <option key={muni} value={muni}>
-                    {muni === 'All' ? 'All Municipalities' : muni}
+                    {muni === 'All' ? 'All Cities / Mun.' : muni}
                   </option>
                 ))}
               </select>
@@ -572,14 +669,24 @@ export default function Page() {
               <table className="w-full border-collapse text-left">
                 <thead>
                   <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-600">
-                    {headers.map((header, idx) => (
-                      <th
-                        key={`th-${idx}`}
-                        className="whitespace-nowrap px-4 py-3.5"
-                      >
-                        {header}
-                      </th>
-                    ))}
+                    {headers.map((header, idx) => {
+                      const isKeyCol =
+                        idx === keyColIndices.municipality ||
+                        idx === keyColIndices.enrolled ||
+                        idx === keyColIndices.target;
+                      return (
+                        <th
+                          key={`th-${idx}`}
+                          className={`whitespace-nowrap px-4 py-3.5 ${
+                            isKeyCol
+                              ? 'bg-amber-50/90 text-[#061534] underline decoration-amber-400 decoration-2 underline-offset-4'
+                              : ''
+                          }`}
+                        >
+                          {header}
+                        </th>
+                      );
+                    })}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 text-sm">
@@ -603,21 +710,30 @@ export default function Page() {
                           key={`row-${globalIdx}`}
                           onClick={() => setSelectedRowIndex(globalIdx)}
                           className={`cursor-pointer transition ${
-                            isSelected ? 'bg-amber-50/70' : 'hover:bg-slate-50'
+                            isSelected ? 'bg-amber-50/80' : 'hover:bg-slate-50'
                           }`}
                         >
-                          {rec.cells.map((cell, cellIdx) => (
-                            <td
-                              key={`cell-${globalIdx}-${cellIdx}`}
-                              className={`px-4 py-3 align-top text-xs ${
-                                cellIdx === 0
-                                  ? 'font-bold text-slate-900'
-                                  : 'text-slate-700'
-                              }`}
-                            >
-                              {cell || '—'}
-                            </td>
-                          ))}
+                          {rec.cells.map((cell, cellIdx) => {
+                            const isEnrolled = cellIdx === keyColIndices.enrolled;
+                            const isTarget = cellIdx === keyColIndices.target;
+                            const isMuni = cellIdx === keyColIndices.municipality;
+                            return (
+                              <td
+                                key={`cell-${globalIdx}-${cellIdx}`}
+                                className={`px-4 py-3 align-top text-xs ${
+                                  isMuni || cellIdx === 0
+                                    ? 'font-bold text-slate-900'
+                                    : isEnrolled
+                                    ? 'bg-emerald-50/40 font-bold text-emerald-800'
+                                    : isTarget
+                                    ? 'bg-amber-50/40 font-bold text-[#061534]'
+                                    : 'text-slate-700'
+                                }`}
+                              >
+                                {cell || '—'}
+                              </td>
+                            );
+                          })}
                         </tr>
                       );
                     })
@@ -702,6 +818,28 @@ export default function Page() {
                     {activeRecord.province || '—'}
                   </p>
                 </div>
+
+                {activeRecord.enrolledLength && (
+                  <div className="rounded-xl border border-emerald-200/80 bg-emerald-50/60 px-3.5 py-2.5">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-800">
+                      Total Overall Length Enrolled as of November 30, 2026
+                    </p>
+                    <p className="mt-0.5 text-sm font-black text-emerald-900">
+                      {activeRecord.enrolledLength}
+                    </p>
+                  </div>
+                )}
+
+                {activeRecord.targetRoadLength && (
+                  <div className="rounded-xl border border-slate-200 bg-slate-100/70 px-3.5 py-2.5">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-slate-600">
+                      Target Road Length (Km)
+                    </p>
+                    <p className="mt-0.5 text-sm font-black text-[#061534]">
+                      {activeRecord.targetRoadLength}
+                    </p>
+                  </div>
+                )}
 
                 {headers.map((header, idx) => (
                   <div
