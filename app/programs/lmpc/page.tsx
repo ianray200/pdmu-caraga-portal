@@ -6,6 +6,8 @@ import PortalPageShell from '@/components/PortalPageShell';
 const LMPC_CSV_URL =
   'https://docs.google.com/spreadsheets/d/e/2PACX-1vRD6woq0SMHGdgLGRbRbOdqf9xX1k4cfF8KVuMFIEwtPNK3PW01zY4hzmA2zt0s5rU_TS1UZgOzB9SW/pub?gid=813057868&single=true&output=csv';
 
+const PAGE_SIZE = 15;
+
 interface LmpcRecord {
   id: string;
   province: string;
@@ -341,8 +343,12 @@ function mapCsvToLmpcRecords(csvText: string): LmpcRecord[] {
 
   for (let i = 0; i < Math.min(rows.length, 20); i++) {
     const norm = rows[i].map((c) => normalizeKey(c));
-    const foundEo = norm.findIndex((c) => c === 'eo' || c.includes('executive order'));
-    const foundWfp = norm.findIndex((c) => c === 'wfp' || c.includes('work and financial'));
+    const foundEo = norm.findIndex(
+      (c) => c === 'eo' || c.includes('executive order')
+    );
+    const foundWfp = norm.findIndex(
+      (c) => c === 'wfp' || c.includes('work and financial')
+    );
     const foundTraining = norm.findIndex((c) => c === 'training');
     const foundRpmes = norm.findIndex((c) => c.includes('rpmes'));
     const foundMinutes = norm.findIndex((c) => c.includes('minutes'));
@@ -396,7 +402,11 @@ function mapCsvToLmpcRecords(csvText: string): LmpcRecord[] {
 
   if (indicatorCols.length < LMPC_INDICATOR_LABELS.length) {
     const scanned: number[] = [];
-    for (let c = bestLguCol + 1; c < maxCols && scanned.length < LMPC_INDICATOR_LABELS.length; c++) {
+    for (
+      let c = bestLguCol + 1;
+      c < maxCols && scanned.length < LMPC_INDICATOR_LABELS.length;
+      c++
+    ) {
       let binaryLikeCount = 0;
       for (let r = dataStartRowIndex; r < rows.length; r++) {
         const v = cleanCellText(rows[r][c] || '').toLowerCase();
@@ -413,7 +423,6 @@ function mapCsvToLmpcRecords(csvText: string): LmpcRecord[] {
     }
   }
 
-  // Carry forward parent group headers (e.g. "RPMES Form 3 of Quarterly Monitoring", "Minutes of Quarterly Meeting")
   let activeParentGroup = '';
   const resolvedLabels = LMPC_INDICATOR_LABELS.map((defaultLabel, idx) => {
     const col = indicatorCols[idx];
@@ -601,6 +610,7 @@ export default function Page() {
     'All' | 'Submitted' | 'With Lacking' | 'No Submission'
   >('All');
   const [selectedRecord, setSelectedRecord] = useState<LmpcRecord | null>(null);
+  const [currentPage, setCurrentPage] = useState(1);
 
   const loadLmpcSheet = useCallback(async (silent = false) => {
     if (!silent) {
@@ -725,6 +735,24 @@ export default function Page() {
   ]);
 
   useEffect(() => {
+    setCurrentPage(1);
+  }, [
+    searchQuery,
+    selectedProvince,
+    selectedMunicipality,
+    submissionFilter,
+    records.length,
+  ]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredRecords.length / PAGE_SIZE));
+  const safePage = Math.min(currentPage, totalPages);
+  const startIndex = (safePage - 1) * PAGE_SIZE;
+  const paginatedRecords = useMemo(
+    () => filteredRecords.slice(startIndex, startIndex + PAGE_SIZE),
+    [filteredRecords, startIndex]
+  );
+
+  useEffect(() => {
     if (filteredRecords.length === 0) {
       setSelectedRecord(null);
       return;
@@ -740,10 +768,11 @@ export default function Page() {
       ) {
         return prev;
       }
-      return filteredRecords[0];
+      return paginatedRecords[0] || filteredRecords[0];
     });
   }, [
     filteredRecords,
+    paginatedRecords,
     selectedMunicipality,
     selectedProvince,
     searchQuery,
@@ -981,6 +1010,7 @@ export default function Page() {
                   setSelectedProvince('All');
                   setSelectedMunicipality('All');
                   setSubmissionFilter('All');
+                  setCurrentPage(1);
                 }}
                 className="shrink-0 rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 transition cursor-pointer"
               >
@@ -998,12 +1028,13 @@ export default function Page() {
                   LMPC Submission &amp; Rating Tracker
                 </h2>
                 <p className="text-xs text-slate-500">
-                  Showing {filteredRecords.length} of {records.length} LGUs from
-                  Google Sheet
+                  Showing {paginatedRecords.length} of {filteredRecords.length}{' '}
+                  filtered LGUs ({records.length} total) &bull; Page {safePage}{' '}
+                  of {totalPages}
                 </p>
               </div>
               <span className="rounded-full bg-[#061534]/10 px-3 py-1 text-[11px] font-bold text-[#061534]">
-                Auto-syncs on refresh &amp; filter
+                {PAGE_SIZE} per page
               </span>
             </div>
 
@@ -1018,7 +1049,7 @@ export default function Page() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 text-sm">
-                  {filteredRecords.length === 0 ? (
+                  {paginatedRecords.length === 0 ? (
                     <tr>
                       <td
                         colSpan={4}
@@ -1030,7 +1061,7 @@ export default function Page() {
                       </td>
                     </tr>
                   ) : (
-                    filteredRecords.map((item) => {
+                    paginatedRecords.map((item) => {
                       const isSelected = selectedRecord?.id === item.id;
                       return (
                         <tr
@@ -1097,6 +1128,65 @@ export default function Page() {
                 </tbody>
               </table>
             </div>
+
+            {filteredRecords.length > 0 && (
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-slate-50 px-6 py-3.5">
+                <p className="text-xs font-medium text-slate-600">
+                  Showing{' '}
+                  <span className="font-bold text-slate-900">
+                    {startIndex + 1}
+                  </span>{' '}
+                  to{' '}
+                  <span className="font-bold text-slate-900">
+                    {Math.min(startIndex + PAGE_SIZE, filteredRecords.length)}
+                  </span>{' '}
+                  of{' '}
+                  <span className="font-bold text-slate-900">
+                    {filteredRecords.length}
+                  </span>{' '}
+                  entries
+                </p>
+
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                    disabled={safePage <= 1}
+                    className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer"
+                  >
+                    Previous
+                  </button>
+
+                  {Array.from({ length: totalPages }, (_, idx) => idx + 1).map(
+                    (pageNum) => (
+                      <button
+                        key={pageNum}
+                        type="button"
+                        onClick={() => setCurrentPage(pageNum)}
+                        className={`min-w-[34px] rounded-lg px-2.5 py-1.5 text-xs font-bold transition cursor-pointer ${
+                          pageNum === safePage
+                            ? 'bg-[#061534] text-white'
+                            : 'border border-slate-300 bg-white text-slate-700 hover:bg-slate-100'
+                        }`}
+                      >
+                        {pageNum}
+                      </button>
+                    )
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setCurrentPage((p) => Math.min(totalPages, p + 1))
+                    }
+                    disabled={safePage >= totalPages}
+                    className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer"
+                  >
+                    Next
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
 
           <div className="xl:col-span-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm self-start">
