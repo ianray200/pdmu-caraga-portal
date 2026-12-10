@@ -663,14 +663,14 @@ export default function Page() {
 
           <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
             <p className="text-[11px] font-bold uppercase tracking-wider text-rose-700">
-              LGUs Walay Submission
+              LGUs Without Submission
             </p>
             <div className="mt-2 flex items-end justify-between">
               <span className="text-3xl font-black text-rose-700">
                 {missingSubmissionCount}
               </span>
               <span className="rounded-full bg-rose-50 px-2.5 py-0.5 text-[11px] font-bold text-rose-800">
-                No Entry Yet
+                No Submission Yet
               </span>
             </div>
           </div>
@@ -774,19 +774,19 @@ export default function Page() {
           </div>
         </section>
 
-        {/* LGU Submission Status Tracker (Submitted vs Walay Submission) */}
+        {/* LGU Submission Status Tracker */}
         <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 shadow-sm space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
             <div>
               <h2 className="text-lg font-black text-[#061534]">
-                LGU Submission Monitor (Submitted vs. Walay Submission)
+                LGU Submission Monitor (Submitted vs. Without Submission)
               </h2>
               <p className="text-xs text-slate-500">
-                Base sa napili nga Province &amp; Municipality/City &bull;{' '}
+                Filtered by Province &amp; Municipality/City &bull;{' '}
                 <span className="font-bold text-rose-700">
-                  {missingSubmissionCount} walay submission
+                  {missingSubmissionCount} without submission
                 </span>{' '}
-                sa {lguSubmissionChecklist.length} ka LGU scope
+                out of {lguSubmissionChecklist.length} LGUs in scope
               </p>
             </div>
 
@@ -811,14 +811,14 @@ export default function Page() {
                     : 'bg-rose-50 text-rose-800 border border-rose-200 hover:bg-rose-100'
                 }`}
               >
-                Walay Submission Ra ({missingSubmissionCount})
+                Without Submission Only ({missingSubmissionCount})
               </button>
             </div>
           </div>
 
           {visibleLguChecklist.length === 0 ? (
             <p className="py-6 text-center text-sm text-slate-500">
-              Walay LGU nga mo-match sa filter karon.
+              No LGU matches the current filter.
             </p>
           ) : (
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
@@ -853,7 +853,7 @@ export default function Page() {
                     >
                       {item.hasSubmission
                         ? `${item.submissionsCount} Submitted`
-                        : 'Walay Submission'}
+                        : 'No Submission'}
                     </span>
                   </div>
                 </div>
@@ -896,8 +896,8 @@ export default function Page() {
                         colSpan={4}
                         className="py-10 px-4 text-center text-sm text-slate-500"
                       >
-                        Walay submitted audit records nga mo-match sa napili nga
-                        Province / Municipality filter.
+                        No submitted audit records match the selected Province /
+                        Municipality filter.
                       </td>
                     </tr>
                   ) : (
