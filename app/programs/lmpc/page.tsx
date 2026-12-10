@@ -30,6 +30,20 @@ const KNOWN_PROVINCES = [
   'Dinagat Islands',
 ];
 
+const LMPC_INDICATOR_LABELS = [
+  'EO',
+  'WFP',
+  'Training',
+  'RPMES Form 3 of Quarterly Monitoring - Q1',
+  'RPMES Form 3 of Quarterly Monitoring - Q2',
+  'RPMES Form 3 of Quarterly Monitoring - Q3',
+  'RPMES Form 3 of Quarterly Monitoring - Q4',
+  'Minutes of Quarterly Meeting - Q1',
+  'Minutes of Quarterly Meeting - Q2',
+  'Minutes of Quarterly Meeting - Q3',
+  'Minutes of Quarterly Meeting - Q4',
+];
+
 function normalizeKey(value: string): string {
   return value.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 }
@@ -50,11 +64,6 @@ function matchKnownProvince(raw: string): string | null {
   if (k === 'pdi' || k.includes('dinagat')) return 'Dinagat Islands';
 
   return null;
-}
-
-function toProperProvinceName(raw: string): string {
-  const cleaned = cleanCellText(raw);
-  return matchKnownProvince(cleaned) || cleaned;
 }
 
 function parseCsvRows(csvText: string): string[][] {
@@ -123,10 +132,10 @@ function isCheckedCell(raw: string): boolean {
     return false;
   }
   return (
+    v === '1' ||
     v === 'true' ||
     v === 'yes' ||
     v === 'y' ||
-    v === '1' ||
     v === '✓' ||
     v === '✔' ||
     v === '☑' ||
@@ -178,18 +187,17 @@ function looksLikeNonLguText(text: string): boolean {
     lower === 'province' ||
     lower === 'average' ||
     lower === 'avg' ||
-    lower === 'true' ||
-    lower === 'false' ||
-    lower === 'yes' ||
-    lower === 'no' ||
-    lower === 'checked' ||
-    lower === 'unchecked' ||
-    lower === 'lacking' ||
-    lower === 'complete' ||
-    lower === 'completed' ||
+    lower === 'eo' ||
+    lower === 'wfp' ||
+    lower === 'training' ||
+    lower === 'q1' ||
+    lower === 'q2' ||
+    lower === 'q3' ||
+    lower === 'q4' ||
+    lower.includes('rpmes') ||
+    lower.includes('minutes of quarterly') ||
     lower.includes('submission') ||
     lower.includes('recorded') ||
-    lower.includes('rpmes') ||
     lower.includes('form ') ||
     lower.startsWith('total') ||
     lower.startsWith('grand total') ||
@@ -224,7 +232,6 @@ function scoreLguCandidate(text: string): number {
     score += 4;
   }
 
-  // Caraga known LGUs boost
   const knownCaragaLgus = [
     'butuan',
     'cabadbaran',
@@ -266,7 +273,6 @@ function scoreLguCandidate(text: string): number {
     'pilar',
     'placer',
     'san benito',
-    'san francisco',
     'san isidro',
     'santa monica',
     'sison',
@@ -295,7 +301,6 @@ function scoreLguCandidate(text: string): number {
     'cagdianao',
     'dinagat',
     'libjo',
-    'loreto',
     'san jose',
     'tubajon',
   ];
@@ -316,7 +321,6 @@ function mapCsvToLmpcRecords(csvText: string): LmpcRecord[] {
     if (r.length > maxCols) maxCols = r.length;
   }
 
-  // Pick the column with the highest LGU score across rows
   let bestLguCol = 0;
   let bestColScore = -Infinity;
 
@@ -332,31 +336,110 @@ function mapCsvToLmpcRecords(csvText: string): LmpcRecord[] {
     }
   }
 
-  // Find header row (row containing indicator/rating/lgu/province headers)
-  let headerRowIndex = 0;
-  for (let i = 0; i < Math.min(rows.length, 15); i++) {
+  // Locate header row containing EO / WFP / Training / RPMES / Minutes
+  let headerRowIndex = -1;
+  let eoColIndex = -1;
+
+  for (let i = 0; i < Math.min(rows.length, 20); i++) {
     const norm = rows[i].map((c) => normalizeKey(c));
-    if (
-      norm.some(
-        (c) =>
-          c.includes('lgu') ||
-          c.includes('municipality') ||
-          c.includes('province') ||
-          c.includes('indicator') ||
-          c.includes('rating') ||
-          c.includes('checklist') ||
-          c === '%'
-      )
-    ) {
+    const foundEo = norm.findIndex((c) => c === 'eo' || c.includes('executive order'));
+    const foundWfp = norm.findIndex((c) => c === 'wfp' || c.includes('work and financial'));
+    const foundTraining = norm.findIndex((c) => c === 'training');
+    const foundRpmes = norm.findIndex((c) => c.includes('rpmes'));
+    const foundMinutes = norm.findIndex((c) => c.includes('minutes'));
+
+    const firstIndicator = [
+      foundEo,
+      foundWfp,
+      foundTraining,
+      foundRpmes,
+      foundMinutes,
+    ].filter((idx) => idx !== -1);
+
+    if (firstIndicator.length > 0) {
       headerRowIndex = i;
+      eoColIndex =
+        foundEo !== -1
+          ? foundEo
+          : foundWfp !== -1
+            ? Math.max(0, foundWfp - 1)
+            : Math.min(...firstIndicator);
       break;
     }
   }
 
-  // Detect province column if any
+  if (headerRowIndex === -1) {
+    headerRowIndex = 0;
+  }
+
+  // If the next row has Q1/Q2/Q3/Q4, the data starts one row lower
+  const nextRowNorm = (rows[headerRowIndex + 1] || []).map((c) =>
+    normalizeKey(c)
+  );
+  const hasQuarterSubheaderRow = nextRowNorm.some(
+    (c) => c === 'q1' || c === 'q2' || c === 'q3' || c === 'q4'
+  );
+  const dataStartRowIndex = hasQuarterSubheaderRow
+    ? headerRowIndex + 2
+    : headerRowIndex + 1;
+
+  // Build dynamic indicator labels from top + subheader rows, falling back to LMPC_INDICATOR_LABELS
+  const topHeaderRow = rows[headerRowIndex] || [];
+  const subHeaderRow = hasQuarterSubheaderRow
+    ? rows[headerRowIndex + 1] || []
+    : [];
+
+  let indicatorCols: number[] = [];
+  if (eoColIndex >= 0) {
+    const endCol = Math.min(maxCols, eoColIndex + LMPC_INDICATOR_LABELS.length);
+    for (let c = eoColIndex; c < endCol; c++) {
+      indicatorCols.push(c);
+    }
+  }
+
+  if (indicatorCols.length < LMPC_INDICATOR_LABELS.length) {
+    // Fallback: scan columns after bestLguCol that contain 0/1/blank values
+    const scanned: number[] = [];
+    for (let c = bestLguCol + 1; c < maxCols && scanned.length < LMPC_INDICATOR_LABELS.length; c++) {
+      let binaryLikeCount = 0;
+      for (let r = dataStartRowIndex; r < rows.length; r++) {
+        const v = cleanCellText(rows[r][c] || '').toLowerCase();
+        if (!v || v === '1' || v === '0' || v === 'yes' || v === 'no') {
+          binaryLikeCount++;
+        }
+      }
+      if (binaryLikeCount > 0) {
+        scanned.push(c);
+      }
+    }
+    if (scanned.length > indicatorCols.length) {
+      indicatorCols = scanned;
+    }
+  }
+
+  const resolvedLabels = LMPC_INDICATOR_LABELS.map((defaultLabel, idx) => {
+    const col = indicatorCols[idx];
+    if (col === undefined) return defaultLabel;
+
+    const topVal = cleanCellText(topHeaderRow[col] || '');
+    const subVal = cleanCellText(subHeaderRow[col] || '');
+
+    if (topVal && subVal && normalizeKey(topVal) !== normalizeKey(subVal)) {
+      return `${topVal} - ${subVal}`;
+    }
+    if (topVal && !/^\d+$/.test(topVal)) {
+      return topVal;
+    }
+    if (subVal && !/^\d+$/.test(subVal)) {
+      return subVal;
+    }
+    return defaultLabel;
+  });
+
+  // Detect province column and rating column if present
   let provinceColIndex = -1;
   for (let col = 0; col < maxCols; col++) {
-    if (col === bestLguCol) continue;
+    if (col === bestLguCol || indicatorCols.includes(col)) continue;
     let provMatches = 0;
     for (let r = 0; r < rows.length; r++) {
       if (matchKnownProvince(rows[r][col] || '')) {
@@ -369,12 +452,17 @@ function mapCsvToLmpcRecords(csvText: string): LmpcRecord[] {
     }
   }
 
-  // Detect rating column if any
   let ratingColIndex = -1;
   for (let col = 0; col < maxCols; col++) {
-    if (col === bestLguCol || col === provinceColIndex) continue;
+    if (
+      col === bestLguCol ||
+      col === provinceColIndex ||
+      indicatorCols.includes(col)
+    ) {
+      continue;
+    }
     let pctMatches = 0;
-    for (let r = headerRowIndex + 1; r < rows.length; r++) {
+    for (let r = dataStartRowIndex; r < rows.length; r++) {
       if (parsePercentValue(rows[r][col] || '') !== null) {
         pctMatches++;
       }
@@ -385,40 +473,12 @@ function mapCsvToLmpcRecords(csvText: string): LmpcRecord[] {
     }
   }
 
-  const headerRow = rows[headerRowIndex] || [];
-  const candidateCols: number[] = [];
-
-  for (let col = 0; col < maxCols; col++) {
-    if (col === bestLguCol || col === provinceColIndex || col === ratingColIndex) {
-      continue;
-    }
-    const h = cleanCellText(headerRow[col] || '');
-    const hKey = normalizeKey(h);
-    if (
-      hKey === 'remarks' ||
-      hKey === 'notes' ||
-      hKey === 'date' ||
-      hKey === 'timestamp'
-    ) {
-      continue;
-    }
-    candidateCols.push(col);
-  }
-
-  const itemLabels = candidateCols.map((col, idx) => {
-    const cleaned = cleanCellText(headerRow[col] || '');
-    return cleaned && !/^\d+$/.test(cleaned)
-      ? cleaned
-      : `LMPC Indicator ${idx + 1}`;
-  });
-
   let currentProvince = 'Agusan del Norte';
   const results: LmpcRecord[] = [];
 
-  for (let r = headerRowIndex + 1; r < rows.length; r++) {
+  for (let r = dataStartRowIndex; r < rows.length; r++) {
     const row = rows[r];
 
-    // Check if entire row is a province banner/header
     const rowProvBanner = row
       .map((c) => matchKnownProvince(c))
       .find((m): m is string => Boolean(m));
@@ -436,13 +496,11 @@ function mapCsvToLmpcRecords(csvText: string): LmpcRecord[] {
       continue;
     }
 
-    // Infer province from LGU name if it has province suffix (e.g. "Carmen, ADN")
     const inferredFromName = matchKnownProvince(nameCell);
     if (inferredFromName) {
       currentProvince = inferredFromName;
     }
 
-    // Only keep actual LGU rows (skip status notes, dates, averages, headers)
     if (scoreLguCandidate(nameCell) <= 0) continue;
 
     const docStatuses: Array<{
@@ -452,19 +510,20 @@ function mapCsvToLmpcRecords(csvText: string): LmpcRecord[] {
     }> = [];
     let checkedCount = 0;
 
-    for (let i = 0; i < candidateCols.length; i++) {
-      const col = candidateCols[i];
-      const cellVal = cleanCellText(row[col] || '');
+    for (let i = 0; i < LMPC_INDICATOR_LABELS.length; i++) {
+      const col = indicatorCols[i];
+      const cellVal = col !== undefined ? cleanCellText(row[col] || '') : '';
       const checked = isCheckedCell(cellVal);
       if (checked) checkedCount++;
+
       docStatuses.push({
-        label: itemLabels[i] || `LMPC Indicator ${i + 1}`,
+        label: resolvedLabels[i] || LMPC_INDICATOR_LABELS[i],
         checked,
         rawValue: cellVal || undefined,
       });
     }
 
-    const totalChecks = Math.max(docStatuses.length, 1);
+    const totalChecks = docStatuses.length;
     const lackingCount = Math.max(0, totalChecks - checkedCount);
 
     let parsedRating: number | null =
@@ -472,7 +531,13 @@ function mapCsvToLmpcRecords(csvText: string): LmpcRecord[] {
 
     if (parsedRating === null) {
       for (let col = 0; col < row.length; col++) {
-        if (col === bestLguCol || col === provinceColIndex) continue;
+        if (
+          col === bestLguCol ||
+          col === provinceColIndex ||
+          indicatorCols.includes(col)
+        ) {
+          continue;
+        }
         const pct = parsePercentValue(row[col] || '');
         if (pct !== null) {
           parsedRating = pct;
