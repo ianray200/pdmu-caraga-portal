@@ -64,6 +64,7 @@ export default function Page() {
 
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedProvince, setSelectedProvince] = useState('All');
+  const [selectedMunicipality, setSelectedMunicipality] = useState('All');
   const [selectedRowIndex, setSelectedRowIndex] = useState<number>(0);
   const [currentPage, setCurrentPage] = useState(1);
 
@@ -140,6 +141,20 @@ export default function Page() {
     return headers.findIndex((h) => h.toLowerCase().includes('province'));
   }, [headers]);
 
+  const municipalityColIndex = useMemo(() => {
+    const exactOrSpecific = headers.findIndex((h) => {
+      const lower = h.toLowerCase();
+      return (
+        lower.includes('municipality') ||
+        lower.includes('city/municipality') ||
+        lower.includes('city_municipality') ||
+        lower.includes('lgu') ||
+        lower === 'city'
+      );
+    });
+    return exactOrSpecific;
+  }, [headers]);
+
   const provinces = useMemo(() => {
     if (provinceColIndex === -1) return ['All'];
     const unique = Array.from(
@@ -148,9 +163,43 @@ export default function Page() {
           .map((r) => (r[provinceColIndex] || '').trim())
           .filter(Boolean)
       )
-    );
+    ).sort((a, b) => a.localeCompare(b));
     return ['All', ...unique];
   }, [dataRows, provinceColIndex]);
+
+  const municipalities = useMemo(() => {
+    if (municipalityColIndex === -1) return ['All'];
+    const scopedRows =
+      selectedProvince === 'All' || provinceColIndex === -1
+        ? dataRows
+        : dataRows.filter(
+            (r) =>
+              (r[provinceColIndex] || '').trim().toLowerCase() ===
+              selectedProvince.toLowerCase()
+          );
+
+    const unique = Array.from(
+      new Set(
+        scopedRows
+          .map((r) => (r[municipalityColIndex] || '').trim())
+          .filter(Boolean)
+      )
+    ).sort((a, b) => a.localeCompare(b));
+    return ['All', ...unique];
+  }, [dataRows, municipalityColIndex, provinceColIndex, selectedProvince]);
+
+  const handleProvinceChange = (nextProvince: string) => {
+    setSelectedProvince(nextProvince);
+    setSelectedMunicipality('All');
+    setCurrentPage(1);
+    setSelectedRowIndex(0);
+  };
+
+  const handleMunicipalityChange = (nextMunicipality: string) => {
+    setSelectedMunicipality(nextMunicipality);
+    setCurrentPage(1);
+    setSelectedRowIndex(0);
+  };
 
   const filteredRows = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -158,20 +207,33 @@ export default function Page() {
       const matchesProvince =
         selectedProvince === 'All' ||
         provinceColIndex === -1 ||
-        (row[provinceColIndex] || '').toLowerCase() ===
+        (row[provinceColIndex] || '').trim().toLowerCase() ===
           selectedProvince.toLowerCase();
+
+      const matchesMunicipality =
+        selectedMunicipality === 'All' ||
+        municipalityColIndex === -1 ||
+        (row[municipalityColIndex] || '').trim().toLowerCase() ===
+          selectedMunicipality.toLowerCase();
 
       const matchesSearch =
         !q || row.some((cell) => cell.toLowerCase().includes(q));
 
-      return matchesProvince && matchesSearch;
+      return matchesProvince && matchesMunicipality && matchesSearch;
     });
-  }, [dataRows, searchQuery, selectedProvince, provinceColIndex]);
+  }, [
+    dataRows,
+    searchQuery,
+    selectedProvince,
+    selectedMunicipality,
+    provinceColIndex,
+    municipalityColIndex,
+  ]);
 
   useEffect(() => {
     setCurrentPage(1);
     setSelectedRowIndex(0);
-  }, [searchQuery, selectedProvince, dataRows.length]);
+  }, [searchQuery, dataRows.length]);
 
   const totalPages = Math.max(1, Math.ceil(filteredRows.length / PAGE_SIZE));
   const safePage = Math.min(currentPage, totalPages);
@@ -182,6 +244,9 @@ export default function Page() {
   );
 
   const activeRow = filteredRows[selectedRowIndex] || paginatedRows[0] || null;
+
+  const hasProvince = provinceColIndex !== -1;
+  const hasMunicipality = municipalityColIndex !== -1;
 
   return (
     <PortalPageShell
@@ -250,30 +315,44 @@ export default function Page() {
                 {filteredRows.length}
               </span>
               <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-bold text-amber-900">
-                Matching View
+                {selectedProvince !== 'All' || selectedMunicipality !== 'All'
+                  ? 'Filtered View'
+                  : 'Matching View'}
               </span>
             </div>
           </div>
 
           <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
             <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-700">
-              Sheet Columns
+              Active Area Scope
             </p>
-            <div className="mt-2 flex items-end justify-between">
-              <span className="text-3xl font-black text-emerald-700">
-                {headers.length}
+            <div className="mt-2 flex items-end justify-between gap-2">
+              <span className="truncate text-lg font-black text-emerald-800">
+                {selectedMunicipality !== 'All'
+                  ? `${selectedMunicipality}`
+                  : selectedProvince !== 'All'
+                  ? `${selectedProvince}`
+                  : 'All Areas'}
               </span>
-              <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800">
-                Mapped Fields
+              <span className="shrink-0 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800">
+                {headers.length} Cols
               </span>
             </div>
           </div>
         </section>
 
-        {/* Search & Filter Controls */}
+        {/* Search & Province / Municipality Filter Controls */}
         <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
           <div className="grid grid-cols-1 gap-4 md:grid-cols-12 md:items-end">
-            <div className={provinceColIndex !== -1 ? 'md:col-span-7' : 'md:col-span-10'}>
+            <div
+              className={
+                hasProvince && hasMunicipality
+                  ? 'md:col-span-5'
+                  : hasProvince || hasMunicipality
+                  ? 'md:col-span-7'
+                  : 'md:col-span-10'
+              }
+            >
               <label
                 htmlFor="lrbi-search"
                 className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-600"
@@ -285,13 +364,13 @@ export default function Page() {
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search LGU, province, road/bridge name, or status..."
+                placeholder="Search LGU, province, municipality, road/bridge name, or status..."
                 className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#061534]"
               />
             </div>
 
-            {provinceColIndex !== -1 && (
-              <div className="md:col-span-3">
+            {hasProvince && (
+              <div className={hasMunicipality ? 'md:col-span-3' : 'md:col-span-3'}>
                 <label
                   htmlFor="lrbi-province"
                   className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-600"
@@ -301,12 +380,35 @@ export default function Page() {
                 <select
                   id="lrbi-province"
                   value={selectedProvince}
-                  onChange={(e) => setSelectedProvince(e.target.value)}
+                  onChange={(e) => handleProvinceChange(e.target.value)}
                   className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm font-medium text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#061534]"
                 >
                   {provinces.map((prov) => (
                     <option key={prov} value={prov}>
                       {prov === 'All' ? 'All Provinces' : prov}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            {hasMunicipality && (
+              <div className="md:col-span-2">
+                <label
+                  htmlFor="lrbi-municipality"
+                  className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-600"
+                >
+                  Municipality / City
+                </label>
+                <select
+                  id="lrbi-municipality"
+                  value={selectedMunicipality}
+                  onChange={(e) => handleMunicipalityChange(e.target.value)}
+                  className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm font-medium text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#061534]"
+                >
+                  {municipalities.map((muni) => (
+                    <option key={muni} value={muni}>
+                      {muni === 'All' ? 'All Municipalities' : muni}
                     </option>
                   ))}
                 </select>
@@ -319,7 +421,9 @@ export default function Page() {
                 onClick={() => {
                   setSearchQuery('');
                   setSelectedProvince('All');
+                  setSelectedMunicipality('All');
                   setCurrentPage(1);
+                  setSelectedRowIndex(0);
                 }}
                 className="w-full cursor-pointer rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-bold text-slate-700 transition hover:bg-slate-50"
               >
