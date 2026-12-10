@@ -336,7 +336,6 @@ function mapCsvToLmpcRecords(csvText: string): LmpcRecord[] {
     }
   }
 
-  // Locate header row containing EO / WFP / Training / RPMES / Minutes
   let headerRowIndex = -1;
   let eoColIndex = -1;
 
@@ -372,7 +371,6 @@ function mapCsvToLmpcRecords(csvText: string): LmpcRecord[] {
     headerRowIndex = 0;
   }
 
-  // If the next row has Q1/Q2/Q3/Q4, the data starts one row lower
   const nextRowNorm = (rows[headerRowIndex + 1] || []).map((c) =>
     normalizeKey(c)
   );
@@ -383,7 +381,6 @@ function mapCsvToLmpcRecords(csvText: string): LmpcRecord[] {
     ? headerRowIndex + 2
     : headerRowIndex + 1;
 
-  // Build dynamic indicator labels from top + subheader rows, falling back to LMPC_INDICATOR_LABELS
   const topHeaderRow = rows[headerRowIndex] || [];
   const subHeaderRow = hasQuarterSubheaderRow
     ? rows[headerRowIndex + 1] || []
@@ -398,7 +395,6 @@ function mapCsvToLmpcRecords(csvText: string): LmpcRecord[] {
   }
 
   if (indicatorCols.length < LMPC_INDICATOR_LABELS.length) {
-    // Fallback: scan columns after bestLguCol that contain 0/1/blank values
     const scanned: number[] = [];
     for (let c = bestLguCol + 1; c < maxCols && scanned.length < LMPC_INDICATOR_LABELS.length; c++) {
       let binaryLikeCount = 0;
@@ -417,26 +413,46 @@ function mapCsvToLmpcRecords(csvText: string): LmpcRecord[] {
     }
   }
 
+  // Carry forward parent group headers (e.g. "RPMES Form 3 of Quarterly Monitoring", "Minutes of Quarterly Meeting")
+  let activeParentGroup = '';
   const resolvedLabels = LMPC_INDICATOR_LABELS.map((defaultLabel, idx) => {
     const col = indicatorCols[idx];
-    if (col === undefined) return defaultLabel;
+    const rawTop = col !== undefined ? cleanCellText(topHeaderRow[col] || '') : '';
+    const rawSub = col !== undefined ? cleanCellText(subHeaderRow[col] || '') : '';
 
-    const topVal = cleanCellText(topHeaderRow[col] || '');
-    const subVal = cleanCellText(subHeaderRow[col] || '');
+    const topLower = rawTop.toLowerCase();
+    if (
+      rawTop &&
+      !['eo', 'wfp', 'training', 'q1', 'q2', 'q3', 'q4'].includes(topLower) &&
+      !/^\d+$/.test(rawTop)
+    ) {
+      activeParentGroup = rawTop;
+    } else if (defaultLabel.startsWith('RPMES Form 3')) {
+      activeParentGroup = 'RPMES Form 3 of Quarterly Monitoring';
+    } else if (defaultLabel.startsWith('Minutes of Quarterly Meeting')) {
+      activeParentGroup = 'Minutes of Quarterly Meeting';
+    } else if (['eo', 'wfp', 'training'].includes(topLower)) {
+      activeParentGroup = '';
+    }
 
-    if (topVal && subVal && normalizeKey(topVal) !== normalizeKey(subVal)) {
-      return `${topVal} - ${subVal}`;
+    const quarterMatch =
+      rawSub && /^q[1-4]$/i.test(rawSub)
+        ? rawSub.toUpperCase()
+        : rawTop && /^q[1-4]$/i.test(rawTop)
+          ? rawTop.toUpperCase()
+          : defaultLabel.match(/-\s*(Q[1-4])$/i)?.[1]?.toUpperCase() || '';
+
+    if (activeParentGroup && quarterMatch) {
+      return `${activeParentGroup} - ${quarterMatch}`;
     }
-    if (topVal && !/^\d+$/.test(topVal)) {
-      return topVal;
+
+    if (rawTop && !/^\d+$/.test(rawTop)) {
+      return rawTop;
     }
-    if (subVal && !/^\d+$/.test(subVal)) {
-      return subVal;
-    }
+
     return defaultLabel;
   });
 
-  // Detect province column and rating column if present
   let provinceColIndex = -1;
   for (let col = 0; col < maxCols; col++) {
     if (col === bestLguCol || indicatorCols.includes(col)) continue;
