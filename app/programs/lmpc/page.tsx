@@ -187,8 +187,10 @@ function looksLikeNonLguText(text: string): boolean {
     lower === 'lacking' ||
     lower === 'complete' ||
     lower === 'completed' ||
-    lower.includes('no updated submission') ||
-    lower.includes('no update on submission') ||
+    lower.includes('submission') ||
+    lower.includes('recorded') ||
+    lower.includes('rpmes') ||
+    lower.includes('form ') ||
     lower.startsWith('total') ||
     lower.startsWith('grand total') ||
     lower.startsWith('summary') ||
@@ -200,58 +202,196 @@ function looksLikeNonLguText(text: string): boolean {
   return false;
 }
 
+function scoreLguCandidate(text: string): number {
+  const cleaned = cleanCellText(text);
+  if (!cleaned || looksLikeNonLguText(cleaned)) return -10;
+  if (matchKnownProvince(cleaned)) return -5;
+  if (cleaned.length > 45) return -5;
+
+  const lower = cleaned.toLowerCase();
+  let score = 1;
+
+  if (
+    lower.includes('city') ||
+    lower.includes('municipality') ||
+    lower.includes('plgu') ||
+    lower.includes(', adn') ||
+    lower.includes(', ads') ||
+    lower.includes(', sdn') ||
+    lower.includes(', sds') ||
+    lower.includes(', pdi')
+  ) {
+    score += 4;
+  }
+
+  // Caraga known LGUs boost
+  const knownCaragaLgus = [
+    'butuan',
+    'cabadbaran',
+    'buenavista',
+    'carmen',
+    'jabonga',
+    'kitcharao',
+    'las nieves',
+    'magallanes',
+    'nasipit',
+    'remedios t. romualdez',
+    'santiago',
+    'tubay',
+    'bayugan',
+    'bunawan',
+    'esperanza',
+    'la paz',
+    'loreto',
+    'prosperidad',
+    'rosario',
+    'san francisco',
+    'san luis',
+    'santa josefa',
+    'sibagat',
+    'talacogon',
+    'trento',
+    'veruela',
+    'surigao',
+    'alegria',
+    'bacuag',
+    'burgos',
+    'claver',
+    'dapa',
+    'del carmen',
+    'general luna',
+    'gigaquit',
+    'mainit',
+    'malimono',
+    'pilar',
+    'placer',
+    'san benito',
+    'san francisco',
+    'san isidro',
+    'santa monica',
+    'sison',
+    'socorro',
+    'tagana-an',
+    'tubod',
+    'bislig',
+    'tandag',
+    'barobo',
+    'bayabas',
+    'cagwait',
+    'cantilan',
+    'carrascal',
+    'cortes',
+    'hinatuan',
+    'lanuza',
+    'lianga',
+    'lingig',
+    'madrid',
+    'marihatag',
+    'san agustin',
+    'san miguel',
+    'tagbina',
+    'tago',
+    'basilisa',
+    'cagdianao',
+    'dinagat',
+    'libjo',
+    'loreto',
+    'san jose',
+    'tubajon',
+  ];
+
+  if (knownCaragaLgus.some((k) => lower.includes(k))) {
+    score += 5;
+  }
+
+  return score;
+}
+
 function mapCsvToLmpcRecords(csvText: string): LmpcRecord[] {
   const rows = parseCsvRows(csvText);
   if (rows.length < 2) return [];
 
-  let headerRowIndex = -1;
-  let lguColIndex = -1;
-  let provinceColIndex = -1;
-  let ratingColIndex = -1;
+  let maxCols = 0;
+  for (const r of rows) {
+    if (r.length > maxCols) maxCols = r.length;
+  }
 
-  for (let i = 0; i < Math.min(rows.length, 20); i++) {
+  // Pick the column with the highest LGU score across rows
+  let bestLguCol = 0;
+  let bestColScore = -Infinity;
+
+  for (let col = 0; col < maxCols; col++) {
+    let colScore = 0;
+    for (let r = 0; r < rows.length; r++) {
+      const val = cleanCellText(rows[r][col] || '');
+      colScore += scoreLguCandidate(val);
+    }
+    if (colScore > bestColScore) {
+      bestColScore = colScore;
+      bestLguCol = col;
+    }
+  }
+
+  // Find header row (row containing indicator/rating/lgu/province headers)
+  let headerRowIndex = 0;
+  for (let i = 0; i < Math.min(rows.length, 15); i++) {
     const norm = rows[i].map((c) => normalizeKey(c));
-
-    const foundProv = norm.findIndex(
-      (c) => c === 'province' || c.includes('province name')
-    );
-    const foundLgu = norm.findIndex(
-      (c) =>
-        c.includes('province city') ||
-        c.includes('city municipality') ||
-        c.includes('municipality') ||
-        c === 'lgu' ||
-        c.includes('lgu name') ||
-        c === 'city'
-    );
-    const foundRating = norm.findIndex(
-      (c) => c.includes('rating') || c.includes('percent') || c === '%'
-    );
-
-    if (foundLgu !== -1 || foundProv !== -1) {
+    if (
+      norm.some(
+        (c) =>
+          c.includes('lgu') ||
+          c.includes('municipality') ||
+          c.includes('province') ||
+          c.includes('indicator') ||
+          c.includes('rating') ||
+          c.includes('checklist') ||
+          c === '%'
+      )
+    ) {
       headerRowIndex = i;
-      provinceColIndex = foundProv;
-      lguColIndex = foundLgu !== -1 ? foundLgu : foundProv;
-      if (foundRating !== -1) ratingColIndex = foundRating;
       break;
     }
   }
 
-  if (headerRowIndex === -1) {
-    headerRowIndex = 0;
-    lguColIndex = rows[0].findIndex((c) => c.trim().length > 0);
-    if (lguColIndex === -1) lguColIndex = 0;
+  // Detect province column if any
+  let provinceColIndex = -1;
+  for (let col = 0; col < maxCols; col++) {
+    if (col === bestLguCol) continue;
+    let provMatches = 0;
+    for (let r = 0; r < rows.length; r++) {
+      if (matchKnownProvince(rows[r][col] || '')) {
+        provMatches++;
+      }
+    }
+    if (provMatches > 0) {
+      provinceColIndex = col;
+      break;
+    }
+  }
+
+  // Detect rating column if any
+  let ratingColIndex = -1;
+  for (let col = 0; col < maxCols; col++) {
+    if (col === bestLguCol || col === provinceColIndex) continue;
+    let pctMatches = 0;
+    for (let r = headerRowIndex + 1; r < rows.length; r++) {
+      if (parsePercentValue(rows[r][col] || '') !== null) {
+        pctMatches++;
+      }
+    }
+    if (pctMatches >= 2) {
+      ratingColIndex = col;
+      break;
+    }
   }
 
   const headerRow = rows[headerRowIndex] || [];
-
   const candidateCols: number[] = [];
-  const startScan = lguColIndex + 1;
-  const endScan =
-    ratingColIndex > startScan ? ratingColIndex : headerRow.length;
 
-  for (let col = startScan; col < endScan; col++) {
-    if (col === provinceColIndex) continue;
+  for (let col = 0; col < maxCols; col++) {
+    if (col === bestLguCol || col === provinceColIndex || col === ratingColIndex) {
+      continue;
+    }
     const h = cleanCellText(headerRow[col] || '');
     const hKey = normalizeKey(h);
     if (
@@ -265,18 +405,6 @@ function mapCsvToLmpcRecords(csvText: string): LmpcRecord[] {
     candidateCols.push(col);
   }
 
-  if (candidateCols.length === 0) {
-    for (let col = 0; col < headerRow.length; col++) {
-      if (
-        col !== lguColIndex &&
-        col !== provinceColIndex &&
-        col !== ratingColIndex
-      ) {
-        candidateCols.push(col);
-      }
-    }
-  }
-
   const itemLabels = candidateCols.map((col, idx) => {
     const cleaned = cleanCellText(headerRow[col] || '');
     return cleaned && !/^\d+$/.test(cleaned)
@@ -284,63 +412,38 @@ function mapCsvToLmpcRecords(csvText: string): LmpcRecord[] {
       : `LMPC Indicator ${idx + 1}`;
   });
 
-  let currentProvince = 'Caraga Region';
+  let currentProvince = 'Agusan del Norte';
   const results: LmpcRecord[] = [];
 
   for (let r = headerRowIndex + 1; r < rows.length; r++) {
     const row = rows[r];
 
-    if (provinceColIndex !== -1 && provinceColIndex !== lguColIndex) {
-      const provVal = cleanCellText(row[provinceColIndex] || '');
-      if (provVal && !looksLikeNonLguText(provVal)) {
-        currentProvince = toProperProvinceName(provVal);
-      }
+    // Check if entire row is a province banner/header
+    const rowProvBanner = row
+      .map((c) => matchKnownProvince(c))
+      .find((m): m is string => Boolean(m));
+
+    const nameCell = cleanCellText(row[bestLguCol] || '');
+    if (!nameCell) continue;
+
+    if (provinceColIndex !== -1) {
+      const pVal = matchKnownProvince(row[provinceColIndex] || '');
+      if (pVal) currentProvince = pVal;
     }
 
-    let nameCell = cleanCellText(row[lguColIndex] || '');
-    if (!nameCell || looksLikeNonLguText(nameCell)) {
-      const fallbackText = row.find(
-        (c, idx) =>
-          idx !== provinceColIndex &&
-          idx !== ratingColIndex &&
-          !looksLikeNonLguText(cleanCellText(c))
-      );
-      if (fallbackText) {
-        nameCell = cleanCellText(fallbackText);
-      }
-    }
-
-    if (!nameCell || looksLikeNonLguText(nameCell)) continue;
-
-    // Infer province from row cells or suffix like ", ADN" if present
-    const rowProvMatch =
-      matchKnownProvince(nameCell) ||
-      row
-        .map((c) => matchKnownProvince(c))
-        .find((m): m is string => Boolean(m));
-
-    if (rowProvMatch) {
-      currentProvince = rowProvMatch;
-    }
-
-    const lowerName = nameCell.toLowerCase();
-    const otherCellsText = row
-      .filter((_, idx) => idx !== lguColIndex)
-      .join('')
-      .trim();
-
-    const isProvinceHeader =
-      (Boolean(matchKnownProvince(nameCell)) && otherCellsText.length === 0) ||
-      (nameCell === nameCell.toUpperCase() &&
-        !lowerName.includes('plgu') &&
-        !lowerName.includes('city') &&
-        !lowerName.includes('municipality') &&
-        otherCellsText.length === 0);
-
-    if (isProvinceHeader) {
-      currentProvince = toProperProvinceName(nameCell);
+    if (rowProvBanner && scoreLguCandidate(nameCell) < 2) {
+      currentProvince = rowProvBanner;
       continue;
     }
+
+    // Infer province from LGU name if it has province suffix (e.g. "Carmen, ADN")
+    const inferredFromName = matchKnownProvince(nameCell);
+    if (inferredFromName) {
+      currentProvince = inferredFromName;
+    }
+
+    // Only keep actual LGU rows (skip status notes, dates, averages, headers)
+    if (scoreLguCandidate(nameCell) <= 0) continue;
 
     const docStatuses: Array<{
       label: string;
@@ -369,7 +472,7 @@ function mapCsvToLmpcRecords(csvText: string): LmpcRecord[] {
 
     if (parsedRating === null) {
       for (let col = 0; col < row.length; col++) {
-        if (col === lguColIndex || col === provinceColIndex) continue;
+        if (col === bestLguCol || col === provinceColIndex) continue;
         const pct = parsePercentValue(row[col] || '');
         if (pct !== null) {
           parsedRating = pct;
@@ -488,8 +591,7 @@ export default function Page() {
     const fromRecords = Array.from(
       new Set(records.map((r) => r.province))
     ).filter(Boolean);
-    const merged =
-      fromRecords.length > 0 ? fromRecords : KNOWN_PROVINCES;
+    const merged = Array.from(new Set([...fromRecords, ...KNOWN_PROVINCES]));
     return ['All', ...merged];
   }, [records]);
 
