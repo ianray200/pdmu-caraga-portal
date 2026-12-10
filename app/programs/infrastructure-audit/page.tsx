@@ -166,6 +166,9 @@ function parsePercentValue(raw: string): number | null {
 function isChecklistHeaderCell(normHeader: string): boolean {
   if (!normHeader) return false;
   if (
+    normHeader.startsWith('link ') ||
+    normHeader.includes(' link ') ||
+    normHeader.endsWith(' link') ||
     normHeader === 'documents and other forms required' ||
     normHeader === 'infrastructure audit implementation' ||
     normHeader === 'province' ||
@@ -271,8 +274,21 @@ function mapCsvToIaRecords(csvText: string): IaRecord[] {
 
   const headerRow = rows[checklistHeaderRowIndex] || [];
 
+  // Find the exact "Form 2B" column index so checklist items stop at Form 2B
+  let form2bColIndex = -1;
+  for (let col = 0; col < headerRow.length; col++) {
+    const hKey = normalizeKey(cleanCellText(headerRow[col] || ''));
+    if (hKey === 'form 2b' || hKey === 'form2b') {
+      form2bColIndex = col;
+      break;
+    }
+  }
+
   const candidateCols: number[] = [];
   for (let col = 0; col < headerRow.length; col++) {
+    if (form2bColIndex !== -1 && col > form2bColIndex) {
+      break;
+    }
     if (col === lguColIndex || col === provinceColIndex || col === ratingColIndex) {
       continue;
     }
@@ -280,6 +296,9 @@ function mapCsvToIaRecords(csvText: string): IaRecord[] {
     const hKey = normalizeKey(h);
     if (
       !h ||
+      hKey.startsWith('link ') ||
+      hKey.includes(' link ') ||
+      hKey.endsWith(' link') ||
       hKey === 'remarks' ||
       hKey === 'notes' ||
       hKey === 'date' ||
@@ -373,26 +392,8 @@ function mapCsvToIaRecords(csvText: string): IaRecord[] {
     const totalChecks = Math.max(docStatuses.length, 1);
     const lackingCount = Math.max(0, totalChecks - checkedCount);
 
-    let parsedRating: number | null =
-      ratingColIndex >= 0 ? parsePercentValue(row[ratingColIndex] || '') : null;
-
-    if (parsedRating === null) {
-      for (let col = 0; col < row.length; col++) {
-        if (col === lguColIndex || col === provinceColIndex) continue;
-        const pct = parsePercentValue(row[col] || '');
-        if (pct !== null) {
-          parsedRating = pct;
-          break;
-        }
-      }
-    }
-
-    const computedPercent =
-      parsedRating !== null
-        ? parsedRating
-        : Number(((checkedCount / totalChecks) * 100).toFixed(2));
-
-    const hasSubmission = checkedCount > 0 || computedPercent > 0;
+    const computedPercent = Number(((checkedCount / totalChecks) * 100).toFixed(2));
+    const hasSubmission = checkedCount > 0;
 
     results.push({
       id: `${normalizeKey(currentProvince)}-${normalizeKey(nameCell)}-${r}`,
