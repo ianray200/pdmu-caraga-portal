@@ -7,7 +7,7 @@ import { useState } from 'react';
 const programLinks = [
   { label: 'PUBLICATION', href: '/programs/publication' },
   { label: 'LRBI', href: '/programs/lrbi' },
-  { label: 'LMPC', href: '/programs/lmpc' },
+  { label: 'LPMC', href: '/programs/lmpc' },
   { label: 'INFRASTRUCTURE AUDIT', href: '/programs/infrastructure-audit' },
 ];
 
