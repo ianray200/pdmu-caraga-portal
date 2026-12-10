@@ -41,10 +41,15 @@ function cleanCellText(raw: string): string {
 function matchKnownProvince(raw: string): string | null {
   const cleaned = cleanCellText(raw);
   if (!cleaned) return null;
-  const matched = KNOWN_PROVINCES.find(
-    (p) => normalizeKey(p) === normalizeKey(cleaned)
-  );
-  return matched || null;
+  const k = normalizeKey(cleaned);
+
+  if (k === 'adn' || k.includes('agusan del norte')) return 'Agusan del Norte';
+  if (k === 'ads' || k.includes('agusan del sur')) return 'Agusan del Sur';
+  if (k === 'sdn' || k.includes('surigao del norte')) return 'Surigao del Norte';
+  if (k === 'sds' || k.includes('surigao del sur')) return 'Surigao del Sur';
+  if (k === 'pdi' || k.includes('dinagat')) return 'Dinagat Islands';
+
+  return null;
 }
 
 function toProperProvinceName(raw: string): string {
@@ -144,11 +149,35 @@ function parsePercentValue(raw: string): number | null {
   return Math.max(0, Math.min(100, Number(num.toFixed(2))));
 }
 
+function looksLikeDateText(text: string): boolean {
+  const cleaned = text.trim();
+  if (
+    /^(january|february|march|april|may|june|july|august|september|october|november|december)\s+\d{1,2},?\s*\d{4}$/i.test(
+      cleaned
+    )
+  ) {
+    return true;
+  }
+  if (/^\d{1,2}[/-]\d{1,2}[/-]\d{2,4}$/.test(cleaned)) {
+    return true;
+  }
+  return false;
+}
+
 function looksLikeNonLguText(text: string): boolean {
-  const lower = text.toLowerCase().trim();
+  const cleaned = cleanCellText(text);
+  const lower = cleaned.toLowerCase();
   if (!lower) return true;
   if (/^\d+(\.\d+)?%?$/.test(lower)) return true;
+  if (looksLikeDateText(cleaned)) return true;
   if (
+    lower === 'lgu' ||
+    lower === 'lgus' ||
+    lower === 'municipality' ||
+    lower === 'city/municipality' ||
+    lower === 'province' ||
+    lower === 'average' ||
+    lower === 'avg' ||
     lower === 'true' ||
     lower === 'false' ||
     lower === 'yes' ||
@@ -158,6 +187,8 @@ function looksLikeNonLguText(text: string): boolean {
     lower === 'lacking' ||
     lower === 'complete' ||
     lower === 'completed' ||
+    lower.includes('no updated submission') ||
+    lower.includes('no update on submission') ||
     lower.startsWith('total') ||
     lower.startsWith('grand total') ||
     lower.startsWith('summary') ||
@@ -189,9 +220,9 @@ function mapCsvToLmpcRecords(csvText: string): LmpcRecord[] {
         c.includes('province city') ||
         c.includes('city municipality') ||
         c.includes('municipality') ||
-        c.includes('lgu') ||
-        c === 'city' ||
-        c === 'lgu name'
+        c === 'lgu' ||
+        c.includes('lgu name') ||
+        c === 'city'
     );
     const foundRating = norm.findIndex(
       (c) => c.includes('rating') || c.includes('percent') || c === '%'
@@ -261,7 +292,7 @@ function mapCsvToLmpcRecords(csvText: string): LmpcRecord[] {
 
     if (provinceColIndex !== -1 && provinceColIndex !== lguColIndex) {
       const provVal = cleanCellText(row[provinceColIndex] || '');
-      if (provVal) {
+      if (provVal && !looksLikeNonLguText(provVal)) {
         currentProvince = toProperProvinceName(provVal);
       }
     }
@@ -281,15 +312,25 @@ function mapCsvToLmpcRecords(csvText: string): LmpcRecord[] {
 
     if (!nameCell || looksLikeNonLguText(nameCell)) continue;
 
+    // Infer province from row cells or suffix like ", ADN" if present
+    const rowProvMatch =
+      matchKnownProvince(nameCell) ||
+      row
+        .map((c) => matchKnownProvince(c))
+        .find((m): m is string => Boolean(m));
+
+    if (rowProvMatch) {
+      currentProvince = rowProvMatch;
+    }
+
     const lowerName = nameCell.toLowerCase();
     const otherCellsText = row
       .filter((_, idx) => idx !== lguColIndex)
       .join('')
       .trim();
 
-    const knownProvMatch = matchKnownProvince(nameCell);
     const isProvinceHeader =
-      Boolean(knownProvMatch) ||
+      (Boolean(matchKnownProvince(nameCell)) && otherCellsText.length === 0) ||
       (nameCell === nameCell.toUpperCase() &&
         !lowerName.includes('plgu') &&
         !lowerName.includes('city') &&
@@ -297,7 +338,7 @@ function mapCsvToLmpcRecords(csvText: string): LmpcRecord[] {
         otherCellsText.length === 0);
 
     if (isProvinceHeader) {
-      currentProvince = knownProvMatch || toProperProvinceName(nameCell);
+      currentProvince = toProperProvinceName(nameCell);
       continue;
     }
 
