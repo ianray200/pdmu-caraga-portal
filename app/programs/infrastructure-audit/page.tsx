@@ -25,6 +25,88 @@ interface AuditRecord {
   recommendedAction: string;
 }
 
+const CARAGA_LGUS_BY_PROVINCE: Record<string, string[]> = {
+  'Agusan del Norte': [
+    'Buenavista',
+    'Carmen',
+    'Jabonga',
+    'Kitcharao',
+    'Las Nieves',
+    'Magallanes',
+    'Nasipit',
+    'Remedios T. Romualdez',
+    'Santiago',
+    'Tubay',
+    'City of Cabadbaran',
+  ],
+  'Agusan del Sur': [
+    'Bunawan',
+    'Esperanza',
+    'La Paz',
+    'Loreto',
+    'Prosperidad',
+    'Rosario',
+    'San Francisco',
+    'San Luis',
+    'Santa Josefa',
+    'Sibagat',
+    'Talacogon',
+    'Trento',
+    'Veruela',
+    'City of Bayugan',
+  ],
+  'Dinagat Islands': [
+    'Basilisa',
+    'Cagdianao',
+    'Dinagat',
+    'Libjo',
+    'Loreto',
+    'San Jose',
+    'Tubajon',
+  ],
+  'Surigao del Norte': [
+    'Alegria',
+    'Bacuag',
+    'Burgos',
+    'Claver',
+    'Dapa',
+    'Del Carmen',
+    'General Luna',
+    'Gigaquit',
+    'Mainit',
+    'Malimono',
+    'Pilar',
+    'Placer',
+    'San Benito',
+    'San Francisco',
+    'San Isidro',
+    'Santa Monica',
+    'Sison',
+    'Socorro',
+    'Tagana-an',
+    'Tubod',
+  ],
+  'Surigao del Sur': [
+    'Barobo',
+    'Bayabas',
+    'Cagwait',
+    'Cantilan',
+    'Carmen',
+    'Carrascal',
+    'Cortes',
+    'Hinatuan',
+    'Lanuza',
+    'Lianga',
+    'Lingig',
+    'Madrid',
+    'Marihatag',
+    'San Agustin',
+    'San Miguel',
+    'Tagbina',
+    'Tago',
+  ],
+};
+
 const FALLBACK_AUDIT_RECORDS: AuditRecord[] = [
   {
     id: 'AUD-2026-001',
@@ -92,6 +174,10 @@ const FALLBACK_AUDIT_RECORDS: AuditRecord[] = [
     recommendedAction: 'Ready for regional accomplishment compilation.',
   },
 ];
+
+function normalizeKey(value: string): string {
+  return value.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+}
 
 function parseCsvRows(csvText: string): string[][] {
   const rows: string[][] = [];
@@ -171,9 +257,7 @@ function mapCsvToAuditRecords(csvText: string): AuditRecord[] {
   const rows = parseCsvRows(csvText);
   if (rows.length < 2) return [];
 
-  const headers = rows[0].map((h) =>
-    h.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
-  );
+  const headers = rows[0].map((h) => normalizeKey(h));
 
   const findCol = (keywords: string[]): number => {
     for (const kw of keywords) {
@@ -194,7 +278,12 @@ function mapCsvToAuditRecords(csvText: string): AuditRecord[] {
   ]);
   const programIdx = findCol(['program', 'funding', 'fund']);
   const provinceIdx = findCol(['province', 'prov']);
-  const lguIdx = findCol(['lgu', 'municipality', 'city', 'location']);
+  const lguIdx = findCol([
+    'municipality',
+    'city',
+    'lgu',
+    'location',
+  ]);
   const dateIdx = findCol(['audit date', 'date', 'inspection', 'timestamp']);
   const statusIdx = findCol(['status', 'audit status', 'state']);
   const scoreIdx = findCol(['score', 'compliance', 'rating', '%']);
@@ -272,6 +361,8 @@ export default function Page() {
 
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedProvince, setSelectedProvince] = useState('All');
+  const [selectedMunicipality, setSelectedMunicipality] = useState('All');
+  const [onlyMissingSubmission, setOnlyMissingSubmission] = useState(false);
   const [selectedStatus, setSelectedStatus] = useState<'All' | AuditStatus>(
     'All'
   );
@@ -325,17 +416,121 @@ export default function Page() {
   }, [loadAuditSheet]);
 
   const provinces = useMemo(() => {
-    const unique = Array.from(new Set(records.map((r) => r.province))).filter(
-      Boolean
-    );
-    return ['All', ...unique];
+    const baseProvinces = Object.keys(CARAGA_LGUS_BY_PROVINCE);
+    const extraProvinces = records
+      .map((r) => r.province)
+      .filter(
+        (p) =>
+          p &&
+          p !== 'Caraga Region' &&
+          !baseProvinces.some(
+            (bp) => normalizeKey(bp) === normalizeKey(p)
+          )
+      );
+    return ['All', ...baseProvinces, ...Array.from(new Set(extraProvinces))];
   }, [records]);
+
+  const municipalities = useMemo(() => {
+    const list = new Set<string>();
+    if (selectedProvince === 'All') {
+      Object.values(CARAGA_LGUS_BY_PROVINCE).forEach((lgus) =>
+        lgus.forEach((lgu) => list.add(lgu))
+      );
+    } else {
+      const matchedProvKey = Object.keys(CARAGA_LGUS_BY_PROVINCE).find(
+        (k) => normalizeKey(k) === normalizeKey(selectedProvince)
+      );
+      if (matchedProvKey) {
+        CARAGA_LGUS_BY_PROVINCE[matchedProvKey].forEach((lgu) => list.add(lgu));
+      }
+    }
+
+    records.forEach((r) => {
+      if (!r.lgu) return;
+      if (
+        selectedProvince === 'All' ||
+        normalizeKey(r.province) === normalizeKey(selectedProvince)
+      ) {
+        list.add(r.lgu);
+      }
+    });
+
+    return ['All', ...Array.from(list).sort((a, b) => a.localeCompare(b))];
+  }, [records, selectedProvince]);
+
+  const submittedLguCounts = useMemo(() => {
+    const map = new Map<string, number>();
+    records.forEach((r) => {
+      const key = normalizeKey(r.lgu);
+      if (!key) return;
+      map.set(key, (map.get(key) || 0) + 1);
+    });
+    return map;
+  }, [records]);
+
+  const lguSubmissionChecklist = useMemo(() => {
+    const targetProvinces =
+      selectedProvince === 'All'
+        ? Object.keys(CARAGA_LGUS_BY_PROVINCE)
+        : Object.keys(CARAGA_LGUS_BY_PROVINCE).filter(
+            (p) => normalizeKey(p) === normalizeKey(selectedProvince)
+          );
+
+    const rows: Array<{
+      province: string;
+      lgu: string;
+      submissionsCount: number;
+      hasSubmission: boolean;
+    }> = [];
+
+    targetProvinces.forEach((prov) => {
+      const lgus = CARAGA_LGUS_BY_PROVINCE[prov] || [];
+      lgus.forEach((lgu) => {
+        if (
+          selectedMunicipality !== 'All' &&
+          normalizeKey(lgu) !== normalizeKey(selectedMunicipality)
+        ) {
+          return;
+        }
+        const count = submittedLguCounts.get(normalizeKey(lgu)) || 0;
+        rows.push({
+          province: prov,
+          lgu,
+          submissionsCount: count,
+          hasSubmission: count > 0,
+        });
+      });
+    });
+
+    return rows;
+  }, [selectedProvince, selectedMunicipality, submittedLguCounts]);
+
+  const missingSubmissionCount = useMemo(
+    () => lguSubmissionChecklist.filter((item) => !item.hasSubmission).length,
+    [lguSubmissionChecklist]
+  );
+
+  const visibleLguChecklist = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return lguSubmissionChecklist.filter((item) => {
+      if (onlyMissingSubmission && item.hasSubmission) return false;
+      if (!q) return true;
+      return (
+        item.lgu.toLowerCase().includes(q) ||
+        item.province.toLowerCase().includes(q)
+      );
+    });
+  }, [lguSubmissionChecklist, onlyMissingSubmission, searchQuery]);
 
   const filteredRecords = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return records.filter((item) => {
       const matchesProvince =
-        selectedProvince === 'All' || item.province === selectedProvince;
+        selectedProvince === 'All' ||
+        normalizeKey(item.province) === normalizeKey(selectedProvince);
+      const matchesMunicipality =
+        selectedMunicipality === 'All' ||
+        normalizeKey(item.lgu) === normalizeKey(selectedMunicipality);
       const matchesStatus =
         selectedStatus === 'All' || item.status === selectedStatus;
       const matchesQuery =
@@ -345,37 +540,52 @@ export default function Page() {
         item.lgu.toLowerCase().includes(q) ||
         item.province.toLowerCase().includes(q) ||
         item.program.toLowerCase().includes(q);
-      return matchesProvince && matchesStatus && matchesQuery;
+      return (
+        matchesProvince &&
+        matchesMunicipality &&
+        matchesStatus &&
+        matchesQuery
+      );
     });
-  }, [records, searchQuery, selectedProvince, selectedStatus]);
+  }, [
+    records,
+    searchQuery,
+    selectedProvince,
+    selectedMunicipality,
+    selectedStatus,
+  ]);
 
   const stats = useMemo(() => {
-    const total = records.length;
-    const completed = records.filter((r) => r.status === 'Completed').length;
-    const activeReview = records.filter(
+    const total = filteredRecords.length;
+    const completed = filteredRecords.filter(
+      (r) => r.status === 'Completed'
+    ).length;
+    const activeReview = filteredRecords.filter(
       (r) =>
         r.status === 'Ongoing Inspection' || r.status === 'For Validation'
     ).length;
-    const withFindings = records.filter(
+    const withFindings = filteredRecords.filter(
       (r) => r.status === 'With Findings'
     ).length;
     const avgScore =
       total > 0
         ? Math.round(
-            records.reduce((acc, r) => acc + r.complianceScore, 0) / total
+            filteredRecords.reduce((acc, r) => acc + r.complianceScore, 0) /
+              total
           )
         : 0;
 
     return { total, completed, activeReview, withFindings, avgScore };
-  }, [records]);
+  }, [filteredRecords]);
 
   return (
     <PortalPageShell
       badge="DILG Programs & Initiatives"
       title="Infrastructure Audit"
-      subtitle="Quality assurance, inspection status, technical compliance, and infrastructure audit findings across Caraga Region."
+      subtitle="Quality assurance, inspection status, LGU submission tracking, and infrastructure audit findings across Caraga Region."
     >
       <div className="w-full max-w-[1600px] mx-auto space-y-6">
+        {/* Live Sheet Status Bar */}
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-3.5 shadow-sm">
           <div className="flex flex-wrap items-center gap-2.5">
             <span
@@ -407,10 +617,11 @@ export default function Page() {
           </button>
         </div>
 
+        {/* KPI Summary Strip */}
         <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
             <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-              Total Audited Projects
+              Filtered Audited Records
             </p>
             <div className="mt-2 flex items-end justify-between">
               <span className="text-3xl font-black text-[#061534]">
@@ -452,39 +663,40 @@ export default function Page() {
 
           <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
             <p className="text-[11px] font-bold uppercase tracking-wider text-rose-700">
-              With Findings / Action Needed
+              LGUs Walay Submission
             </p>
             <div className="mt-2 flex items-end justify-between">
               <span className="text-3xl font-black text-rose-700">
-                {stats.withFindings}
+                {missingSubmissionCount}
               </span>
               <span className="rounded-full bg-rose-50 px-2.5 py-0.5 text-[11px] font-bold text-rose-800">
-                Rectification
+                No Entry Yet
               </span>
             </div>
           </div>
         </section>
 
+        {/* Filter & Search Bar */}
         <section className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 shadow-sm">
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-end">
-            <div className="lg:col-span-5">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-12 xl:items-end">
+            <div className="xl:col-span-4">
               <label
                 htmlFor="audit-search"
                 className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5"
               >
-                Search Project, Audit ID, or LGU
+                Search Project, ID, or LGU
               </label>
               <input
                 id="audit-search"
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="e.g. AUD-2026-001, Jabonga, Water System, LGSF..."
+                placeholder="Search project, LGU, province, or code..."
                 className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#061534]"
               />
             </div>
 
-            <div className="lg:col-span-3">
+            <div className="xl:col-span-3">
               <label
                 htmlFor="audit-province"
                 className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5"
@@ -494,7 +706,10 @@ export default function Page() {
               <select
                 id="audit-province"
                 value={selectedProvince}
-                onChange={(e) => setSelectedProvince(e.target.value)}
+                onChange={(e) => {
+                  setSelectedProvince(e.target.value);
+                  setSelectedMunicipality('All');
+                }}
                 className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm font-medium text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#061534]"
               >
                 {provinces.map((prov) => (
@@ -505,20 +720,35 @@ export default function Page() {
               </select>
             </div>
 
-            <div className="lg:col-span-3">
+            <div className="xl:col-span-3">
               <label
-                htmlFor="audit-status"
+                htmlFor="audit-municipality"
                 className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5"
               >
-                Audit Status
+                Municipality / City
               </label>
               <select
-                id="audit-status"
+                id="audit-municipality"
+                value={selectedMunicipality}
+                onChange={(e) => setSelectedMunicipality(e.target.value)}
+                className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm font-medium text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#061534]"
+              >
+                {municipalities.map((muni) => (
+                  <option key={muni} value={muni}>
+                    {muni === 'All' ? 'All Municipalities / Cities' : muni}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="xl:col-span-2 flex items-center gap-2">
+              <select
+                aria-label="Audit Status"
                 value={selectedStatus}
                 onChange={(e) =>
                   setSelectedStatus(e.target.value as 'All' | AuditStatus)
                 }
-                className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm font-medium text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#061534]"
+                className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-xs font-bold text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#061534]"
               >
                 <option value="All">All Statuses</option>
                 <option value="Completed">Completed</option>
@@ -526,17 +756,17 @@ export default function Page() {
                 <option value="For Validation">For Validation</option>
                 <option value="With Findings">With Findings</option>
               </select>
-            </div>
 
-            <div className="lg:col-span-1">
               <button
                 type="button"
                 onClick={() => {
                   setSearchQuery('');
                   setSelectedProvince('All');
+                  setSelectedMunicipality('All');
                   setSelectedStatus('All');
+                  setOnlyMissingSubmission(false);
                 }}
-                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 transition cursor-pointer"
+                className="shrink-0 rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 transition cursor-pointer"
               >
                 Reset
               </button>
@@ -544,6 +774,95 @@ export default function Page() {
           </div>
         </section>
 
+        {/* LGU Submission Status Tracker (Submitted vs Walay Submission) */}
+        <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 shadow-sm space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
+            <div>
+              <h2 className="text-lg font-black text-[#061534]">
+                LGU Submission Monitor (Submitted vs. Walay Submission)
+              </h2>
+              <p className="text-xs text-slate-500">
+                Base sa napili nga Province &amp; Municipality/City &bull;{' '}
+                <span className="font-bold text-rose-700">
+                  {missingSubmissionCount} walay submission
+                </span>{' '}
+                sa {lguSubmissionChecklist.length} ka LGU scope
+              </p>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setOnlyMissingSubmission(false)}
+                className={`rounded-xl px-3.5 py-2 text-xs font-bold transition cursor-pointer ${
+                  !onlyMissingSubmission
+                    ? 'bg-[#061534] text-white'
+                    : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                }`}
+              >
+                All LGUs ({lguSubmissionChecklist.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setOnlyMissingSubmission(true)}
+                className={`rounded-xl px-3.5 py-2 text-xs font-bold transition cursor-pointer ${
+                  onlyMissingSubmission
+                    ? 'bg-rose-600 text-white'
+                    : 'bg-rose-50 text-rose-800 border border-rose-200 hover:bg-rose-100'
+                }`}
+              >
+                Walay Submission Ra ({missingSubmissionCount})
+              </button>
+            </div>
+          </div>
+
+          {visibleLguChecklist.length === 0 ? (
+            <p className="py-6 text-center text-sm text-slate-500">
+              Walay LGU nga mo-match sa filter karon.
+            </p>
+          ) : (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+              {visibleLguChecklist.map((item) => (
+                <div
+                  key={`${item.province}-${item.lgu}`}
+                  onClick={() => {
+                    setSelectedProvince(item.province);
+                    setSelectedMunicipality(item.lgu);
+                  }}
+                  className={`cursor-pointer rounded-xl border p-3.5 transition ${
+                    item.hasSubmission
+                      ? 'border-emerald-200 bg-emerald-50/40 hover:bg-emerald-50'
+                      : 'border-rose-200 bg-rose-50/50 hover:bg-rose-50'
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <p className="text-sm font-bold text-slate-900">
+                        {item.lgu}
+                      </p>
+                      <p className="text-[11px] text-slate-500">
+                        {item.province}
+                      </p>
+                    </div>
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider ${
+                        item.hasSubmission
+                          ? 'bg-emerald-100 text-emerald-800'
+                          : 'bg-rose-100 text-rose-800'
+                      }`}
+                    >
+                      {item.hasSubmission
+                        ? `${item.submissionsCount} Submitted`
+                        : 'Walay Submission'}
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+
+        {/* Main Content: Table + Selected Audit Detail Panel */}
         <section className="grid grid-cols-1 gap-6 xl:grid-cols-12">
           <div className="xl:col-span-8 rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-6 py-4">
@@ -577,7 +896,8 @@ export default function Page() {
                         colSpan={4}
                         className="py-10 px-4 text-center text-sm text-slate-500"
                       >
-                        No infrastructure audit records match your current filter.
+                        Walay submitted audit records nga mo-match sa napili nga
+                        Province / Municipality filter.
                       </td>
                     </tr>
                   ) : (
