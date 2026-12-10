@@ -594,6 +594,476 @@ function mapCsvToLmpcRecords(csvText: string): LmpcRecord[] {
   return results;
 }
 
+function formatAsOfDate(): string {
+  return new Date().toLocaleDateString('en-US', {
+    month: 'long',
+    day: 'numeric',
+    year: 'numeric',
+  });
+}
+
+function drawRoundedRect(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number
+) {
+  const radius = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + radius, y);
+  ctx.arcTo(x + w, y, x + w, y + h, radius);
+  ctx.arcTo(x + w, y + h, x, y + h, radius);
+  ctx.arcTo(x, y + h, x, y, radius);
+  ctx.arcTo(x, y, x + w, y, radius);
+  ctx.closePath();
+}
+
+function drawCheckOrCross(
+  ctx: CanvasRenderingContext2D,
+  checked: boolean,
+  cx: number,
+  cy: number,
+  size = 13
+) {
+  ctx.save();
+  ctx.lineWidth = 5;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  if (checked) {
+    ctx.strokeStyle = '#334e68';
+    ctx.beginPath();
+    ctx.moveTo(cx - size * 0.85, cy + size * 0.05);
+    ctx.lineTo(cx - size * 0.2, cy + size * 0.72);
+    ctx.lineTo(cx + size * 0.95, cy - size * 0.65);
+    ctx.stroke();
+  } else {
+    ctx.strokeStyle = '#ef4444';
+    ctx.beginPath();
+    ctx.moveTo(cx - size * 0.65, cy - size * 0.65);
+    ctx.lineTo(cx + size * 0.65, cy + size * 0.65);
+    ctx.moveTo(cx + size * 0.65, cy - size * 0.65);
+    ctx.lineTo(cx - size * 0.65, cy + size * 0.65);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawLeftCardSidebar(
+  ctx: CanvasRenderingContext2D,
+  params: {
+    titleHighlight: string;
+    ratingPercent: number;
+    asOfText: string;
+    height: number;
+  }
+) {
+  const { titleHighlight, ratingPercent, asOfText, height } = params;
+
+  ctx.fillStyle = '#0f172a';
+  ctx.font = '800 44px sans-serif';
+  const titleLines = [
+    'Local',
+    'Project',
+    'Monitoring',
+    'Committee',
+    'Functionality',
+  ];
+  let ty = 135;
+  for (const line of titleLines) {
+    ctx.fillText(line, 68, ty);
+    ty += 52;
+  }
+
+  // Highlighted badge for LGU or Province
+  ctx.save();
+  const grad = ctx.createLinearGradient(62, 415, 375, 415);
+  grad.addColorStop(0, '#ff4d6d');
+  grad.addColorStop(1, '#ffd6dc');
+  ctx.fillStyle = grad;
+  drawRoundedRect(ctx, 62, 410, 315, 76, 12);
+  ctx.fill();
+
+  ctx.fillStyle = '#111827';
+  ctx.font = '800 34px sans-serif';
+  const displayName =
+    titleHighlight.length > 18
+      ? `${titleHighlight.slice(0, 17)}…`
+      : titleHighlight;
+  ctx.fillText(displayName, 78, 459);
+  ctx.restore();
+
+  // Progress bar + rating percentage
+  const barX = 64;
+  const barY = 528;
+  const barW = 195;
+  const barH = 38;
+  ctx.fillStyle = '#e5e7ef';
+  drawRoundedRect(ctx, barX, barY, barW, barH, 19);
+  ctx.fill();
+
+  const fillW = Math.max(
+    18,
+    Math.min(barW, (Math.max(0, Math.min(100, ratingPercent)) / 100) * barW)
+  );
+  ctx.fillStyle = '#ff4d5a';
+  drawRoundedRect(ctx, barX, barY, fillW, barH, 19);
+  ctx.fill();
+
+  ctx.fillStyle = '#0f172a';
+  ctx.font = '800 34px sans-serif';
+  ctx.fillText(`${ratingPercent.toFixed(1)}%`, barX + barW + 18, barY + 29);
+
+  // Update date
+  ctx.fillStyle = '#111827';
+  ctx.font = '700 21px sans-serif';
+  ctx.fillText(`Update as of ${asOfText}`, 64, 616);
+
+  // Bottom badges (DILG / Bagong Pilipinas / PDMU style emblems)
+  const bottomY = Math.max(760, height - 165);
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.arc(105, bottomY + 34, 34, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = '#f59e0b';
+  ctx.stroke();
+  ctx.fillStyle = '#061534';
+  ctx.font = '900 13px sans-serif';
+  ctx.fillText('DILG', 88, bottomY + 39);
+
+  ctx.fillStyle = '#1d4ed8';
+  ctx.beginPath();
+  ctx.arc(185, bottomY + 34, 34, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#facc15';
+  ctx.font = '900 11px sans-serif';
+  ctx.fillText('PILIPINAS', 158, bottomY + 38);
+
+  ctx.fillStyle = '#061534';
+  drawRoundedRect(ctx, 234, bottomY, 68, 68, 8);
+  ctx.fill();
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '900 22px sans-serif';
+  ctx.fillText('pd', 244, bottomY + 28);
+  ctx.fillText('mu', 244, bottomY + 54);
+}
+
+function exportSingleLguPng(record: LmpcRecord) {
+  const width = 1920;
+  const height = 1080;
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+
+  const bg = ctx.createLinearGradient(0, 0, 0, height);
+  bg.addColorStop(0, '#dbd8d5');
+  bg.addColorStop(0.22, '#faf6f0');
+  bg.addColorStop(1, '#fffaf4');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, width, height);
+
+  drawLeftCardSidebar(ctx, {
+    titleHighlight: record.lgu,
+    ratingPercent: record.ratingPercent,
+    asOfText: formatAsOfDate(),
+    height,
+  });
+
+  const tableX = 435;
+  const tableY = 148;
+  const tableW = 1425;
+  const headerH = 190;
+  const bodyH = 420;
+
+  const colWidths = [
+    125, // EO
+    145, // WFP
+    130, // Training
+    127.5, // RPMES Q1
+    127.5, // RPMES Q2
+    127.5, // RPMES Q3
+    127.5, // RPMES Q4
+    127.5, // Minutes Q1
+    127.5, // Minutes Q2
+    127.5, // Minutes Q3
+    127.5, // Minutes Q4
+  ];
+
+  // Header background
+  ctx.fillStyle = '#ff3b4e';
+  ctx.fillRect(tableX, tableY, tableW, headerH);
+
+  // Body background
+  ctx.fillStyle = '#fcfaf2';
+  ctx.fillRect(tableX, tableY + headerH, tableW, bodyH);
+
+  // Grid lines
+  ctx.strokeStyle = '#d1d5db';
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(tableX, tableY, tableW, headerH + bodyH);
+
+  // Quarter row horizontal line
+  const quarterRowY = tableY + 115;
+  ctx.beginPath();
+  ctx.moveTo(tableX + colWidths[0] + colWidths[1] + colWidths[2], quarterRowY);
+  ctx.lineTo(tableX + tableW, quarterRowY);
+  ctx.stroke();
+
+  // Vertical lines
+  let curX = tableX;
+  for (let i = 0; i < colWidths.length; i++) {
+    const w = colWidths[i];
+    if (i > 0) {
+      ctx.beginPath();
+      if (i === 3 || i === 7) {
+        ctx.moveTo(curX, tableY);
+      } else if (i > 3 && i < 11) {
+        ctx.moveTo(curX, quarterRowY);
+      } else {
+        ctx.moveTo(curX, tableY);
+      }
+      ctx.lineTo(curX, tableY + headerH + bodyH);
+      ctx.stroke();
+    }
+
+    // Header labels
+    ctx.fillStyle = '#ffffff';
+    ctx.textAlign = 'center';
+    if (i === 0) {
+      ctx.font = '700 22px sans-serif';
+      ctx.fillText('Executive', curX + w / 2, tableY + 86);
+      ctx.fillText('Order', curX + w / 2, tableY + 114);
+    } else if (i === 1) {
+      ctx.font = '700 21px sans-serif';
+      ctx.fillText('Annual', curX + w / 2, tableY + 68);
+      ctx.fillText('Work', curX + w / 2, tableY + 95);
+      ctx.fillText('Financial', curX + w / 2, tableY + 122);
+      ctx.fillText('Plan', curX + w / 2, tableY + 149);
+    } else if (i === 2) {
+      ctx.font = '700 22px sans-serif';
+      ctx.fillText('Training', curX + w / 2, tableY + 102);
+    } else if (i === 3) {
+      const groupW = colWidths[3] + colWidths[4] + colWidths[5] + colWidths[6];
+      ctx.font = '700 22px sans-serif';
+      ctx.fillText('RPMES Form 3 of', curX + groupW / 2, tableY + 46);
+      ctx.fillText('Quarterly Meeting', curX + groupW / 2, tableY + 76);
+    } else if (i === 7) {
+      const groupW = colWidths[7] + colWidths[8] + colWidths[9] + colWidths[10];
+      ctx.font = '700 22px sans-serif';
+      ctx.fillText('Minutes of Quarterly', curX + groupW / 2, tableY + 46);
+      ctx.fillText('Meeting', curX + groupW / 2, tableY + 76);
+    }
+
+    if (i >= 3) {
+      const qLabel = `Q${((i - 3) % 4) + 1}`;
+      ctx.font = '800 25px sans-serif';
+      ctx.fillText(qLabel, curX + w / 2, quarterRowY + 46);
+    }
+
+    // Check / Cross icon in single LGU row
+    const doc = record.docStatuses[i];
+    const checked = Boolean(doc?.checked);
+    drawCheckOrCross(
+      ctx,
+      checked,
+      curX + w / 2,
+      tableY + headerH + bodyH / 2,
+      15
+    );
+
+    ctx.textAlign = 'left';
+    curX += w;
+  }
+
+  const link = document.createElement('a');
+  link.download = `${normalizeKey(record.lgu).replace(/\s+/g, '-')}-lmpc-card.png`;
+  link.href = canvas.toDataURL('image/png');
+  link.click();
+}
+
+function exportProvinceSummaryPng(provinceName: string, provinceRecords: LmpcRecord[]) {
+  if (provinceRecords.length === 0) return;
+
+  const rowCount = provinceRecords.length;
+  const rowH = rowCount > 14 ? 44 : 56;
+  const headerH = 122;
+  const tableTop = 76;
+  const height = Math.max(1080, tableTop + headerH + rowCount * rowH + 90);
+  const width = 1920;
+
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+
+  const avgRating =
+    provinceRecords.reduce((acc, r) => acc + r.ratingPercent, 0) / rowCount;
+
+  const bg = ctx.createLinearGradient(0, 0, 0, height);
+  bg.addColorStop(0, '#dbd8d5');
+  bg.addColorStop(0.2, '#faf6f0');
+  bg.addColorStop(1, '#fffaf4');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, width, height);
+
+  drawLeftCardSidebar(ctx, {
+    titleHighlight: provinceName,
+    ratingPercent: avgRating,
+    asOfText: formatAsOfDate(),
+    height,
+  });
+
+  const tableX = 392;
+  const tableW = 1485;
+
+  const lguColW = 335;
+  const ratingColW = 160;
+  const remainingW = tableW - lguColW - ratingColW;
+  const indW = remainingW / 11;
+
+  // Header
+  ctx.fillStyle = '#ff3b4e';
+  ctx.fillRect(tableX, tableTop, tableW, headerH);
+
+  // Body rows
+  for (let rIdx = 0; rIdx < rowCount; rIdx++) {
+    const ry = tableTop + headerH + rIdx * rowH;
+    ctx.fillStyle = rIdx % 2 === 0 ? '#fcfaf2' : '#f5f1e6';
+    ctx.fillRect(tableX, ry, tableW, rowH);
+  }
+
+  ctx.strokeStyle = '#cbd5e1';
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(tableX, tableTop, tableW, headerH + rowCount * rowH);
+
+  const subRowY = tableTop + 76;
+  const indStartX = tableX + lguColW;
+  const rpmesStartX = indStartX + indW * 3;
+  const minutesStartX = indStartX + indW * 7;
+  const ratingStartX = indStartX + indW * 11;
+
+  // Horizontal dividers
+  ctx.beginPath();
+  ctx.moveTo(rpmesStartX, subRowY);
+  ctx.lineTo(ratingStartX, subRowY);
+  ctx.moveTo(tableX, tableTop + headerH);
+  ctx.lineTo(tableX + tableW, tableTop + headerH);
+  for (let rIdx = 1; rIdx < rowCount; rIdx++) {
+    const ry = tableTop + headerH + rIdx * rowH;
+    ctx.moveTo(tableX, ry);
+    ctx.lineTo(tableX + tableW, ry);
+  }
+  ctx.stroke();
+
+  // Header text
+  ctx.fillStyle = '#ffffff';
+  ctx.textAlign = 'center';
+
+  ctx.font = '800 20px sans-serif';
+  ctx.fillText('LGU', tableX + lguColW / 2, tableTop + 68);
+
+  ctx.font = '700 17px sans-serif';
+  ctx.fillText('Executive', indStartX + indW * 0.5, tableTop + 56);
+  ctx.fillText('Order', indStartX + indW * 0.5, tableTop + 78);
+
+  ctx.font = '700 15px sans-serif';
+  ctx.fillText('Annual Work', indStartX + indW * 1.5, tableTop + 44);
+  ctx.fillText('Financial', indStartX + indW * 1.5, tableTop + 66);
+  ctx.fillText('Plan', indStartX + indW * 1.5, tableTop + 88);
+
+  ctx.font = '700 17px sans-serif';
+  ctx.fillText('Training', indStartX + indW * 2.5, tableTop + 68);
+
+  ctx.font = '700 16px sans-serif';
+  ctx.fillText('RPMES Form 3 of', rpmesStartX + indW * 2, tableTop + 34);
+  ctx.fillText('Quarterly Meeting', rpmesStartX + indW * 2, tableTop + 58);
+
+  ctx.fillText('Minutes of Quarterly', minutesStartX + indW * 2, tableTop + 34);
+  ctx.fillText('Meeting', minutesStartX + indW * 2, tableTop + 58);
+
+  for (let q = 0; q < 8; q++) {
+    const qLabel = `Q${(q % 4) + 1}`;
+    const qx = rpmesStartX + indW * (q + 0.5);
+    ctx.font = '800 17px sans-serif';
+    ctx.fillText(qLabel, qx, subRowY + 30);
+  }
+
+  ctx.font = '700 17px sans-serif';
+  ctx.fillText('Compliance', ratingStartX + ratingColW / 2, tableTop + 56);
+  ctx.fillText('Rating', ratingStartX + ratingColW / 2, tableTop + 80);
+
+  // Vertical column lines
+  const vLines = [
+    indStartX,
+    indStartX + indW,
+    indStartX + indW * 2,
+    rpmesStartX,
+    minutesStartX,
+    ratingStartX,
+  ];
+  for (const vx of vLines) {
+    ctx.beginPath();
+    ctx.moveTo(vx, tableTop);
+    ctx.lineTo(vx, tableTop + headerH + rowCount * rowH);
+    ctx.stroke();
+  }
+
+  for (let qIdx = 1; qIdx < 4; qIdx++) {
+    ctx.beginPath();
+    ctx.moveTo(rpmesStartX + indW * qIdx, subRowY);
+    ctx.lineTo(rpmesStartX + indW * qIdx, tableTop + headerH + rowCount * rowH);
+    ctx.moveTo(minutesStartX + indW * qIdx, subRowY);
+    ctx.lineTo(minutesStartX + indW * qIdx, tableTop + headerH + rowCount * rowH);
+    ctx.stroke();
+  }
+
+  // Rows data
+  provinceRecords.forEach((rec, idx) => {
+    const ry = tableTop + headerH + idx * rowH;
+    const cy = ry + rowH / 2;
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#0f172a';
+    ctx.font = '800 18px sans-serif';
+    const lguLabel =
+      rec.lgu.length > 28 ? `${rec.lgu.slice(0, 27)}…` : rec.lgu;
+    ctx.fillText(lguLabel, tableX + lguColW / 2, cy + 6);
+
+    for (let i = 0; i < 11; i++) {
+      const doc = rec.docStatuses[i];
+      const cx = indStartX + indW * (i + 0.5);
+      drawCheckOrCross(
+        ctx,
+        Boolean(doc?.checked),
+        cx,
+        cy,
+        Math.min(12, rowH * 0.22)
+      );
+    }
+
+    ctx.fillStyle = '#0f172a';
+    ctx.font = '800 18px sans-serif';
+    ctx.fillText(
+      `${rec.ratingPercent.toFixed(2)}%`,
+      ratingStartX + ratingColW / 2,
+      cy + 6
+    );
+  });
+
+  ctx.textAlign = 'left';
+
+  const link = document.createElement('a');
+  link.download = `${normalizeKey(provinceName).replace(/\s+/g, '-')}-lmpc-summary.png`;
+  link.href = canvas.toDataURL('image/png');
+  link.click();
+}
+
 export default function Page() {
   const [records, setRecords] = useState<LmpcRecord[]>([]);
   const [isLoadingSheet, setIsLoadingSheet] = useState(true);
@@ -779,6 +1249,21 @@ export default function Page() {
     submissionFilter,
   ]);
 
+  const targetExportProvince = useMemo(() => {
+    if (selectedProvince !== 'All') return selectedProvince;
+    if (selectedRecord?.province) return selectedRecord.province;
+    return 'Agusan del Norte';
+  }, [selectedProvince, selectedRecord]);
+
+  const targetProvinceRecords = useMemo(
+    () =>
+      records.filter(
+        (r) =>
+          normalizeKey(r.province) === normalizeKey(targetExportProvince)
+      ),
+    [records, targetExportProvince]
+  );
+
   const stats = useMemo(() => {
     const totalLgus = filteredRecords.length;
     const submittedCount = filteredRecords.filter((r) => r.hasSubmission).length;
@@ -839,14 +1324,41 @@ export default function Page() {
             )}
           </div>
 
-          <button
-            type="button"
-            onClick={() => loadLmpcSheet(false)}
-            disabled={isLoadingSheet}
-            className="rounded-xl bg-[#061534] hover:bg-[#0d2558] disabled:opacity-60 text-white px-4 py-2 text-xs font-bold transition cursor-pointer"
-          >
-            {isLoadingSheet ? 'Syncing Sheet...' : 'Sync Sheet'}
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            {selectedRecord && (
+              <button
+                type="button"
+                onClick={() => exportSingleLguPng(selectedRecord)}
+                className="rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-900 px-3.5 py-2 text-xs font-bold transition cursor-pointer"
+              >
+                Export LGU PNG ({selectedRecord.lgu})
+              </button>
+            )}
+
+            {targetProvinceRecords.length > 0 && (
+              <button
+                type="button"
+                onClick={() =>
+                  exportProvinceSummaryPng(
+                    targetExportProvince,
+                    targetProvinceRecords
+                  )
+                }
+                className="rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-950 px-3.5 py-2 text-xs font-bold transition cursor-pointer"
+              >
+                Export Province PNG ({targetExportProvince})
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={() => loadLmpcSheet(false)}
+              disabled={isLoadingSheet}
+              className="rounded-xl bg-[#061534] hover:bg-[#0d2558] disabled:opacity-60 text-white px-4 py-2 text-xs font-bold transition cursor-pointer"
+            >
+              {isLoadingSheet ? 'Syncing Sheet...' : 'Sync Sheet'}
+            </button>
+          </div>
         </div>
 
         <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
