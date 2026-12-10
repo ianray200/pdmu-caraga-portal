@@ -6,7 +6,6 @@ import PortalPageShell from '@/components/PortalPageShell';
 const FALLBACK_LRBI_CSV_URL =
   'https://docs.google.com/spreadsheets/d/e/2PACX-1vSgi-qqDrdgHQWy7zhHMSaIupvX3M3JJW6f4lsy_c-Y73hQm8frROcBEtQyoJCDnw/pub?output=csv';
 
-// I-paste dito ang published CSV link ng bawat province tab mula sa "Publish to the web".
 const PROVINCE_CSV_URLS: Record<string, string> = {
   'Agusan del Norte':
     'https://docs.google.com/spreadsheets/d/e/2PACX-1vSgi-qqDrdgHQWy7zhHMSaIupvX3M3JJW6f4lsy_c-Y73hQm8frROcBEtQyoJCDnw/pub?output=csv',
@@ -110,6 +109,18 @@ function formatKm(num: number): string {
   });
 }
 
+function findLastMatchingColumn(
+  headers: string[],
+  predicate: (lowerHeader: string) => boolean
+): number {
+  for (let i = headers.length - 1; i >= 0; i--) {
+    if (predicate((headers[i] || '').toLowerCase())) {
+      return i;
+    }
+  }
+  return -1;
+}
+
 function parseSheetCsv(
   csvText: string,
   forcedProvince?: string
@@ -197,19 +208,24 @@ function parseSheetCsv(
     );
   });
 
-  const enrolledColIndex = headers.findIndex((h) => {
-    const lower = h.toLowerCase();
-    return (
-      lower.includes('overall length enrolled') ||
-      lower.includes('enrolled as of') ||
-      lower.includes('total overall length')
-    );
-  });
+  // Unahin ang eksaktong "total overall length enrolled" para hindi sumabit sa ibang haba
+  const enrolledColIndex = findLastMatchingColumn(headers, (lower) =>
+    lower.includes('total overall length enrolled')
+  );
 
-  const targetColIndex = headers.findIndex((h) => {
-    const lower = h.toLowerCase();
-    return lower.includes('target road length');
-  });
+  // Unahin ang eksaktong "target road length (km)" o "target road length"
+  const exactTargetColIndex = findLastMatchingColumn(
+    headers,
+    (lower) =>
+      lower.includes('target road length (km)') ||
+      lower === 'target road length'
+  );
+  const targetColIndex =
+    exactTargetColIndex !== -1
+      ? exactTargetColIndex
+      : findLastMatchingColumn(headers, (lower) =>
+          lower.includes('target road length')
+        );
 
   let currentGroupProvince = headerBannerProvince;
 
@@ -465,7 +481,6 @@ export default function Page() {
       subtitle="Local Road and Bridge Inventory (LRBI) records, enrolled road lengths, targets, and LGU monitoring across Caraga Region."
     >
       <div className="mx-auto w-full max-w-[1600px] space-y-6">
-        {/* Top Status & Sync Bar */}
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-3.5 shadow-sm">
           <div className="flex flex-wrap items-center gap-2.5">
             <span
@@ -504,7 +519,6 @@ export default function Page() {
           </button>
         </div>
 
-        {/* Summary Cards (Including Enrolled & Target Road Length) */}
         <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
             <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
@@ -567,7 +581,6 @@ export default function Page() {
           </div>
         </section>
 
-        {/* Search & Province / Municipality Filter Controls */}
         <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
           <div className="grid grid-cols-1 gap-4 md:grid-cols-12 md:items-end">
             <div className="md:col-span-5">
@@ -647,7 +660,6 @@ export default function Page() {
           </div>
         </section>
 
-        {/* Data Table + Row Inspector */}
         <section className="grid grid-cols-1 gap-6 xl:grid-cols-12">
           <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm xl:col-span-8">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-6 py-4">
@@ -802,7 +814,6 @@ export default function Page() {
             )}
           </div>
 
-          {/* Right Panel: Selected Row Details */}
           <div className="self-start rounded-2xl border border-slate-200 bg-white p-6 shadow-sm xl:col-span-4">
             <p className="text-[11px] font-bold uppercase tracking-wider text-amber-700">
               Record Details
