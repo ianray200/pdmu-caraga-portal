@@ -685,8 +685,7 @@ async function exportProvinceIaSummaryPng(
 
   for (let i = 0; i < indicatorCount; i++) {
     const rawLabel = provinceRecords[0]?.docStatuses[i]?.label || `Item ${i + 1}`;
-    const shortLabel =
-      rawLabel.length > 10 ? `Item ${i + 1}` : rawLabel;
+    const shortLabel = rawLabel.length > 10 ? `Item ${i + 1}` : rawLabel;
     const cx = tableX + lguColW + i * indColW;
     ctx.textAlign = 'center';
     ctx.font = '800 13px sans-serif';
