@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import PortalPageShell from '@/components/PortalPageShell';
 
-const LMPC_CSV_URL =
+const LPMC_CSV_URL =
   'https://docs.google.com/spreadsheets/d/e/2PACX-1vRD6woq0SMHGdgLGRbRbOdqf9xX1k4cfF8KVuMFIEwtPNK3PW01zY4hzmA2zt0s5rU_TS1UZgOzB9SW/pub?gid=813057868&single=true&output=csv';
 
 const PAGE_SIZE = 15;
@@ -20,7 +20,7 @@ const PDMU_LOGO_PATHS = [
   '/pdmu-logo.png',
 ];
 
-interface LmpcRecord {
+interface LpmcRecord {
   id: string;
   province: string;
   lgu: string;
@@ -44,7 +44,7 @@ const KNOWN_PROVINCES = [
   'Dinagat Islands',
 ];
 
-const LMPC_INDICATOR_LABELS = [
+const LPMC_INDICATOR_LABELS = [
   'EO',
   'WFP',
   'Training',
@@ -326,7 +326,7 @@ function scoreLguCandidate(text: string): number {
   return score;
 }
 
-function mapCsvToLmpcRecords(csvText: string): LmpcRecord[] {
+function mapCsvToLpmcRecords(csvText: string): LpmcRecord[] {
   const rows = parseCsvRows(csvText);
   if (rows.length < 2) return [];
 
@@ -406,17 +406,17 @@ function mapCsvToLmpcRecords(csvText: string): LmpcRecord[] {
 
   let indicatorCols: number[] = [];
   if (eoColIndex >= 0) {
-    const endCol = Math.min(maxCols, eoColIndex + LMPC_INDICATOR_LABELS.length);
+    const endCol = Math.min(maxCols, eoColIndex + LPMC_INDICATOR_LABELS.length);
     for (let c = eoColIndex; c < endCol; c++) {
       indicatorCols.push(c);
     }
   }
 
-  if (indicatorCols.length < LMPC_INDICATOR_LABELS.length) {
+  if (indicatorCols.length < LPMC_INDICATOR_LABELS.length) {
     const scanned: number[] = [];
     for (
       let c = bestLguCol + 1;
-      c < maxCols && scanned.length < LMPC_INDICATOR_LABELS.length;
+      c < maxCols && scanned.length < LPMC_INDICATOR_LABELS.length;
       c++
     ) {
       let binaryLikeCount = 0;
@@ -436,7 +436,7 @@ function mapCsvToLmpcRecords(csvText: string): LmpcRecord[] {
   }
 
   let activeParentGroup = '';
-  const resolvedLabels = LMPC_INDICATOR_LABELS.map((defaultLabel, idx) => {
+  const resolvedLabels = LPMC_INDICATOR_LABELS.map((defaultLabel, idx) => {
     const col = indicatorCols[idx];
     const rawTop = col !== undefined ? cleanCellText(topHeaderRow[col] || '') : '';
     const rawSub = col !== undefined ? cleanCellText(subHeaderRow[col] || '') : '';
@@ -511,7 +511,7 @@ function mapCsvToLmpcRecords(csvText: string): LmpcRecord[] {
   }
 
   let currentProvince = 'Agusan del Norte';
-  const results: LmpcRecord[] = [];
+  const results: LpmcRecord[] = [];
 
   for (let r = dataStartRowIndex; r < rows.length; r++) {
     const row = rows[r];
@@ -547,14 +547,14 @@ function mapCsvToLmpcRecords(csvText: string): LmpcRecord[] {
     }> = [];
     let checkedCount = 0;
 
-    for (let i = 0; i < LMPC_INDICATOR_LABELS.length; i++) {
+    for (let i = 0; i < LPMC_INDICATOR_LABELS.length; i++) {
       const col = indicatorCols[i];
       const cellVal = col !== undefined ? cleanCellText(row[col] || '') : '';
       const checked = isCheckedCell(cellVal);
       if (checked) checkedCount++;
 
       docStatuses.push({
-        label: resolvedLabels[i] || LMPC_INDICATOR_LABELS[i],
+        label: resolvedLabels[i] || LPMC_INDICATOR_LABELS[i],
         checked,
         rawValue: cellVal || undefined,
       });
@@ -674,15 +674,12 @@ function drawPortalBannerHeader(
 
   const bannerH = 196;
 
-  // Navy portal header
   ctx.fillStyle = '#061534';
   ctx.fillRect(0, 0, width, bannerH);
 
-  // Amber bottom stripe
   ctx.fillStyle = '#f59e0b';
   ctx.fillRect(0, bannerH - 6, width, 6);
 
-  // Logos on left
   const logoSize = 84;
   const logoY = 54;
 
@@ -708,7 +705,6 @@ function drawPortalBannerHeader(
     ctx.fillText('PDMU', 162, logoY + 48);
   }
 
-  // Badge pill
   ctx.fillStyle = '#f59e0b';
   drawRoundedRect(ctx, 254, 42, 340, 30, 15);
   ctx.fill();
@@ -716,7 +712,6 @@ function drawPortalBannerHeader(
   ctx.font = '800 13px sans-serif';
   ctx.fillText(badgeText.toUpperCase(), 270, 62);
 
-  // Title & subtitle
   ctx.fillStyle = '#ffffff';
   ctx.font = '900 40px sans-serif';
   ctx.fillText(mainTitle, 254, 118);
@@ -725,7 +720,6 @@ function drawPortalBannerHeader(
   ctx.font = '600 19px sans-serif';
   ctx.fillText(subtitleText, 254, 152);
 
-  // Right rating stat box
   const statW = 330;
   const statH = 116;
   const statX = width - statW - 48;
@@ -774,7 +768,7 @@ function drawCheckBadge(
   ctx.textAlign = 'left';
 }
 
-async function exportSingleLguPng(record: LmpcRecord) {
+async function exportSingleLguPng(record: LpmcRecord) {
   const [dilgImg, pdmuImg] = await Promise.all([
     loadFirstAvailableImage(DILG_LOGO_PATHS),
     loadFirstAvailableImage(PDMU_LOGO_PATHS),
@@ -793,7 +787,7 @@ async function exportSingleLguPng(record: LmpcRecord) {
 
   drawPortalBannerHeader(ctx, {
     width,
-    badgeText: 'DILG Caraga • LMPC Scorecard',
+    badgeText: 'DILG Caraga • LPMC Scorecard',
     mainTitle: record.lgu,
     subtitleText: `${record.province} • As of ${formatAsOfDate()}`,
     ratingPercent: record.ratingPercent,
@@ -802,7 +796,6 @@ async function exportSingleLguPng(record: LmpcRecord) {
     pdmuImg,
   });
 
-  // Main card container
   const cardX = 48;
   const cardY = 224;
   const cardW = width - 96;
@@ -817,7 +810,7 @@ async function exportSingleLguPng(record: LmpcRecord) {
 
   ctx.fillStyle = '#061534';
   ctx.font = '800 22px sans-serif';
-  ctx.fillText('LMPC Compliance Checklist Breakdown', cardX + 28, cardY + 42);
+  ctx.fillText('LPMC Compliance Checklist Breakdown', cardX + 28, cardY + 42);
 
   ctx.fillStyle = '#64748b';
   ctx.font = '600 15px sans-serif';
@@ -827,7 +820,6 @@ async function exportSingleLguPng(record: LmpcRecord) {
     cardY + 68
   );
 
-  // 2-column grid of indicator items
   const cols = 2;
   const gapX = 20;
   const gapY = 14;
@@ -866,14 +858,14 @@ async function exportSingleLguPng(record: LmpcRecord) {
   });
 
   const link = document.createElement('a');
-  link.download = `${normalizeKey(record.lgu).replace(/\s+/g, '-')}-lmpc-card.png`;
+  link.download = `${normalizeKey(record.lgu).replace(/\s+/g, '-')}-lpmc-card.png`;
   link.href = canvas.toDataURL('image/png');
   link.click();
 }
 
 async function exportProvinceSummaryPng(
   provinceName: string,
-  provinceRecords: LmpcRecord[]
+  provinceRecords: LpmcRecord[]
 ) {
   if (provinceRecords.length === 0) return;
 
@@ -907,7 +899,7 @@ async function exportProvinceSummaryPng(
 
   drawPortalBannerHeader(ctx, {
     width,
-    badgeText: 'DILG Caraga • Province LMPC Matrix',
+    badgeText: 'DILG Caraga • Province LPMC Matrix',
     mainTitle: provinceName,
     subtitleText: `Local Project Monitoring Committee Summary • As of ${formatAsOfDate()}`,
     ratingPercent: avgRating,
@@ -937,7 +929,6 @@ async function exportProvinceSummaryPng(
     'Min Q4',
   ];
 
-  // Table header bar
   ctx.fillStyle = '#061534';
   drawRoundedRect(ctx, tableX, tableTop, tableW, headerRowH, 12);
   ctx.fill();
@@ -958,7 +949,6 @@ async function exportProvinceSummaryPng(
   ctx.fillText('RATING', tableX + lguColW + indAreaW + ratingColW / 2, tableTop + 40);
   ctx.textAlign = 'left';
 
-  // Data rows
   provinceRecords.forEach((rec, idx) => {
     const ry = tableTop + headerRowH + 8 + idx * rowH;
     const innerH = rowH - 6;
@@ -997,13 +987,13 @@ async function exportProvinceSummaryPng(
   });
 
   const link = document.createElement('a');
-  link.download = `${normalizeKey(provinceName).replace(/\s+/g, '-')}-lmpc-summary.png`;
+  link.download = `${normalizeKey(provinceName).replace(/\s+/g, '-')}-lpmc-summary.png`;
   link.href = canvas.toDataURL('image/png');
   link.click();
 }
 
 export default function Page() {
-  const [records, setRecords] = useState<LmpcRecord[]>([]);
+  const [records, setRecords] = useState<LpmcRecord[]>([]);
   const [isLoadingSheet, setIsLoadingSheet] = useState(true);
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
   const [dataSourceLabel, setDataSourceLabel] = useState<
@@ -1017,17 +1007,17 @@ export default function Page() {
   const [submissionFilter, setSubmissionFilter] = useState<
     'All' | 'Submitted' | 'With Lacking' | 'No Submission'
   >('All');
-  const [selectedRecord, setSelectedRecord] = useState<LmpcRecord | null>(null);
+  const [selectedRecord, setSelectedRecord] = useState<LpmcRecord | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
 
-  const loadLmpcSheet = useCallback(async (silent = false) => {
+  const loadLpmcSheet = useCallback(async (silent = false) => {
     if (!silent) {
       setIsLoadingSheet(true);
     }
     setSheetNotice(null);
     try {
       const cacheBust = `&_t=${Date.now()}&r=${Math.random().toString(36).slice(2, 8)}`;
-      const response = await fetch(`${LMPC_CSV_URL}${cacheBust}`, {
+      const response = await fetch(`${LPMC_CSV_URL}${cacheBust}`, {
         cache: 'no-store',
         headers: {
           'Cache-Control': 'no-cache, no-store, must-revalidate',
@@ -1038,7 +1028,7 @@ export default function Page() {
         throw new Error(`HTTP ${response.status}`);
       }
       const csvText = await response.text();
-      const mapped = mapCsvToLmpcRecords(csvText);
+      const mapped = mapCsvToLpmcRecords(csvText);
       setLastSyncedAt(new Date().toLocaleTimeString());
 
       if (mapped.length > 0) {
@@ -1057,7 +1047,7 @@ export default function Page() {
         setRecords([]);
         setDataSourceLabel('No Data');
         setSelectedRecord(null);
-        setSheetNotice('No LGU rows found in the published LMPC CSV.');
+        setSheetNotice('No LGU rows found in the published LPMC CSV.');
       }
     } catch {
       setRecords([]);
@@ -1072,11 +1062,11 @@ export default function Page() {
   }, []);
 
   useEffect(() => {
-    loadLmpcSheet(false);
+    loadLpmcSheet(false);
 
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'visible') {
-        loadLmpcSheet(true);
+        loadLpmcSheet(true);
       }
     };
 
@@ -1084,7 +1074,7 @@ export default function Page() {
     return () => {
       document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
-  }, [loadLmpcSheet]);
+  }, [loadLpmcSheet]);
 
   const provinces = useMemo(() => {
     const fromRecords = Array.from(
@@ -1232,7 +1222,7 @@ export default function Page() {
   return (
     <PortalPageShell
       badge="DILG Programs & Initiatives"
-      title="LMPC"
+      title="LPMC"
       subtitle="Local Project Monitoring Committee compliance, lacking submissions, and LGU ratings across Caraga Region."
     >
       <div className="w-full max-w-[1600px] mx-auto space-y-6">
@@ -1248,7 +1238,7 @@ export default function Page() {
               Source: {dataSourceLabel}
             </span>
             <span className="text-xs text-slate-500">
-              LMPC Tracker (Detail 2026)
+              LPMC Monitoring Sheet
             </span>
             {lastSyncedAt && (
               <span className="text-xs text-slate-500">
@@ -1290,7 +1280,7 @@ export default function Page() {
 
             <button
               type="button"
-              onClick={() => loadLmpcSheet(false)}
+              onClick={() => loadLpmcSheet(false)}
               disabled={isLoadingSheet}
               className="rounded-xl bg-[#061534] hover:bg-[#0d2558] disabled:opacity-60 text-white px-4 py-2 text-xs font-bold transition cursor-pointer"
             >
@@ -1362,7 +1352,7 @@ export default function Page() {
                 {stats.avgRating}%
               </span>
               <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-bold text-amber-900">
-                Checklist Score
+                11-Item Score
               </span>
             </div>
           </div>
@@ -1372,30 +1362,30 @@ export default function Page() {
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-12 xl:items-end">
             <div className="xl:col-span-4">
               <label
-                htmlFor="lmpc-search"
+                htmlFor="lpmc-search"
                 className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5"
               >
                 Search LGU or Province
               </label>
               <input
-                id="lmpc-search"
+                id="lpmc-search"
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="e.g. Cabadbaran City, Agusan del Norte..."
+                placeholder="e.g. Butuan City, Agusan del Norte..."
                 className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#061534]"
               />
             </div>
 
             <div className="xl:col-span-3">
               <label
-                htmlFor="lmpc-province"
+                htmlFor="lpmc-province"
                 className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5"
               >
                 Province
               </label>
               <select
-                id="lmpc-province"
+                id="lpmc-province"
                 value={selectedProvince}
                 onChange={(e) => {
                   setSelectedProvince(e.target.value);
@@ -1413,13 +1403,13 @@ export default function Page() {
 
             <div className="xl:col-span-3">
               <label
-                htmlFor="lmpc-municipality"
+                htmlFor="lpmc-municipality"
                 className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5"
               >
                 Municipality / City
               </label>
               <select
-                id="lmpc-municipality"
+                id="lpmc-municipality"
                 value={selectedMunicipality}
                 onChange={(e) => setSelectedMunicipality(e.target.value)}
                 className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm font-medium text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#061534]"
@@ -1475,7 +1465,7 @@ export default function Page() {
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-6 py-4">
               <div>
                 <h2 className="text-lg font-black text-[#061534]">
-                  LMPC Submission &amp; Rating Tracker
+                  LPMC Submission &amp; Rating Tracker
                 </h2>
                 <p className="text-xs text-slate-500">
                   Showing {paginatedRecords.length} of {filteredRecords.length}{' '}
@@ -1506,8 +1496,8 @@ export default function Page() {
                         className="py-10 px-4 text-center text-sm text-slate-500"
                       >
                         {isLoadingSheet
-                          ? 'Loading LMPC records from Google Sheet...'
-                          : 'No LMPC records match the selected filters.'}
+                          ? 'Loading LPMC records from Google Sheet...'
+                          : 'No LPMC records match the selected filters.'}
                       </td>
                     </tr>
                   ) : (
@@ -1641,7 +1631,7 @@ export default function Page() {
 
           <div className="xl:col-span-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm self-start">
             <p className="text-[11px] font-bold uppercase tracking-wider text-amber-700">
-              LMPC Checklist Breakdown
+              Compliance Checklist Breakdown
             </p>
 
             {selectedRecord ? (
