@@ -8,6 +8,18 @@ const IA_CSV_URL =
 
 const PAGE_SIZE = 15;
 
+const DILG_LOGO_PATHS = [
+  '/logo/dilg-logo.png',
+  '/logo/dilg-logo.webp',
+  '/dilg-logo.png',
+];
+
+const PDMU_LOGO_PATHS = [
+  '/logo/pdmu-logo.png',
+  '/logo/pdmu-logo.webp',
+  '/pdmu-logo.png',
+];
+
 interface IaRecord {
   id: string;
   province: string;
@@ -345,6 +357,394 @@ function mapCsvToIaRecords(csvText: string): IaRecord[] {
   return results;
 }
 
+function formatAsOfDate(): string {
+  return new Date().toLocaleDateString('en-US', {
+    month: 'long',
+    day: 'numeric',
+    year: 'numeric',
+  });
+}
+
+async function loadFirstAvailableImage(
+  paths: string[]
+): Promise<HTMLImageElement | null> {
+  for (const src of paths) {
+    const loaded = await new Promise<HTMLImageElement | null>((resolve) => {
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onload = () => resolve(img);
+      img.onerror = () => resolve(null);
+      img.src = src;
+    });
+    if (loaded) return loaded;
+  }
+  return null;
+}
+
+function drawRoundedRect(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number
+) {
+  const radius = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + radius, y);
+  ctx.arcTo(x + w, y, x + w, y + h, radius);
+  ctx.arcTo(x + w, y + h, x, y + h, radius);
+  ctx.arcTo(x, y + h, x, y, radius);
+  ctx.arcTo(x, y, x + w, y, radius);
+  ctx.closePath();
+}
+
+function drawPortalBannerHeader(
+  ctx: CanvasRenderingContext2D,
+  params: {
+    width: number;
+    badgeText: string;
+    mainTitle: string;
+    subtitleText: string;
+    ratingPercent: number;
+    metricSummary: string;
+    dilgImg: HTMLImageElement | null;
+    pdmuImg: HTMLImageElement | null;
+  }
+) {
+  const {
+    width,
+    badgeText,
+    mainTitle,
+    subtitleText,
+    ratingPercent,
+    metricSummary,
+    dilgImg,
+    pdmuImg,
+  } = params;
+
+  const bannerH = 196;
+
+  ctx.fillStyle = '#061534';
+  ctx.fillRect(0, 0, width, bannerH);
+
+  ctx.fillStyle = '#f59e0b';
+  ctx.fillRect(0, bannerH - 6, width, 6);
+
+  const logoSize = 84;
+  const logoY = 54;
+
+  ctx.fillStyle = '#ffffff';
+  drawRoundedRect(ctx, 48, logoY, logoSize, logoSize, 16);
+  ctx.fill();
+  if (dilgImg) {
+    ctx.drawImage(dilgImg, 54, logoY + 6, logoSize - 12, logoSize - 12);
+  } else {
+    ctx.fillStyle = '#061534';
+    ctx.font = '900 18px sans-serif';
+    ctx.fillText('DILG', 66, logoY + 48);
+  }
+
+  ctx.fillStyle = '#ffffff';
+  drawRoundedRect(ctx, 146, logoY, logoSize, logoSize, 16);
+  ctx.fill();
+  if (pdmuImg) {
+    ctx.drawImage(pdmuImg, 152, logoY + 6, logoSize - 12, logoSize - 12);
+  } else {
+    ctx.fillStyle = '#061534';
+    ctx.font = '900 18px sans-serif';
+    ctx.fillText('PDMU', 162, logoY + 48);
+  }
+
+  ctx.fillStyle = '#f59e0b';
+  drawRoundedRect(ctx, 254, 42, 370, 30, 15);
+  ctx.fill();
+  ctx.fillStyle = '#061534';
+  ctx.font = '800 13px sans-serif';
+  ctx.fillText(badgeText.toUpperCase(), 270, 62);
+
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '900 38px sans-serif';
+  ctx.fillText(mainTitle, 254, 118);
+
+  ctx.fillStyle = '#cbd5e1';
+  ctx.font = '600 19px sans-serif';
+  ctx.fillText(subtitleText, 254, 152);
+
+  const statW = 330;
+  const statH = 116;
+  const statX = width - statW - 48;
+  const statY = 38;
+
+  ctx.fillStyle = '#0f2554';
+  drawRoundedRect(ctx, statX, statY, statW, statH, 16);
+  ctx.fill();
+  ctx.strokeStyle = '#334155';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  ctx.fillStyle = '#fbbf24';
+  ctx.font = '800 13px sans-serif';
+  ctx.fillText('COMPLIANCE RATING', statX + 22, statY + 30);
+
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '900 38px sans-serif';
+  ctx.fillText(`${ratingPercent.toFixed(2)}%`, statX + 22, statY + 72);
+
+  ctx.fillStyle = '#cbd5e1';
+  ctx.font = '600 15px sans-serif';
+  ctx.fillText(metricSummary, statX + 22, statY + 100);
+}
+
+function drawCheckBadge(
+  ctx: CanvasRenderingContext2D,
+  checked: boolean,
+  x: number,
+  y: number,
+  w: number,
+  h: number
+) {
+  ctx.fillStyle = checked ? '#ecfdf5' : '#fff1f2';
+  drawRoundedRect(ctx, x, y, w, h, 8);
+  ctx.fill();
+
+  ctx.strokeStyle = checked ? '#10b981' : '#f43f5e';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  ctx.fillStyle = checked ? '#047857' : '#be123c';
+  ctx.font = '800 16px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(checked ? '✓' : '✕', x + w / 2, y + h / 2 + 6);
+  ctx.textAlign = 'left';
+}
+
+async function exportSingleIaLguPng(record: IaRecord) {
+  const [dilgImg, pdmuImg] = await Promise.all([
+    loadFirstAvailableImage(DILG_LOGO_PATHS),
+    loadFirstAvailableImage(PDMU_LOGO_PATHS),
+  ]);
+
+  const itemCount = record.docStatuses.length;
+  const cols = 2;
+  const rows = Math.max(1, Math.ceil(itemCount / cols));
+  const itemH = 74;
+  const gapY = 14;
+  const gridTop = 316;
+  const height = Math.max(960, gridTop + rows * (itemH + gapY) + 72);
+  const width = 1600;
+
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+
+  ctx.fillStyle = '#f1f5f9';
+  ctx.fillRect(0, 0, width, height);
+
+  drawPortalBannerHeader(ctx, {
+    width,
+    badgeText: 'DILG Caraga • Infrastructure Audit Scorecard',
+    mainTitle: record.lgu,
+    subtitleText: `${record.province} • As of ${formatAsOfDate()}`,
+    ratingPercent: record.ratingPercent,
+    metricSummary: `${record.checkedCount} / ${record.totalChecks} Checked • ${record.lackingCount} Lacking`,
+    dilgImg,
+    pdmuImg,
+  });
+
+  const cardX = 48;
+  const cardY = 224;
+  const cardW = width - 96;
+  const cardH = height - cardY - 44;
+
+  ctx.fillStyle = '#ffffff';
+  drawRoundedRect(ctx, cardX, cardY, cardW, cardH, 20);
+  ctx.fill();
+  ctx.strokeStyle = '#e2e8f0';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  ctx.fillStyle = '#061534';
+  ctx.font = '800 22px sans-serif';
+  ctx.fillText('Infrastructure Audit Checklist Breakdown', cardX + 28, cardY + 42);
+
+  ctx.fillStyle = '#64748b';
+  ctx.font = '600 15px sans-serif';
+  ctx.fillText(
+    'Green (✓) = Complied / Checked   •   Red (✕) = Lacking / For Submission',
+    cardX + 28,
+    cardY + 68
+  );
+
+  const gapX = 20;
+  const gridX = cardX + 28;
+  const itemW = (cardW - 56 - gapX) / cols;
+
+  record.docStatuses.forEach((doc, idx) => {
+    const colIdx = idx % cols;
+    const rowIdx = Math.floor(idx / cols);
+    const ix = gridX + colIdx * (itemW + gapX);
+    const iy = gridTop + rowIdx * (itemH + gapY);
+
+    ctx.fillStyle = doc.checked ? '#f0fdf4' : '#fff5f5';
+    drawRoundedRect(ctx, ix, iy, itemW, itemH, 12);
+    ctx.fill();
+
+    ctx.strokeStyle = doc.checked ? '#bbf7d0' : '#fecdd3';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    ctx.fillStyle = '#0f172a';
+    ctx.font = '700 16px sans-serif';
+    const labelText =
+      doc.label.length > 52 ? `${doc.label.slice(0, 51)}…` : doc.label;
+    ctx.fillText(labelText, ix + 18, iy + 32);
+
+    ctx.fillStyle = doc.checked ? '#15803d' : '#b91c1c';
+    ctx.font = '800 12px sans-serif';
+    ctx.fillText(
+      doc.checked ? 'STATUS: CHECKED' : 'STATUS: LACKING',
+      ix + 18,
+      iy + 55
+    );
+
+    drawCheckBadge(ctx, doc.checked, ix + itemW - 62, iy + 18, 42, 38);
+  });
+
+  const link = document.createElement('a');
+  link.download = `${normalizeKey(record.lgu).replace(/\s+/g, '-')}-ia-card.png`;
+  link.href = canvas.toDataURL('image/png');
+  link.click();
+}
+
+async function exportProvinceIaSummaryPng(
+  provinceName: string,
+  provinceRecords: IaRecord[]
+) {
+  if (provinceRecords.length === 0) return;
+
+  const [dilgImg, pdmuImg] = await Promise.all([
+    loadFirstAvailableImage(DILG_LOGO_PATHS),
+    loadFirstAvailableImage(PDMU_LOGO_PATHS),
+  ]);
+
+  const indicatorCount = Math.max(
+    1,
+    provinceRecords[0]?.docStatuses.length || 1
+  );
+  const rowCount = provinceRecords.length;
+  const rowH = rowCount > 14 ? 46 : 54;
+  const headerRowH = 68;
+  const tableTop = 224;
+  const height = Math.max(960, tableTop + headerRowH + rowCount * rowH + 64);
+  const width = 1840;
+
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+
+  const avgRating =
+    provinceRecords.reduce((acc, r) => acc + r.ratingPercent, 0) / rowCount;
+  const totalLacking = provinceRecords.reduce(
+    (acc, r) => acc + r.lackingCount,
+    0
+  );
+
+  ctx.fillStyle = '#f1f5f9';
+  ctx.fillRect(0, 0, width, height);
+
+  drawPortalBannerHeader(ctx, {
+    width,
+    badgeText: 'DILG Caraga • Province Infrastructure Audit Matrix',
+    mainTitle: provinceName,
+    subtitleText: `Infrastructure Audit Summary • As of ${formatAsOfDate()}`,
+    ratingPercent: avgRating,
+    metricSummary: `${rowCount} LGUs • ${totalLacking} Total Lacking Items`,
+    dilgImg,
+    pdmuImg,
+  });
+
+  const tableX = 48;
+  const tableW = width - 96;
+  const lguColW = 310;
+  const ratingColW = 150;
+  const indAreaW = tableW - lguColW - ratingColW;
+  const indColW = indAreaW / indicatorCount;
+
+  ctx.fillStyle = '#061534';
+  drawRoundedRect(ctx, tableX, tableTop, tableW, headerRowH, 12);
+  ctx.fill();
+
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '800 16px sans-serif';
+  ctx.fillText('LGU / CITY / MUNICIPALITY', tableX + 18, tableTop + 40);
+
+  for (let i = 0; i < indicatorCount; i++) {
+    const rawLabel = provinceRecords[0]?.docStatuses[i]?.label || `Item ${i + 1}`;
+    const shortLabel =
+      rawLabel.length > 10 ? `Item ${i + 1}` : rawLabel;
+    const cx = tableX + lguColW + i * indColW;
+    ctx.textAlign = 'center';
+    ctx.font = '800 13px sans-serif';
+    ctx.fillText(shortLabel, cx + indColW / 2, tableTop + 40);
+  }
+
+  ctx.textAlign = 'center';
+  ctx.font = '800 15px sans-serif';
+  ctx.fillText(
+    'RATING',
+    tableX + lguColW + indAreaW + ratingColW / 2,
+    tableTop + 40
+  );
+  ctx.textAlign = 'left';
+
+  provinceRecords.forEach((rec, idx) => {
+    const ry = tableTop + headerRowH + 8 + idx * rowH;
+    const innerH = rowH - 6;
+
+    ctx.fillStyle = idx % 2 === 0 ? '#ffffff' : '#f8fafc';
+    drawRoundedRect(ctx, tableX, ry, tableW, innerH, 8);
+    ctx.fill();
+
+    ctx.strokeStyle = '#e2e8f0';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    ctx.fillStyle = '#0f172a';
+    ctx.font = '700 16px sans-serif';
+    const lguText = rec.lgu.length > 28 ? `${rec.lgu.slice(0, 27)}…` : rec.lgu;
+    ctx.fillText(lguText, tableX + 18, ry + innerH / 2 + 5);
+
+    for (let i = 0; i < indicatorCount; i++) {
+      const doc = rec.docStatuses[i];
+      const cellX = tableX + lguColW + i * indColW + 6;
+      const cellW = Math.max(22, indColW - 12);
+      const cellY = ry + 6;
+      const cellH = Math.max(22, innerH - 12);
+      drawCheckBadge(ctx, Boolean(doc?.checked), cellX, cellY, cellW, cellH);
+    }
+
+    ctx.fillStyle = '#061534';
+    ctx.font = '800 16px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(
+      `${rec.ratingPercent.toFixed(1)}%`,
+      tableX + lguColW + indAreaW + ratingColW / 2,
+      ry + innerH / 2 + 5
+    );
+    ctx.textAlign = 'left';
+  });
+
+  const link = document.createElement('a');
+  link.download = `${normalizeKey(provinceName).replace(/\s+/g, '-')}-ia-summary.png`;
+  link.href = canvas.toDataURL('image/png');
+  link.click();
+}
+
 export default function Page() {
   const [records, setRecords] = useState<IaRecord[]>([]);
   const [isLoadingSheet, setIsLoadingSheet] = useState(true);
@@ -530,6 +930,21 @@ export default function Page() {
     submissionFilter,
   ]);
 
+  const targetExportProvince = useMemo(() => {
+    if (selectedProvince !== 'All') return selectedProvince;
+    if (selectedRecord?.province) return selectedRecord.province;
+    return 'Agusan del Norte';
+  }, [selectedProvince, selectedRecord]);
+
+  const targetProvinceRecords = useMemo(
+    () =>
+      records.filter(
+        (r) =>
+          normalizeKey(r.province) === normalizeKey(targetExportProvince)
+      ),
+    [records, targetExportProvince]
+  );
+
   const stats = useMemo(() => {
     const totalLgus = filteredRecords.length;
     const submittedCount = filteredRecords.filter((r) => r.hasSubmission).length;
@@ -590,14 +1005,41 @@ export default function Page() {
             )}
           </div>
 
-          <button
-            type="button"
-            onClick={() => loadIaSheet(false)}
-            disabled={isLoadingSheet}
-            className="rounded-xl bg-[#061534] hover:bg-[#0d2558] disabled:opacity-60 text-white px-4 py-2 text-xs font-bold transition cursor-pointer"
-          >
-            {isLoadingSheet ? 'Syncing Sheet...' : 'Sync Sheet'}
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            {selectedRecord && (
+              <button
+                type="button"
+                onClick={() => exportSingleIaLguPng(selectedRecord)}
+                className="rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-900 px-3.5 py-2 text-xs font-bold transition cursor-pointer"
+              >
+                Export LGU PNG ({selectedRecord.lgu})
+              </button>
+            )}
+
+            {targetProvinceRecords.length > 0 && (
+              <button
+                type="button"
+                onClick={() =>
+                  exportProvinceIaSummaryPng(
+                    targetExportProvince,
+                    targetProvinceRecords
+                  )
+                }
+                className="rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-950 px-3.5 py-2 text-xs font-bold transition cursor-pointer"
+              >
+                Export Province PNG ({targetExportProvince})
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={() => loadIaSheet(false)}
+              disabled={isLoadingSheet}
+              className="rounded-xl bg-[#061534] hover:bg-[#0d2558] disabled:opacity-60 text-white px-4 py-2 text-xs font-bold transition cursor-pointer"
+            >
+              {isLoadingSheet ? 'Syncing Sheet...' : 'Sync Sheet'}
+            </button>
+          </div>
         </div>
 
         <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
