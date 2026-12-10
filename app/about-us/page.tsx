@@ -126,10 +126,7 @@ export default function Page() {
                 </div>
               </div>
 
-              <div className="mt-7 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-4 text-xs text-slate-500">
-                <span className="font-semibold text-[#061534]">
-                  JOJO A. SERENADO • LGOO VI, PDMU Head
-                </span>
+              <div className="mt-7 flex flex-wrap items-center justify-end gap-2 border-t border-slate-100 pt-4 text-xs text-slate-500">
                 <span>DILG Region XIII (Caraga)</span>
               </div>
             </div>
