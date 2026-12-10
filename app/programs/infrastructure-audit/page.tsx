@@ -66,6 +66,23 @@ function matchKnownProvince(raw: string): string | null {
   return null;
 }
 
+function isProvinceSummaryRowName(raw: string): boolean {
+  const k = normalizeKey(cleanCellText(raw));
+  return (
+    k === 'agusan del norte' ||
+    k === 'agusan del sur' ||
+    k === 'surigao del norte' ||
+    k === 'surigao del sur' ||
+    k === 'dinagat islands' ||
+    k === 'province of dinagat islands' ||
+    k === 'adn' ||
+    k === 'ads' ||
+    k === 'sdn' ||
+    k === 'sds' ||
+    k === 'pdi'
+  );
+}
+
 function toProperProvinceName(raw: string): string {
   const cleaned = cleanCellText(raw);
   return matchKnownProvince(cleaned) || cleaned;
@@ -152,15 +169,6 @@ function isCheckedCell(raw: string): boolean {
     v === 'convened' ||
     v === 'active'
   );
-}
-
-function parsePercentValue(raw: string): number | null {
-  if (!raw) return null;
-  const trimmed = raw.trim();
-  if (!trimmed.includes('%')) return null;
-  const num = parseFloat(trimmed.replace('%', '').trim());
-  if (!Number.isFinite(num)) return null;
-  return Math.max(0, Math.min(100, Number(num.toFixed(2))));
 }
 
 function isChecklistHeaderCell(normHeader: string): boolean {
@@ -274,7 +282,6 @@ function mapCsvToIaRecords(csvText: string): IaRecord[] {
 
   const headerRow = rows[checklistHeaderRowIndex] || [];
 
-  // Find the exact "Form 2B" column index so checklist items stop at Form 2B
   let form2bColIndex = -1;
   for (let col = 0; col < headerRow.length; col++) {
     const hKey = normalizeKey(cleanCellText(headerRow[col] || ''));
@@ -346,28 +353,30 @@ function mapCsvToIaRecords(csvText: string): IaRecord[] {
       continue;
     }
 
+    // Province summary/count rows (e.g., "AGUSAN DEL NORTE" with count numbers) are not LGUs
+    if (isProvinceSummaryRowName(nameCell)) {
+      const matchedProv = matchKnownProvince(nameCell);
+      if (matchedProv) {
+        currentProvince = matchedProv;
+      }
+      continue;
+    }
+
     const otherCellsText = row
       .filter((_, idx) => idx !== lguColIndex)
       .join('')
       .trim();
 
-    const knownProvMatch = matchKnownProvince(nameCell);
-    const isProvinceHeader =
-      Boolean(knownProvMatch && otherCellsText.length === 0) ||
-      (nameCell === nameCell.toUpperCase() &&
-        !lowerName.includes('plgu') &&
-        !lowerName.includes('city') &&
-        !lowerName.includes('municipality') &&
-        otherCellsText.length === 0);
+    const isAllCapsSectionHeader =
+      nameCell === nameCell.toUpperCase() &&
+      !lowerName.includes('plgu') &&
+      !lowerName.includes('city') &&
+      !lowerName.includes('municipality') &&
+      otherCellsText.length === 0;
 
-    if (isProvinceHeader) {
-      currentProvince = knownProvMatch || toProperProvinceName(nameCell);
+    if (isAllCapsSectionHeader) {
+      currentProvince = toProperProvinceName(nameCell);
       continue;
-    }
-
-    const inferredFromName = matchKnownProvince(nameCell);
-    if (inferredFromName) {
-      currentProvince = inferredFromName;
     }
 
     const docStatuses: Array<{
