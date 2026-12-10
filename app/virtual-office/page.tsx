@@ -10,21 +10,21 @@ export default function VirtualOfficePage() {
         <div className="mb-2.5 flex items-center justify-between gap-4">
           <Link
             href="/"
-            className="text-xs font-bold text-[#061534] hover:underline"
+            className="shrink-0 text-xs font-bold text-[#061534] hover:underline"
           >
             ← Back to Home
           </Link>
-          <span className="text-xs font-semibold text-slate-600">
+          <span className="shrink-0 text-xs font-semibold text-slate-600">
             PDMU Virtual Office 3D
           </span>
         </div>
 
-        <div className="w-full h-[calc(100vh-105px)] min-h-[780px] flex-1 rounded-2xl overflow-hidden border border-slate-200 bg-white shadow-sm">
+        <div className="w-full min-h-[920px] h-[calc(100vh-88px)] flex-1 rounded-2xl overflow-hidden border border-slate-200 bg-white shadow-sm">
           <iframe
             src="/virtual-office/index.html"
             title="PDMU Virtual Office 3D"
             allow="fullscreen; camera; microphone"
-            className="w-full h-full border-0"
+            className="w-full h-full min-h-[920px] border-0"
           />
         </div>
       </div>
