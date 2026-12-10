@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import PortalPageShell from '@/components/PortalPageShell';
 
 const IA_CSV_URL =
-  'https://docs.google.com/spreadsheets/d/e/2PACX-1vRD6woq0SMHGdgLGRbRbOdqf9xX1k4cfF8KVuMFIEwtPNK3PW01zY4hzmA2zt0s5rU_TS1UZgOzB9SW/pub?gid=0&single=true&output=csv';
+  'https://docs.google.com/spreadsheets/d/e/2PACX-1vSzbruwwYkkUFJ8SYzgehDZ38wqQ9-x8oXFyrmbBWQCMcAUuOznV6P8fuUOt5rFAQ/pub?output=csv';
 
 const PAGE_SIZE = 15;
 
@@ -684,7 +684,8 @@ async function exportProvinceIaSummaryPng(
   ctx.fillText('LGU / CITY / MUNICIPALITY', tableX + 18, tableTop + 40);
 
   for (let i = 0; i < indicatorCount; i++) {
-    const rawLabel = provinceRecords[0]?.docStatuses[i]?.label || `Item ${i + 1}`;
+    const rawLabel =
+      provinceRecords[0]?.docStatuses[i]?.label || `Item ${i + 1}`;
     const shortLabel = rawLabel.length > 10 ? `Item ${i + 1}` : rawLabel;
     const cx = tableX + lguColW + i * indColW;
     ctx.textAlign = 'center';
