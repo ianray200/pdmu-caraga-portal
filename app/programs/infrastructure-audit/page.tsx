@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import PortalPageShell from '@/components/PortalPageShell';
 
 const IA_CSV_URL =
-  'https://docs.google.com/spreadsheets/d/e/2PACX-1vSzbruwwYkkUFJ8SYzgehDZ38wqQ9-x8oXFyrmbBWQCMcAUuOznV6P8fuUOt5rFAQ/pub?output=csv';
+  'https://docs.google.com/spreadsheets/d/e/2PACX-1vSzbruwwYkkUFJ8SYzgehDZ38wqQ9-x8oXFyrmbBWQCMcAUuOznV6P8fuUOt5rFAQ/pub?gid=1303941226&single=true&output=csv';
 
 const PAGE_SIZE = 15;
 
@@ -991,7 +991,7 @@ export default function Page() {
               Source: {dataSourceLabel}
             </span>
             <span className="text-xs text-slate-500">
-              Infrastructure Audit Tracker
+              Infra Audit Forms Tracker
             </span>
             {lastSyncedAt && (
               <span className="text-xs text-slate-500">
