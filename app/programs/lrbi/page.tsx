@@ -424,7 +424,7 @@ export default function Page() {
   const [selectedRowIndex, setSelectedRowIndex] = useState<number>(0);
   const [currentPage, setCurrentPage] = useState(1);
   const [showAllDetailFields, setShowAllDetailFields] = useState(false);
-  const [copiedAi, setCopiedAi] = useState(false);
+  const [copiedSummary, setCopiedSummary] = useState(false);
 
   const loadLrbiData = useCallback(async (silent = false) => {
     if (!silent) setIsLoading(true);
@@ -598,7 +598,7 @@ export default function Page() {
       });
   }, [activeRecord, headers, showAllDetailFields]);
 
-  const aiSummaryText = useMemo(() => {
+  const executiveSummaryText = useMemo(() => {
     const scopeLabel =
       selectedMunicipality !== 'All'
         ? `${selectedMunicipality} (${selectedProvince !== 'All' ? selectedProvince : 'Caraga'})`
@@ -621,13 +621,13 @@ export default function Page() {
     ].join('\n');
   }, [selectedProvince, selectedMunicipality, filteredRecords.length, totals]);
 
-  const handleCopyAiSummary = async () => {
+  const handleCopySummary = async () => {
     try {
-      await navigator.clipboard.writeText(aiSummaryText);
-      setCopiedAi(true);
-      setTimeout(() => setCopiedAi(false), 2000);
+      await navigator.clipboard.writeText(executiveSummaryText);
+      setCopiedSummary(true);
+      setTimeout(() => setCopiedSummary(false), 2000);
     } catch {
-      setCopiedAi(false);
+      setCopiedSummary(false);
     }
   };
 
@@ -690,10 +690,9 @@ export default function Page() {
     <PortalPageShell
       badge="DILG Programs & Initiatives"
       title="LRBI"
-      subtitle="Local Roads & Bridges Inventory (LRBI) — RBIS Action Plan submission, road inventory accomplishment, AI brief, and export."
+      subtitle="Local Roads & Bridges Inventory (LRBI) — RBIS Action Plan submission, road inventory accomplishment, executive summary, and export."
     >
       <div className="mx-auto w-full max-w-[1600px] space-y-6">
-        {/* Top Status, AI Export & Sync Bar */}
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-3.5 shadow-sm">
           <div className="flex flex-wrap items-center gap-2.5">
             <span
@@ -748,7 +747,6 @@ export default function Page() {
           </div>
         </div>
 
-        {/* Summary of RBIS Action Plan Submission + AI Brief Card */}
         <section className="grid grid-cols-1 gap-6 xl:grid-cols-12">
           <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm xl:col-span-7">
             <div className="border-b border-slate-200 bg-[#061534] px-6 py-4 text-white">
@@ -800,7 +798,6 @@ export default function Page() {
             </div>
           </div>
 
-          {/* Right: RBIS Training Note + AI Summary Generator */}
           <div className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-6 shadow-sm xl:col-span-5">
             <div className="space-y-4">
               <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-4">
@@ -824,25 +821,24 @@ export default function Page() {
               <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
                 <div className="flex items-center justify-between gap-2">
                   <span className="inline-flex items-center rounded-md bg-[#061534] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-300">
-                    AI Executive Summary
+                    Executive Summary
                   </span>
                   <button
                     type="button"
-                    onClick={handleCopyAiSummary}
+                    onClick={handleCopySummary}
                     className="cursor-pointer rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-bold text-slate-700 transition hover:bg-slate-100"
                   >
-                    {copiedAi ? 'Copied!' : 'Copy AI Brief'}
+                    {copiedSummary ? 'Copied!' : 'Copy Summary'}
                   </button>
                 </div>
                 <pre className="mt-2.5 whitespace-pre-wrap font-sans text-xs leading-relaxed text-slate-700">
-                  {aiSummaryText}
+                  {executiveSummaryText}
                 </pre>
               </div>
             </div>
           </div>
         </section>
 
-        {/* Consolidated Accomplishment Report on Road Inventory Updating (ADN & Butuan City) */}
         <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-6 py-4">
             <div>
@@ -914,7 +910,6 @@ export default function Page() {
           </div>
         </section>
 
-        {/* KPI Cards from Live Sheet */}
         <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
             <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
@@ -977,7 +972,6 @@ export default function Page() {
           </div>
         </section>
 
-        {/* Search & Province / Municipality Filter Controls */}
         <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
           <div className="grid grid-cols-1 gap-4 md:grid-cols-12 md:items-end">
             <div className="md:col-span-5">
@@ -1057,7 +1051,6 @@ export default function Page() {
           </div>
         </section>
 
-        {/* Data Table + Row Inspector */}
         <section className="grid grid-cols-1 gap-6 xl:grid-cols-12">
           <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm xl:col-span-8">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-6 py-4">
