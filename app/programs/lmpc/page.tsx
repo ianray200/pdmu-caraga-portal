@@ -38,12 +38,18 @@ function cleanCellText(raw: string): string {
   return raw.replace(/\s+/g, ' ').trim();
 }
 
-function toProperProvinceName(raw: string): string {
+function matchKnownProvince(raw: string): string | null {
   const cleaned = cleanCellText(raw);
+  if (!cleaned) return null;
   const matched = KNOWN_PROVINCES.find(
     (p) => normalizeKey(p) === normalizeKey(cleaned)
   );
-  return matched || cleaned;
+  return matched || null;
+}
+
+function toProperProvinceName(raw: string): string {
+  const cleaned = cleanCellText(raw);
+  return matchKnownProvince(cleaned) || cleaned;
 }
 
 function parseCsvRows(csvText: string): string[][] {
@@ -138,6 +144,31 @@ function parsePercentValue(raw: string): number | null {
   return Math.max(0, Math.min(100, Number(num.toFixed(2))));
 }
 
+function looksLikeNonLguText(text: string): boolean {
+  const lower = text.toLowerCase().trim();
+  if (!lower) return true;
+  if (/^\d+(\.\d+)?%?$/.test(lower)) return true;
+  if (
+    lower === 'true' ||
+    lower === 'false' ||
+    lower === 'yes' ||
+    lower === 'no' ||
+    lower === 'checked' ||
+    lower === 'unchecked' ||
+    lower === 'lacking' ||
+    lower === 'complete' ||
+    lower === 'completed' ||
+    lower.startsWith('total') ||
+    lower.startsWith('grand total') ||
+    lower.startsWith('summary') ||
+    lower.startsWith('legend') ||
+    lower.startsWith('note')
+  ) {
+    return true;
+  }
+  return false;
+}
+
 function mapCsvToLmpcRecords(csvText: string): LmpcRecord[] {
   const rows = parseCsvRows(csvText);
   if (rows.length < 2) return [];
@@ -147,7 +178,7 @@ function mapCsvToLmpcRecords(csvText: string): LmpcRecord[] {
   let provinceColIndex = -1;
   let ratingColIndex = -1;
 
-  for (let i = 0; i < Math.min(rows.length, 15); i++) {
+  for (let i = 0; i < Math.min(rows.length, 20); i++) {
     const norm = rows[i].map((c) => normalizeKey(c));
 
     const foundProv = norm.findIndex(
@@ -156,6 +187,7 @@ function mapCsvToLmpcRecords(csvText: string): LmpcRecord[] {
     const foundLgu = norm.findIndex(
       (c) =>
         c.includes('province city') ||
+        c.includes('city municipality') ||
         c.includes('municipality') ||
         c.includes('lgu') ||
         c === 'city' ||
@@ -234,28 +266,30 @@ function mapCsvToLmpcRecords(csvText: string): LmpcRecord[] {
       }
     }
 
-    const nameCell = cleanCellText(row[lguColIndex] || '');
-    if (!nameCell) continue;
-
-    const lowerName = nameCell.toLowerCase();
-    if (
-      lowerName.startsWith('total') ||
-      lowerName.startsWith('grand total') ||
-      lowerName.startsWith('summary') ||
-      lowerName.startsWith('legend')
-    ) {
-      continue;
+    let nameCell = cleanCellText(row[lguColIndex] || '');
+    if (!nameCell || looksLikeNonLguText(nameCell)) {
+      const fallbackText = row.find(
+        (c, idx) =>
+          idx !== provinceColIndex &&
+          idx !== ratingColIndex &&
+          !looksLikeNonLguText(cleanCellText(c))
+      );
+      if (fallbackText) {
+        nameCell = cleanCellText(fallbackText);
+      }
     }
 
+    if (!nameCell || looksLikeNonLguText(nameCell)) continue;
+
+    const lowerName = nameCell.toLowerCase();
     const otherCellsText = row
       .filter((_, idx) => idx !== lguColIndex)
       .join('')
       .trim();
 
+    const knownProvMatch = matchKnownProvince(nameCell);
     const isProvinceHeader =
-      KNOWN_PROVINCES.some(
-        (p) => normalizeKey(p) === normalizeKey(nameCell)
-      ) ||
+      Boolean(knownProvMatch) ||
       (nameCell === nameCell.toUpperCase() &&
         !lowerName.includes('plgu') &&
         !lowerName.includes('city') &&
@@ -263,7 +297,7 @@ function mapCsvToLmpcRecords(csvText: string): LmpcRecord[] {
         otherCellsText.length === 0);
 
     if (isProvinceHeader) {
-      currentProvince = toProperProvinceName(nameCell);
+      currentProvince = knownProvMatch || toProperProvinceName(nameCell);
       continue;
     }
 
@@ -410,10 +444,12 @@ export default function Page() {
   }, [loadLmpcSheet]);
 
   const provinces = useMemo(() => {
-    const unique = Array.from(new Set(records.map((r) => r.province))).filter(
-      Boolean
-    );
-    return ['All', ...unique];
+    const fromRecords = Array.from(
+      new Set(records.map((r) => r.province))
+    ).filter(Boolean);
+    const merged =
+      fromRecords.length > 0 ? fromRecords : KNOWN_PROVINCES;
+    return ['All', ...merged];
   }, [records]);
 
   const municipalities = useMemo(() => {
