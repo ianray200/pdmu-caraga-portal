@@ -3,10 +3,12 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import PortalPageShell from '@/components/PortalPageShell';
 
-const AUDIT_CSV_URL =
-  'https://docs.google.com/spreadsheets/d/e/2PACX-1vSzbruwwYkkUFJ8SYzgehDZ38wqQ9-x8oXFymrbBWQCMcAUuOznV6P8fuUOt5rFAQ/pub?gid=1303941226&single=true&output=csv';
+const IA_CSV_URL =
+  'https://docs.google.com/spreadsheets/d/e/2PACX-1vRD6woq0SMHGdgLGRbRbOdqf9xX1k4cfF8KVuMFIEwtPNK3PW01zY4hzmA2zt0s5rU_TS1UZgOzB9SW/pub?gid=0&single=true&output=csv';
 
-interface LguChecklistRecord {
+const PAGE_SIZE = 15;
+
+interface IaRecord {
   id: string;
   province: string;
   lgu: string;
@@ -18,6 +20,7 @@ interface LguChecklistRecord {
   docStatuses: Array<{
     label: string;
     checked: boolean;
+    rawValue?: string;
   }>;
 }
 
@@ -29,33 +32,31 @@ const KNOWN_PROVINCES = [
   'Dinagat Islands',
 ];
 
-const DEFAULT_DOC_LABELS = [
-  'Inventory of LGUs Infrastructure for Infra Audit',
-  'Executive Order (End of FY 2025 3rd Qtr)',
-  'Work Plan',
-  'Form 1',
-  'Form 2A',
-  'Form 2B',
-];
-
 function normalizeKey(value: string): string {
   return value.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 }
 
-function cleanHeaderLabel(raw: string, fallbackIndex: number): string {
-  const collapsed = raw.replace(/\s+/g, ' ').trim();
-  if (collapsed && !/^\d+$/.test(collapsed)) {
-    return collapsed;
-  }
-  return DEFAULT_DOC_LABELS[fallbackIndex] || `Document ${fallbackIndex + 1}`;
+function cleanCellText(raw: string): string {
+  return raw.replace(/\s+/g, ' ').trim();
+}
+
+function matchKnownProvince(raw: string): string | null {
+  const cleaned = cleanCellText(raw);
+  if (!cleaned) return null;
+  const k = normalizeKey(cleaned);
+
+  if (k === 'adn' || k.includes('agusan del norte')) return 'Agusan del Norte';
+  if (k === 'ads' || k.includes('agusan del sur')) return 'Agusan del Sur';
+  if (k === 'sdn' || k.includes('surigao del norte')) return 'Surigao del Norte';
+  if (k === 'sds' || k.includes('surigao del sur')) return 'Surigao del Sur';
+  if (k === 'pdi' || k.includes('dinagat')) return 'Dinagat Islands';
+
+  return null;
 }
 
 function toProperProvinceName(raw: string): string {
-  const cleaned = raw.replace(/\s+/g, ' ').trim();
-  const matched = KNOWN_PROVINCES.find(
-    (p) => normalizeKey(p) === normalizeKey(cleaned)
-  );
-  return matched || cleaned;
+  const cleaned = cleanCellText(raw);
+  return matchKnownProvince(cleaned) || cleaned;
 }
 
 function parseCsvRows(csvText: string): string[][] {
@@ -108,17 +109,36 @@ function parseCsvRows(csvText: string): string[][] {
 
 function isCheckedCell(raw: string): boolean {
   const v = raw.trim().toLowerCase();
+  if (!v) return false;
+  if (
+    v === 'false' ||
+    v === 'no' ||
+    v === 'n' ||
+    v === '0' ||
+    v === '☐' ||
+    v === 'unchecked' ||
+    v === 'none' ||
+    v === 'n/a' ||
+    v === 'na' ||
+    v === '-'
+  ) {
+    return false;
+  }
   return (
+    v === '1' ||
     v === 'true' ||
     v === 'yes' ||
     v === 'y' ||
-    v === '1' ||
     v === '✓' ||
     v === '✔' ||
     v === '☑' ||
     v === 'checked' ||
     v === 'submitted' ||
-    v === 'complied'
+    v === 'complied' ||
+    v === 'completed' ||
+    v === 'organized' ||
+    v === 'convened' ||
+    v === 'active'
   );
 }
 
@@ -131,134 +151,157 @@ function parsePercentValue(raw: string): number | null {
   return Math.max(0, Math.min(100, Number(num.toFixed(2))));
 }
 
-function mapCsvToLguRecords(csvText: string): LguChecklistRecord[] {
+function mapCsvToIaRecords(csvText: string): IaRecord[] {
   const rows = parseCsvRows(csvText);
   if (rows.length < 2) return [];
 
-  let docHeaderRowIndex = -1;
-  let docStartCol = -1;
-  let docEndCol = -1;
+  let headerRowIndex = -1;
+  let lguColIndex = -1;
+  let provinceColIndex = -1;
   let ratingColIndex = -1;
 
-  for (let i = 0; i < Math.min(rows.length, 12); i++) {
-    const row = rows[i];
-    const norm = row.map((c) => normalizeKey(c));
-
-    const invIdx = norm.findIndex((c) => c.includes('inventory'));
-    const eoIdx = norm.findIndex((c) => c.includes('executive order'));
-    const wpIdx = norm.findIndex((c) => c.includes('work plan'));
-    const f1Idx = norm.findIndex((c) => c.includes('form 1'));
-
-    const candidateStart = [invIdx, eoIdx, wpIdx, f1Idx].filter(
-      (idx) => idx !== -1
-    );
-
-    if (candidateStart.length > 0) {
-      docHeaderRowIndex = i;
-      docStartCol = Math.min(...candidateStart);
-
-      const ratingIdx = norm.findIndex(
-        (c, idx) =>
-          idx > docStartCol &&
-          (c.includes('rating') || c.includes('percent') || c === '%')
-      );
-      if (ratingIdx !== -1) {
-        ratingColIndex = ratingIdx;
-        docEndCol = Math.min(ratingIdx, docStartCol + 6);
-      } else {
-        docEndCol = Math.min(row.length, docStartCol + 6);
-      }
-      break;
-    }
-  }
-
-  let lguColIndex = -1;
-  for (let i = 0; i < Math.min(rows.length, 12); i++) {
+  for (let i = 0; i < Math.min(rows.length, 15); i++) {
     const norm = rows[i].map((c) => normalizeKey(c));
+
+    const foundProv = norm.findIndex(
+      (c) => c === 'province' || c.includes('province name')
+    );
     const foundLgu = norm.findIndex(
       (c) =>
         c.includes('province city') ||
+        c.includes('city municipality') ||
         c.includes('municipality') ||
         c.includes('lgu') ||
-        c === 'province' ||
-        c === 'city'
+        c === 'city' ||
+        c === 'lgu name'
     );
-    if (foundLgu !== -1) {
-      lguColIndex = foundLgu;
-      if (ratingColIndex === -1) {
-        const foundRating = norm.findIndex(
-          (c) => c.includes('rating') || c.includes('percent') || c === '%'
-        );
-        if (foundRating !== -1) ratingColIndex = foundRating;
-      }
-      if (docHeaderRowIndex === -1) {
-        docHeaderRowIndex = i;
-        docStartCol = foundLgu + 1;
-        docEndCol =
-          ratingColIndex > docStartCol
-            ? Math.min(ratingColIndex, docStartCol + 6)
-            : Math.min(rows[i].length, docStartCol + 6);
-      }
+    const foundRating = norm.findIndex(
+      (c) => c.includes('rating') || c.includes('percent') || c === '%'
+    );
+
+    if (foundLgu !== -1 || foundProv !== -1) {
+      headerRowIndex = i;
+      provinceColIndex = foundProv;
+      lguColIndex = foundLgu !== -1 ? foundLgu : foundProv;
+      if (foundRating !== -1) ratingColIndex = foundRating;
       break;
     }
   }
 
-  if (docHeaderRowIndex === -1) {
-    docHeaderRowIndex = 0;
-    lguColIndex = 0;
-    docStartCol = 1;
-    docEndCol = Math.min(rows[0].length, 7);
+  if (headerRowIndex === -1) {
+    headerRowIndex = 0;
+    lguColIndex = rows[0].findIndex((c) => c.trim().length > 0);
+    if (lguColIndex === -1) lguColIndex = 0;
   }
 
-  if (lguColIndex === -1) {
-    lguColIndex = Math.max(0, docStartCol - 1);
+  const headerRow = rows[headerRowIndex] || [];
+
+  const candidateCols: number[] = [];
+  const startScan = lguColIndex + 1;
+  const endScan = ratingColIndex > startScan ? ratingColIndex : headerRow.length;
+
+  for (let col = startScan; col < endScan; col++) {
+    if (col === provinceColIndex) continue;
+    const h = cleanCellText(headerRow[col] || '');
+    const hKey = normalizeKey(h);
+    if (
+      hKey === 'remarks' ||
+      hKey === 'notes' ||
+      hKey === 'date' ||
+      hKey === 'timestamp'
+    ) {
+      continue;
+    }
+    candidateCols.push(col);
   }
 
-  const headerRow = rows[docHeaderRowIndex] || [];
-  const docLabels: string[] = [];
-  for (let col = docStartCol; col < docEndCol; col++) {
-    const idx = col - docStartCol;
-    docLabels.push(cleanHeaderLabel(headerRow[col] || '', idx));
+  if (candidateCols.length === 0) {
+    for (let col = 0; col < headerRow.length; col++) {
+      if (
+        col !== lguColIndex &&
+        col !== provinceColIndex &&
+        col !== ratingColIndex
+      ) {
+        candidateCols.push(col);
+      }
+    }
   }
 
-  let currentProvince = 'Caraga Region';
-  const results: LguChecklistRecord[] = [];
+  const itemLabels = candidateCols.map((col, idx) => {
+    const cleaned = cleanCellText(headerRow[col] || '');
+    return cleaned && !/^\d+$/.test(cleaned)
+      ? cleaned
+      : `Audit Requirement ${idx + 1}`;
+  });
 
-  for (let r = docHeaderRowIndex + 1; r < rows.length; r++) {
+  let currentProvince = 'Agusan del Norte';
+  const results: IaRecord[] = [];
+
+  for (let r = headerRowIndex + 1; r < rows.length; r++) {
     const row = rows[r];
-    const nameCell = (row[lguColIndex] || '').replace(/\s+/g, ' ').trim();
+
+    if (provinceColIndex !== -1 && provinceColIndex !== lguColIndex) {
+      const provVal = cleanCellText(row[provinceColIndex] || '');
+      if (provVal) {
+        currentProvince = toProperProvinceName(provVal);
+      }
+    }
+
+    const nameCell = cleanCellText(row[lguColIndex] || '');
     if (!nameCell) continue;
+
+    const lowerName = nameCell.toLowerCase();
+    if (
+      lowerName.startsWith('total') ||
+      lowerName.startsWith('grand total') ||
+      lowerName.startsWith('summary') ||
+      lowerName.startsWith('legend') ||
+      lowerName === 'average' ||
+      lowerName === 'avg'
+    ) {
+      continue;
+    }
 
     const otherCellsText = row
       .filter((_, idx) => idx !== lguColIndex)
       .join('')
       .trim();
 
+    const knownProvMatch = matchKnownProvince(nameCell);
     const isProvinceHeader =
-      KNOWN_PROVINCES.some(
-        (p) => normalizeKey(p) === normalizeKey(nameCell)
-      ) ||
+      Boolean(knownProvMatch && otherCellsText.length === 0) ||
       (nameCell === nameCell.toUpperCase() &&
-        !nameCell.toLowerCase().includes('plgu') &&
-        !nameCell.toLowerCase().includes('city') &&
+        !lowerName.includes('plgu') &&
+        !lowerName.includes('city') &&
+        !lowerName.includes('municipality') &&
         otherCellsText.length === 0);
 
     if (isProvinceHeader) {
-      currentProvince = toProperProvinceName(nameCell);
+      currentProvince = knownProvMatch || toProperProvinceName(nameCell);
       continue;
     }
 
-    const docStatuses: Array<{ label: string; checked: boolean }> = [];
+    const inferredFromName = matchKnownProvince(nameCell);
+    if (inferredFromName) {
+      currentProvince = inferredFromName;
+    }
+
+    const docStatuses: Array<{
+      label: string;
+      checked: boolean;
+      rawValue?: string;
+    }> = [];
     let checkedCount = 0;
 
-    for (let col = docStartCol; col < docEndCol; col++) {
-      const idx = col - docStartCol;
-      const cellVal = row[col] || '';
+    for (let i = 0; i < candidateCols.length; i++) {
+      const col = candidateCols[i];
+      const cellVal = cleanCellText(row[col] || '');
       const checked = isCheckedCell(cellVal);
       if (checked) checkedCount++;
       docStatuses.push({
-        label: docLabels[idx] || DEFAULT_DOC_LABELS[idx] || `Item ${idx + 1}`,
+        label: itemLabels[i] || `Audit Requirement ${i + 1}`,
         checked,
+        rawValue: cellVal || undefined,
       });
     }
 
@@ -269,7 +312,8 @@ function mapCsvToLguRecords(csvText: string): LguChecklistRecord[] {
       ratingColIndex >= 0 ? parsePercentValue(row[ratingColIndex] || '') : null;
 
     if (parsedRating === null) {
-      for (let col = docEndCol; col < row.length; col++) {
+      for (let col = 0; col < row.length; col++) {
+        if (col === lguColIndex || col === provinceColIndex) continue;
         const pct = parsePercentValue(row[col] || '');
         if (pct !== null) {
           parsedRating = pct;
@@ -302,7 +346,7 @@ function mapCsvToLguRecords(csvText: string): LguChecklistRecord[] {
 }
 
 export default function Page() {
-  const [records, setRecords] = useState<LguChecklistRecord[]>([]);
+  const [records, setRecords] = useState<IaRecord[]>([]);
   const [isLoadingSheet, setIsLoadingSheet] = useState(true);
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
   const [dataSourceLabel, setDataSourceLabel] = useState<
@@ -316,17 +360,17 @@ export default function Page() {
   const [submissionFilter, setSubmissionFilter] = useState<
     'All' | 'Submitted' | 'With Lacking' | 'No Submission'
   >('All');
-  const [selectedRecord, setSelectedRecord] =
-    useState<LguChecklistRecord | null>(null);
+  const [selectedRecord, setSelectedRecord] = useState<IaRecord | null>(null);
+  const [currentPage, setCurrentPage] = useState(1);
 
-  const loadAuditSheet = useCallback(async (silent = false) => {
+  const loadIaSheet = useCallback(async (silent = false) => {
     if (!silent) {
       setIsLoadingSheet(true);
     }
     setSheetNotice(null);
     try {
       const cacheBust = `&_t=${Date.now()}&r=${Math.random().toString(36).slice(2, 8)}`;
-      const response = await fetch(`${AUDIT_CSV_URL}${cacheBust}`, {
+      const response = await fetch(`${IA_CSV_URL}${cacheBust}`, {
         cache: 'no-store',
         headers: {
           'Cache-Control': 'no-cache, no-store, must-revalidate',
@@ -337,7 +381,7 @@ export default function Page() {
         throw new Error(`HTTP ${response.status}`);
       }
       const csvText = await response.text();
-      const mapped = mapCsvToLguRecords(csvText);
+      const mapped = mapCsvToIaRecords(csvText);
       setLastSyncedAt(new Date().toLocaleTimeString());
 
       if (mapped.length > 0) {
@@ -356,7 +400,7 @@ export default function Page() {
         setRecords([]);
         setDataSourceLabel('No Data');
         setSelectedRecord(null);
-        setSheetNotice('No LGU rows found in the published CSV.');
+        setSheetNotice('No LGU rows found in the published Infrastructure Audit CSV.');
       }
     } catch {
       setRecords([]);
@@ -370,13 +414,12 @@ export default function Page() {
     }
   }, []);
 
-  // Fetch fresh sheet data immediately on page load / refresh and when tab becomes visible
   useEffect(() => {
-    loadAuditSheet(false);
+    loadIaSheet(false);
 
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'visible') {
-        loadAuditSheet(true);
+        loadIaSheet(true);
       }
     };
 
@@ -384,13 +427,14 @@ export default function Page() {
     return () => {
       document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
-  }, [loadAuditSheet]);
+  }, [loadIaSheet]);
 
   const provinces = useMemo(() => {
-    const unique = Array.from(new Set(records.map((r) => r.province))).filter(
-      Boolean
-    );
-    return ['All', ...unique];
+    const fromRecords = Array.from(
+      new Set(records.map((r) => r.province))
+    ).filter(Boolean);
+    const merged = Array.from(new Set([...fromRecords, ...KNOWN_PROVINCES]));
+    return ['All', ...merged];
   }, [records]);
 
   const municipalities = useMemo(() => {
@@ -442,6 +486,24 @@ export default function Page() {
   ]);
 
   useEffect(() => {
+    setCurrentPage(1);
+  }, [
+    searchQuery,
+    selectedProvince,
+    selectedMunicipality,
+    submissionFilter,
+    records.length,
+  ]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredRecords.length / PAGE_SIZE));
+  const safePage = Math.min(currentPage, totalPages);
+  const startIndex = (safePage - 1) * PAGE_SIZE;
+  const paginatedRecords = useMemo(
+    () => filteredRecords.slice(startIndex, startIndex + PAGE_SIZE),
+    [filteredRecords, startIndex]
+  );
+
+  useEffect(() => {
     if (filteredRecords.length === 0) {
       setSelectedRecord(null);
       return;
@@ -457,10 +519,11 @@ export default function Page() {
       ) {
         return prev;
       }
-      return filteredRecords[0];
+      return paginatedRecords[0] || filteredRecords[0];
     });
   }, [
     filteredRecords,
+    paginatedRecords,
     selectedMunicipality,
     selectedProvince,
     searchQuery,
@@ -497,8 +560,8 @@ export default function Page() {
   return (
     <PortalPageShell
       badge="DILG Programs & Initiatives"
-      title="Infrastructure Audit"
-      subtitle="LGU checklist compliance, lacking submissions, and audit ratings across Caraga Region."
+      title="INFRASTRUCTURE AUDIT"
+      subtitle="Infrastructure Audit compliance, lacking submissions, and LGU ratings across Caraga Region."
     >
       <div className="w-full max-w-[1600px] mx-auto space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-3.5 shadow-sm">
@@ -513,7 +576,7 @@ export default function Page() {
               Source: {dataSourceLabel}
             </span>
             <span className="text-xs text-slate-500">
-              Infra Audit Forms Tracker
+              Infrastructure Audit Tracker
             </span>
             {lastSyncedAt && (
               <span className="text-xs text-slate-500">
@@ -529,7 +592,7 @@ export default function Page() {
 
           <button
             type="button"
-            onClick={() => loadAuditSheet(false)}
+            onClick={() => loadIaSheet(false)}
             disabled={isLoadingSheet}
             className="rounded-xl bg-[#061534] hover:bg-[#0d2558] disabled:opacity-60 text-white px-4 py-2 text-xs font-bold transition cursor-pointer"
           >
@@ -610,13 +673,13 @@ export default function Page() {
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-12 xl:items-end">
             <div className="xl:col-span-4">
               <label
-                htmlFor="audit-search"
+                htmlFor="ia-search"
                 className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5"
               >
                 Search LGU or Province
               </label>
               <input
-                id="audit-search"
+                id="ia-search"
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
@@ -627,13 +690,13 @@ export default function Page() {
 
             <div className="xl:col-span-3">
               <label
-                htmlFor="audit-province"
+                htmlFor="ia-province"
                 className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5"
               >
                 Province
               </label>
               <select
-                id="audit-province"
+                id="ia-province"
                 value={selectedProvince}
                 onChange={(e) => {
                   setSelectedProvince(e.target.value);
@@ -651,13 +714,13 @@ export default function Page() {
 
             <div className="xl:col-span-3">
               <label
-                htmlFor="audit-municipality"
+                htmlFor="ia-municipality"
                 className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5"
               >
                 Municipality / City
               </label>
               <select
-                id="audit-municipality"
+                id="ia-municipality"
                 value={selectedMunicipality}
                 onChange={(e) => setSelectedMunicipality(e.target.value)}
                 className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm font-medium text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#061534]"
@@ -698,6 +761,7 @@ export default function Page() {
                   setSelectedProvince('All');
                   setSelectedMunicipality('All');
                   setSubmissionFilter('All');
+                  setCurrentPage(1);
                 }}
                 className="shrink-0 rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 transition cursor-pointer"
               >
@@ -712,15 +776,16 @@ export default function Page() {
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-6 py-4">
               <div>
                 <h2 className="text-lg font-black text-[#061534]">
-                  LGU Submission &amp; Rating Tracker
+                  Infrastructure Audit Submission &amp; Rating Tracker
                 </h2>
                 <p className="text-xs text-slate-500">
-                  Showing {filteredRecords.length} of {records.length} LGUs from
-                  Google Sheet
+                  Showing {paginatedRecords.length} of {filteredRecords.length}{' '}
+                  filtered LGUs ({records.length} total) &bull; Page {safePage}{' '}
+                  of {totalPages}
                 </p>
               </div>
               <span className="rounded-full bg-[#061534]/10 px-3 py-1 text-[11px] font-bold text-[#061534]">
-                Auto-syncs on refresh &amp; filter
+                {PAGE_SIZE} per page
               </span>
             </div>
 
@@ -735,19 +800,19 @@ export default function Page() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 text-sm">
-                  {filteredRecords.length === 0 ? (
+                  {paginatedRecords.length === 0 ? (
                     <tr>
                       <td
                         colSpan={4}
                         className="py-10 px-4 text-center text-sm text-slate-500"
                       >
                         {isLoadingSheet
-                          ? 'Loading LGU records from Google Sheet...'
-                          : 'No LGU records match the selected filters.'}
+                          ? 'Loading Infrastructure Audit records from Google Sheet...'
+                          : 'No Infrastructure Audit records match the selected filters.'}
                       </td>
                     </tr>
                   ) : (
-                    filteredRecords.map((item) => {
+                    paginatedRecords.map((item) => {
                       const isSelected = selectedRecord?.id === item.id;
                       return (
                         <tr
@@ -814,11 +879,70 @@ export default function Page() {
                 </tbody>
               </table>
             </div>
+
+            {filteredRecords.length > 0 && (
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-slate-50 px-6 py-3.5">
+                <p className="text-xs font-medium text-slate-600">
+                  Showing{' '}
+                  <span className="font-bold text-slate-900">
+                    {startIndex + 1}
+                  </span>{' '}
+                  to{' '}
+                  <span className="font-bold text-slate-900">
+                    {Math.min(startIndex + PAGE_SIZE, filteredRecords.length)}
+                  </span>{' '}
+                  of{' '}
+                  <span className="font-bold text-slate-900">
+                    {filteredRecords.length}
+                  </span>{' '}
+                  entries
+                </p>
+
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                    disabled={safePage <= 1}
+                    className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer"
+                  >
+                    Previous
+                  </button>
+
+                  {Array.from({ length: totalPages }, (_, idx) => idx + 1).map(
+                    (pageNum) => (
+                      <button
+                        key={pageNum}
+                        type="button"
+                        onClick={() => setCurrentPage(pageNum)}
+                        className={`min-w-[34px] rounded-lg px-2.5 py-1.5 text-xs font-bold transition cursor-pointer ${
+                          pageNum === safePage
+                            ? 'bg-[#061534] text-white'
+                            : 'border border-slate-300 bg-white text-slate-700 hover:bg-slate-100'
+                        }`}
+                      >
+                        {pageNum}
+                      </button>
+                    )
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setCurrentPage((p) => Math.min(totalPages, p + 1))
+                    }
+                    disabled={safePage >= totalPages}
+                    className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer"
+                  >
+                    Next
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
 
           <div className="xl:col-span-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm self-start">
             <p className="text-[11px] font-bold uppercase tracking-wider text-amber-700">
-              LGU Checklist Breakdown
+              Audit Checklist Breakdown
             </p>
 
             {selectedRecord ? (
