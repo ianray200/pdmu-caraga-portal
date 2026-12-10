@@ -3,18 +3,34 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import PortalPageShell from '@/components/PortalPageShell';
 
-const LRBI_CSV_URL =
+const FALLBACK_LRBI_CSV_URL =
   'https://docs.google.com/spreadsheets/d/e/2PACX-1vSgi-qqDrdgHQWy7zhHMSaIupvX3M3JJW6f4lsy_c-Y73hQm8frROcBEtQyoJCDnw/pub?output=csv';
 
-const PAGE_SIZE = 15;
+// I-paste diri ang published CSV link sa matag province tab gikan sa "Publish to the web".
+const PROVINCE_CSV_URLS: Record<string, string> = {
+  'Agusan del Norte':
+    'https://docs.google.com/spreadsheets/d/e/2PACX-1vSgi-qqDrdgHQWy7zhHMSaIupvX3M3JJW6f4lsy_c-Y73hQm8frROcBEtQyoJCDnw/pub?output=csv',
+  'Agusan del Sur': '',
+  'Surigao del Norte': '',
+  'Surigao del Sur': '',
+  'Dinagat Islands': '',
+};
 
 const CARAGA_PROVINCES = [
   'Agusan del Norte',
   'Agusan del Sur',
+  'Dinagat Islands',
   'Surigao del Norte',
   'Surigao del Sur',
-  'Dinagat Islands',
 ];
+
+const PAGE_SIZE = 15;
+
+interface LrbiRecord {
+  province: string;
+  municipality: string;
+  cells: string[];
+}
 
 function parseCsvRows(csvText: string): string[][] {
   const rows: string[][] = [];
@@ -68,29 +84,147 @@ function extractProvinceName(text: string): string {
   const cleaned = text.trim();
   if (!cleaned) return '';
 
-  for (const prov of CARAGA_PROVINCES) {
-    if (cleaned.toLowerCase().includes(prov.toLowerCase())) {
-      return prov;
-    }
-  }
-
-  const provinceMatch = cleaned.match(
-    /(?:province of\s+)?([a-zA-Z\s]+?)(?:\s*\(|$)/i
-  );
-  if (provinceMatch && provinceMatch[1]) {
-    const candidate = provinceMatch[1].trim();
-    if (candidate.toLowerCase().includes('agusan del norte')) return 'Agusan del Norte';
-    if (candidate.toLowerCase().includes('agusan del sur')) return 'Agusan del Sur';
-    if (candidate.toLowerCase().includes('surigao del norte')) return 'Surigao del Norte';
-    if (candidate.toLowerCase().includes('surigao del sur')) return 'Surigao del Sur';
-    if (candidate.toLowerCase().includes('dinagat')) return 'Dinagat Islands';
-  }
+  const lower = cleaned.toLowerCase();
+  if (lower.includes('agusan del norte')) return 'Agusan del Norte';
+  if (lower.includes('agusan del sur')) return 'Agusan del Sur';
+  if (lower.includes('surigao del norte')) return 'Surigao del Norte';
+  if (lower.includes('surigao del sur')) return 'Surigao del Sur';
+  if (lower.includes('dinagat')) return 'Dinagat Islands';
 
   return cleaned;
 }
 
+function parseSheetCsv(
+  csvText: string,
+  forcedProvince?: string
+): { headers: string[]; records: LrbiRecord[] } {
+  const rows = parseCsvRows(csvText);
+  if (rows.length === 0) {
+    return { headers: [], records: [] };
+  }
+
+  const maxCols = rows.reduce((max, r) => Math.max(max, r.length), 0);
+  const firstRow = rows[0] || [];
+  const secondRow = rows[1] || [];
+
+  const secondRowLooksLikeSubheader =
+    secondRow.length > 0 &&
+    secondRow.some((cell) => {
+      const c = cell.toLowerCase();
+      return (
+        c.includes('city/') ||
+        c.includes('municipality') ||
+        c.includes('total no.') ||
+        c.includes('total road') ||
+        c.includes('road classification')
+      );
+    });
+
+  let headers: string[] = [];
+  let dataStartIndex = 1;
+  let headerBannerProvince = forcedProvince || '';
+
+  if (secondRowLooksLikeSubheader) {
+    dataStartIndex = 2;
+    const detectedBanner = extractProvinceName(firstRow.join(' '));
+    if (detectedBanner && CARAGA_PROVINCES.includes(detectedBanner)) {
+      headerBannerProvince = detectedBanner;
+    }
+
+    headers = Array.from({ length: maxCols }, (_, idx) => {
+      const top = (firstRow[idx] || '').trim();
+      const sub = (secondRow[idx] || '').trim();
+      if (sub) return sub;
+      if (top && !top.toLowerCase().includes('region xiii')) return top;
+      return idx === 0 ? 'Province / Classification' : `Column ${idx + 1}`;
+    });
+  } else {
+    const foundIdx = rows.findIndex(
+      (r) => r.filter((cell) => cell.trim().length > 0).length >= 2
+    );
+    const hIdx = foundIdx >= 0 ? foundIdx : 0;
+    dataStartIndex = hIdx + 1;
+    const rawHeaders = rows[hIdx] || [];
+    headers = Array.from({ length: maxCols }, (_, idx) => {
+      const h = (rawHeaders[idx] || '').trim();
+      return h || `Column ${idx + 1}`;
+    });
+  }
+
+  const provinceColIndex = headers.findIndex((h) =>
+    h.toLowerCase().includes('province')
+  );
+
+  const municipalityColIndex = headers.findIndex((h) => {
+    const lower = h.toLowerCase();
+    return (
+      lower.includes('municipality') ||
+      lower.includes('city/ municipality') ||
+      lower.includes('city/municipality') ||
+      lower.includes('city_municipality') ||
+      lower.includes('lgu') ||
+      lower === 'city'
+    );
+  });
+
+  let currentGroupProvince = headerBannerProvince;
+
+  const records: LrbiRecord[] = rows
+    .slice(dataStartIndex)
+    .map((rawRow) => {
+      const cells = Array.from({ length: maxCols }, (_, idx) =>
+        (rawRow[idx] || '').trim()
+      );
+
+      const joinedRow = cells.join(' ');
+      const matchedBannerProv = extractProvinceName(joinedRow);
+
+      const isGroupHeaderRow =
+        matchedBannerProv &&
+        CARAGA_PROVINCES.some(
+          (p) => p.toLowerCase() === matchedBannerProv.toLowerCase()
+        ) &&
+        cells.filter((c) => c.length > 0).length <= 2 &&
+        (municipalityColIndex === -1 ||
+          !(cells[municipalityColIndex] || '').trim());
+
+      if (isGroupHeaderRow) {
+        currentGroupProvince = matchedBannerProv;
+        return null;
+      }
+
+      const rowProvince =
+        forcedProvince ||
+        (provinceColIndex !== -1 && (cells[provinceColIndex] || '').trim()
+          ? extractProvinceName(cells[provinceColIndex])
+          : currentGroupProvince);
+
+      const rowMunicipality =
+        municipalityColIndex !== -1
+          ? (cells[municipalityColIndex] || '').trim()
+          : '';
+
+      const hasAnyMeaningfulCell = cells.some(
+        (c) => c.length > 0 && c.toLowerCase() !== 'n/a'
+      );
+      if (!hasAnyMeaningfulCell && !rowMunicipality) {
+        return null;
+      }
+
+      return {
+        province: rowProvince || 'Unassigned',
+        municipality: rowMunicipality,
+        cells,
+      };
+    })
+    .filter((item): item is LrbiRecord => item !== null);
+
+  return { headers, records };
+}
+
 export default function Page() {
-  const [rows, setRows] = useState<string[][]>([]);
+  const [headers, setHeaders] = useState<string[]>([]);
+  const [records, setRecords] = useState<LrbiRecord[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
@@ -101,31 +235,53 @@ export default function Page() {
   const [selectedRowIndex, setSelectedRowIndex] = useState<number>(0);
   const [currentPage, setCurrentPage] = useState(1);
 
-  const loadLrbiSheet = useCallback(async (silent = false) => {
+  const loadLrbiData = useCallback(async (silent = false) => {
     if (!silent) setIsLoading(true);
     setError(null);
 
     try {
-      const separator = LRBI_CSV_URL.includes('?') ? '&' : '?';
-      const cacheBust = `${separator}_t=${Date.now()}&r=${Math.random().toString(36).slice(2, 8)}`;
-      const res = await fetch(`${LRBI_CSV_URL}${cacheBust}`, {
-        cache: 'no-store',
-        headers: {
-          'Cache-Control': 'no-cache, no-store, must-revalidate',
-          Pragma: 'no-cache',
-        },
-      });
+      const configuredSources = CARAGA_PROVINCES.map((prov) => ({
+        province: prov,
+        url: (PROVINCE_CSV_URLS[prov] || '').trim(),
+      })).filter((entry) => entry.url.length > 0);
 
-      if (!res.ok) {
-        throw new Error(`HTTP ${res.status}`);
-      }
+      const sourcesToFetch =
+        configuredSources.length > 0
+          ? configuredSources
+          : [{ province: '', url: FALLBACK_LRBI_CSV_URL }];
 
-      const csvText = await res.text();
-      const parsed = parseCsvRows(csvText);
-      setRows(parsed);
+      const results = await Promise.all(
+        sourcesToFetch.map(async (src) => {
+          const separator = src.url.includes('?') ? '&' : '?';
+          const cacheBust = `${separator}_t=${Date.now()}&r=${Math.random()
+            .toString(36)
+            .slice(2, 8)}`;
+          const res = await fetch(`${src.url}${cacheBust}`, {
+            cache: 'no-store',
+            headers: {
+              'Cache-Control': 'no-cache, no-store, must-revalidate',
+              Pragma: 'no-cache',
+            },
+          });
+
+          if (!res.ok) {
+            throw new Error(`HTTP ${res.status}`);
+          }
+
+          const csvText = await res.text();
+          return parseSheetCsv(csvText, src.province || undefined);
+        })
+      );
+
+      const firstWithHeaders = results.find((r) => r.headers.length > 0);
+      const mergedRecords = results.flatMap((r) => r.records);
+
+      setHeaders(firstWithHeaders ? firstWithHeaders.headers : []);
+      setRecords(mergedRecords);
       setLastSyncedAt(new Date().toLocaleTimeString());
     } catch {
-      setRows([]);
+      setHeaders([]);
+      setRecords([]);
       setError('Unable to load LRBI data from Google Sheet.');
     } finally {
       if (!silent) setIsLoading(false);
@@ -133,11 +289,11 @@ export default function Page() {
   }, []);
 
   useEffect(() => {
-    loadLrbiSheet(false);
+    loadLrbiData(false);
 
     const onVisibilityChange = () => {
       if (document.visibilityState === 'visible') {
-        loadLrbiSheet(true);
+        loadLrbiData(true);
       }
     };
 
@@ -145,150 +301,13 @@ export default function Page() {
     return () => {
       document.removeEventListener('visibilitychange', onVisibilityChange);
     };
-  }, [loadLrbiSheet]);
-
-  const parsedTable = useMemo(() => {
-    if (rows.length === 0) {
-      return {
-        headers: [] as string[],
-        records: [] as { province: string; municipality: string; cells: string[] }[],
-        provinceColIndex: -1,
-        municipalityColIndex: -1,
-      };
-    }
-
-    const maxCols = rows.reduce((max, r) => Math.max(max, r.length), 0);
-
-    // Detect if row 1 is a sub-header row (like "City/ Municipality" or "Total No. of Road Section")
-    const firstRow = rows[0] || [];
-    const secondRow = rows[1] || [];
-    const secondRowLooksLikeSubheader =
-      secondRow.length > 0 &&
-      secondRow.some((cell) => {
-        const c = cell.toLowerCase();
-        return (
-          c.includes('city/') ||
-          c.includes('municipality') ||
-          c.includes('total no.') ||
-          c.includes('total road') ||
-          c.includes('road classification')
-        );
-      });
-
-    let headers: string[] = [];
-    let dataStartIndex = 1;
-    let headerBannerProvince = '';
-
-    if (secondRowLooksLikeSubheader) {
-      dataStartIndex = 2;
-      headerBannerProvince = extractProvinceName(firstRow.join(' '));
-
-      headers = Array.from({ length: maxCols }, (_, idx) => {
-        const top = (firstRow[idx] || '').trim();
-        const sub = (secondRow[idx] || '').trim();
-        if (sub) return sub;
-        if (top && !top.toLowerCase().includes('region xiii')) return top;
-        return idx === 0 ? 'Province / Classification' : `Column ${idx + 1}`;
-      });
-    } else {
-      const foundIdx = rows.findIndex(
-        (r) => r.filter((cell) => cell.trim().length > 0).length >= 2
-      );
-      const hIdx = foundIdx >= 0 ? foundIdx : 0;
-      dataStartIndex = hIdx + 1;
-      const rawHeaders = rows[hIdx] || [];
-      headers = Array.from({ length: maxCols }, (_, idx) => {
-        const h = (rawHeaders[idx] || '').trim();
-        return h || `Column ${idx + 1}`;
-      });
-    }
-
-    const provinceColIndex = headers.findIndex((h) =>
-      h.toLowerCase().includes('province')
-    );
-
-    const municipalityColIndex = headers.findIndex((h) => {
-      const lower = h.toLowerCase();
-      return (
-        lower.includes('municipality') ||
-        lower.includes('city/ municipality') ||
-        lower.includes('city/municipality') ||
-        lower.includes('city_municipality') ||
-        lower.includes('lgu') ||
-        lower === 'city'
-      );
-    });
-
-    let currentGroupProvince = headerBannerProvince;
-
-    const records = rows
-      .slice(dataStartIndex)
-      .map((rawRow) => {
-        const cells = Array.from({ length: maxCols }, (_, idx) =>
-          (rawRow[idx] || '').trim()
-        );
-
-        const joinedRow = cells.join(' ');
-        const matchedBannerProv = extractProvinceName(joinedRow);
-
-        const isGroupHeaderRow =
-          matchedBannerProv &&
-          CARAGA_PROVINCES.some(
-            (p) => p.toLowerCase() === matchedBannerProv.toLowerCase()
-          ) &&
-          cells.filter((c) => c.length > 0).length <= 2 &&
-          (!municipalityColIndex ||
-            municipalityColIndex === -1 ||
-            !(cells[municipalityColIndex] || '').trim());
-
-        if (isGroupHeaderRow) {
-          currentGroupProvince = matchedBannerProv;
-          return null;
-        }
-
-        const rowProvince =
-          provinceColIndex !== -1 && (cells[provinceColIndex] || '').trim()
-            ? extractProvinceName(cells[provinceColIndex])
-            : currentGroupProvince;
-
-        const rowMunicipality =
-          municipalityColIndex !== -1
-            ? (cells[municipalityColIndex] || '').trim()
-            : '';
-
-        const hasAnyMeaningfulCell = cells.some(
-          (c) => c.length > 0 && c.toLowerCase() !== 'n/a'
-        );
-        if (!hasAnyMeaningfulCell && !rowMunicipality) {
-          return null;
-        }
-
-        return {
-          province: rowProvince || 'Unassigned',
-          municipality: rowMunicipality,
-          cells,
-        };
-      })
-      .filter(
-        (item): item is { province: string; municipality: string; cells: string[] } =>
-          item !== null
-      );
-
-    return {
-      headers,
-      records,
-      provinceColIndex,
-      municipalityColIndex,
-    };
-  }, [rows]);
-
-  const { headers, records, municipalityColIndex } = parsedTable;
+  }, [loadLrbiData]);
 
   const provinces = useMemo(() => {
-    const unique = Array.from(
-      new Set(records.map((r) => r.province).filter(Boolean))
-    ).sort((a, b) => a.localeCompare(b));
-    return ['All', ...unique];
+    const fromData = records
+      .map((r) => r.province)
+      .filter((p) => Boolean(p) && p !== 'Unassigned');
+    return ['All', ...Array.from(new Set([...CARAGA_PROVINCES, ...fromData]))];
   }, [records]);
 
   const municipalities = useMemo(() => {
@@ -355,9 +374,6 @@ export default function Page() {
   const activeRecord =
     filteredRecords[selectedRowIndex] || paginatedRecords[0] || null;
 
-  const hasMunicipality =
-    municipalityColIndex !== -1 || municipalities.length > 1;
-
   return (
     <PortalPageShell
       badge="DILG Programs & Initiatives"
@@ -377,7 +393,10 @@ export default function Page() {
             >
               Source: {records.length > 0 ? 'Live Google Sheet' : 'No Data'}
             </span>
-            <span className="text-xs text-slate-500">LRBI Monitoring Sheet</span>
+            <span className="text-xs text-slate-500">
+              LRBI Monitoring Sheet
+              {selectedProvince !== 'All' ? ` • ${selectedProvince}` : ''}
+            </span>
             {lastSyncedAt && (
               <span className="text-xs text-slate-500">
                 &bull; Synced at {lastSyncedAt}
@@ -392,7 +411,7 @@ export default function Page() {
 
           <button
             type="button"
-            onClick={() => loadLrbiSheet(false)}
+            onClick={() => loadLrbiData(false)}
             disabled={isLoading}
             className="cursor-pointer rounded-xl bg-[#061534] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#0d2558] disabled:opacity-60"
           >
@@ -411,7 +430,7 @@ export default function Page() {
                 {records.length}
               </span>
               <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-bold text-slate-700">
-                All Entries
+                Loaded Entries
               </span>
             </div>
           </div>
@@ -454,11 +473,7 @@ export default function Page() {
         {/* Search & Province / Municipality Filter Controls */}
         <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
           <div className="grid grid-cols-1 gap-4 md:grid-cols-12 md:items-end">
-            <div
-              className={
-                hasMunicipality ? 'md:col-span-5' : 'md:col-span-7'
-              }
-            >
+            <div className="md:col-span-5">
               <label
                 htmlFor="lrbi-search"
                 className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-600"
@@ -496,28 +511,26 @@ export default function Page() {
               </select>
             </div>
 
-            {hasMunicipality && (
-              <div className="md:col-span-2">
-                <label
-                  htmlFor="lrbi-municipality"
-                  className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-600"
-                >
-                  Municipality / City
-                </label>
-                <select
-                  id="lrbi-municipality"
-                  value={selectedMunicipality}
-                  onChange={(e) => handleMunicipalityChange(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm font-medium text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#061534]"
-                >
-                  {municipalities.map((muni) => (
-                    <option key={muni} value={muni}>
-                      {muni === 'All' ? 'All Municipalities' : muni}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
+            <div className="md:col-span-2">
+              <label
+                htmlFor="lrbi-municipality"
+                className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-600"
+              >
+                Municipality / City
+              </label>
+              <select
+                id="lrbi-municipality"
+                value={selectedMunicipality}
+                onChange={(e) => handleMunicipalityChange(e.target.value)}
+                className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm font-medium text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#061534]"
+              >
+                {municipalities.map((muni) => (
+                  <option key={muni} value={muni}>
+                    {muni === 'All' ? 'All Municipalities' : muni}
+                  </option>
+                ))}
+              </select>
+            </div>
 
             <div className="md:col-span-2">
               <button
@@ -560,7 +573,10 @@ export default function Page() {
                 <thead>
                   <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-600">
                     {headers.map((header, idx) => (
-                      <th key={`th-${idx}`} className="whitespace-nowrap px-4 py-3.5">
+                      <th
+                        key={`th-${idx}`}
+                        className="whitespace-nowrap px-4 py-3.5"
+                      >
                         {header}
                       </th>
                     ))}
