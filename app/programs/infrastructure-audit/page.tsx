@@ -304,6 +304,7 @@ function mapCsvToLguRecords(csvText: string): LguChecklistRecord[] {
 export default function Page() {
   const [records, setRecords] = useState<LguChecklistRecord[]>([]);
   const [isLoadingSheet, setIsLoadingSheet] = useState(true);
+  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
   const [dataSourceLabel, setDataSourceLabel] = useState<
     'Live Google Sheet' | 'No Data'
   >('No Data');
@@ -322,14 +323,20 @@ export default function Page() {
     setIsLoadingSheet(true);
     setSheetNotice(null);
     try {
-      const response = await fetch(`${AUDIT_CSV_URL}&_t=${Date.now()}`, {
+      const cacheBust = `&_cb=${Date.now()}&r=${Math.random().toString(36).slice(2, 8)}`;
+      const response = await fetch(`${AUDIT_CSV_URL}${cacheBust}`, {
         cache: 'no-store',
+        headers: {
+          'Cache-Control': 'no-cache, no-store, must-revalidate',
+          Pragma: 'no-cache',
+        },
       });
       if (!response.ok) {
         throw new Error(`HTTP ${response.status}`);
       }
       const csvText = await response.text();
       const mapped = mapCsvToLguRecords(csvText);
+      setLastSyncedAt(new Date().toLocaleTimeString());
 
       if (mapped.length > 0) {
         setRecords(mapped);
@@ -418,7 +425,6 @@ export default function Page() {
     submissionFilter,
   ]);
 
-  // Auto-update LGU Checklist Breakdown whenever filters/search change
   useEffect(() => {
     if (filteredRecords.length === 0) {
       setSelectedRecord(null);
@@ -493,6 +499,12 @@ export default function Page() {
             <span className="text-xs text-slate-500">
               Infra Audit Forms Tracker
             </span>
+            {lastSyncedAt && (
+              <span className="text-xs text-slate-500">
+                &bull; Last synced: {lastSyncedAt} (Google published CSV may take
+                1–3 mins to reflect edits)
+              </span>
+            )}
             {sheetNotice && (
               <span className="text-xs font-medium text-amber-800">
                 &bull; {sheetNotice}
