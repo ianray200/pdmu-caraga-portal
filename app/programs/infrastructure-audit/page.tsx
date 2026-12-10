@@ -229,9 +229,7 @@ function mapCsvToAuditRecords(csvText: string): AuditRecord[] {
       : 85;
 
     records.push({
-      id:
-        (idIdx >= 0 && row[idIdx]) ||
-        `AUD-${String(r).padStart(3, '0')}`,
+      id: (idIdx >= 0 && row[idIdx]) || `AUD-${String(r).padStart(3, '0')}`,
       projectTitle: title || `Audited Infrastructure Project #${r}`,
       program: (programIdx >= 0 && row[programIdx]) || 'LGSF',
       province: province || 'Caraga Region',
@@ -252,4 +250,466 @@ function mapCsvToAuditRecords(csvText: string): AuditRecord[] {
 }
 
 function statusBadgeStyle(status: AuditStatus): string {
-  switch (status)
+  switch (status) {
+    case 'Completed':
+      return 'bg-emerald-50 text-emerald-800 border-emerald-200';
+    case 'Ongoing Inspection':
+      return 'bg-sky-50 text-sky-800 border-sky-200';
+    case 'For Validation':
+      return 'bg-amber-50 text-amber-900 border-amber-200';
+    case 'With Findings':
+      return 'bg-rose-50 text-rose-800 border-rose-200';
+  }
+}
+
+export default function Page() {
+  const [records, setRecords] = useState<AuditRecord[]>(FALLBACK_AUDIT_RECORDS);
+  const [isLoadingSheet, setIsLoadingSheet] = useState(true);
+  const [dataSourceLabel, setDataSourceLabel] = useState<
+    'Live Google Sheet' | 'Sample Fallback'
+  >('Sample Fallback');
+  const [sheetNotice, setSheetNotice] = useState<string | null>(null);
+
+  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedProvince, setSelectedProvince] = useState('All');
+  const [selectedStatus, setSelectedStatus] = useState<'All' | AuditStatus>(
+    'All'
+  );
+  const [selectedRecord, setSelectedRecord] = useState<AuditRecord | null>(
+    FALLBACK_AUDIT_RECORDS[0]
+  );
+
+  const loadAuditSheet = useCallback(async () => {
+    setIsLoadingSheet(true);
+    setSheetNotice(null);
+    try {
+      const response = await fetch(`${AUDIT_CSV_URL}&_t=${Date.now()}`, {
+        cache: 'no-store',
+      });
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
+      }
+      const csvText = await response.text();
+      const mapped = mapCsvToAuditRecords(csvText);
+
+      if (mapped.length > 0) {
+        setRecords(mapped);
+        setDataSourceLabel('Live Google Sheet');
+        setSelectedRecord((prev) => {
+          if (!prev) return mapped[0];
+          const updatedMatch = mapped.find((m) => m.id === prev.id);
+          return updatedMatch || mapped[0];
+        });
+      } else {
+        setRecords(FALLBACK_AUDIT_RECORDS);
+        setDataSourceLabel('Sample Fallback');
+        setSelectedRecord(FALLBACK_AUDIT_RECORDS[0]);
+        setSheetNotice(
+          'Published sheet has no data rows yet; displaying sample records.'
+        );
+      }
+    } catch {
+      setRecords(FALLBACK_AUDIT_RECORDS);
+      setDataSourceLabel('Sample Fallback');
+      setSelectedRecord(FALLBACK_AUDIT_RECORDS[0]);
+      setSheetNotice(
+        'Could not fetch live CSV right now; displaying sample records.'
+      );
+    } finally {
+      setIsLoadingSheet(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadAuditSheet();
+  }, [loadAuditSheet]);
+
+  const provinces = useMemo(() => {
+    const unique = Array.from(new Set(records.map((r) => r.province))).filter(
+      Boolean
+    );
+    return ['All', ...unique];
+  }, [records]);
+
+  const filteredRecords = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return records.filter((item) => {
+      const matchesProvince =
+        selectedProvince === 'All' || item.province === selectedProvince;
+      const matchesStatus =
+        selectedStatus === 'All' || item.status === selectedStatus;
+      const matchesQuery =
+        !q ||
+        item.id.toLowerCase().includes(q) ||
+        item.projectTitle.toLowerCase().includes(q) ||
+        item.lgu.toLowerCase().includes(q) ||
+        item.province.toLowerCase().includes(q) ||
+        item.program.toLowerCase().includes(q);
+      return matchesProvince && matchesStatus && matchesQuery;
+    });
+  }, [records, searchQuery, selectedProvince, selectedStatus]);
+
+  const stats = useMemo(() => {
+    const total = records.length;
+    const completed = records.filter((r) => r.status === 'Completed').length;
+    const activeReview = records.filter(
+      (r) =>
+        r.status === 'Ongoing Inspection' || r.status === 'For Validation'
+    ).length;
+    const withFindings = records.filter(
+      (r) => r.status === 'With Findings'
+    ).length;
+    const avgScore =
+      total > 0
+        ? Math.round(
+            records.reduce((acc, r) => acc + r.complianceScore, 0) / total
+          )
+        : 0;
+
+    return { total, completed, activeReview, withFindings, avgScore };
+  }, [records]);
+
+  return (
+    <PortalPageShell
+      badge="DILG Programs & Initiatives"
+      title="Infrastructure Audit"
+      subtitle="Quality assurance, inspection status, technical compliance, and infrastructure audit findings across Caraga Region."
+    >
+      <div className="w-full max-w-[1600px] mx-auto space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-3.5 shadow-sm">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <span
+              className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-bold ${
+                dataSourceLabel === 'Live Google Sheet'
+                  ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                  : 'bg-amber-50 text-amber-900 border border-amber-200'
+              }`}
+            >
+              Source: {dataSourceLabel}
+            </span>
+            <span className="text-xs text-slate-500">
+              Infra Audit Forms Tracker
+            </span>
+            {sheetNotice && (
+              <span className="text-xs font-medium text-amber-800">
+                &bull; {sheetNotice}
+              </span>
+            )}
+          </div>
+
+          <button
+            type="button"
+            onClick={loadAuditSheet}
+            disabled={isLoadingSheet}
+            className="rounded-xl bg-[#061534] hover:bg-[#0d2558] disabled:opacity-60 text-white px-4 py-2 text-xs font-bold transition cursor-pointer"
+          >
+            {isLoadingSheet ? 'Syncing Sheet...' : 'Sync Sheet'}
+          </button>
+        </div>
+
+        <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+              Total Audited Projects
+            </p>
+            <div className="mt-2 flex items-end justify-between">
+              <span className="text-3xl font-black text-[#061534]">
+                {stats.total}
+              </span>
+              <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-bold text-slate-700">
+                Avg {stats.avgScore}% Score
+              </span>
+            </div>
+          </div>
+
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-700">
+              Completed Audits
+            </p>
+            <div className="mt-2 flex items-end justify-between">
+              <span className="text-3xl font-black text-emerald-700">
+                {stats.completed}
+              </span>
+              <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800">
+                Verified
+              </span>
+            </div>
+          </div>
+
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-amber-700">
+              Ongoing &amp; For Validation
+            </p>
+            <div className="mt-2 flex items-end justify-between">
+              <span className="text-3xl font-black text-amber-700">
+                {stats.activeReview}
+              </span>
+              <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-bold text-amber-900">
+                In Progress
+              </span>
+            </div>
+          </div>
+
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-rose-700">
+              With Findings / Action Needed
+            </p>
+            <div className="mt-2 flex items-end justify-between">
+              <span className="text-3xl font-black text-rose-700">
+                {stats.withFindings}
+              </span>
+              <span className="rounded-full bg-rose-50 px-2.5 py-0.5 text-[11px] font-bold text-rose-800">
+                Rectification
+              </span>
+            </div>
+          </div>
+        </section>
+
+        <section className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 shadow-sm">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-end">
+            <div className="lg:col-span-5">
+              <label
+                htmlFor="audit-search"
+                className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5"
+              >
+                Search Project, Audit ID, or LGU
+              </label>
+              <input
+                id="audit-search"
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="e.g. AUD-2026-001, Jabonga, Water System, LGSF..."
+                className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#061534]"
+              />
+            </div>
+
+            <div className="lg:col-span-3">
+              <label
+                htmlFor="audit-province"
+                className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5"
+              >
+                Province
+              </label>
+              <select
+                id="audit-province"
+                value={selectedProvince}
+                onChange={(e) => setSelectedProvince(e.target.value)}
+                className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm font-medium text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#061534]"
+              >
+                {provinces.map((prov) => (
+                  <option key={prov} value={prov}>
+                    {prov === 'All' ? 'All Caraga Provinces' : prov}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="lg:col-span-3">
+              <label
+                htmlFor="audit-status"
+                className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5"
+              >
+                Audit Status
+              </label>
+              <select
+                id="audit-status"
+                value={selectedStatus}
+                onChange={(e) =>
+                  setSelectedStatus(e.target.value as 'All' | AuditStatus)
+                }
+                className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm font-medium text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#061534]"
+              >
+                <option value="All">All Statuses</option>
+                <option value="Completed">Completed</option>
+                <option value="Ongoing Inspection">Ongoing Inspection</option>
+                <option value="For Validation">For Validation</option>
+                <option value="With Findings">With Findings</option>
+              </select>
+            </div>
+
+            <div className="lg:col-span-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchQuery('');
+                  setSelectedProvince('All');
+                  setSelectedStatus('All');
+                }}
+                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 transition cursor-pointer"
+              >
+                Reset
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <section className="grid grid-cols-1 gap-6 xl:grid-cols-12">
+          <div className="xl:col-span-8 rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-6 py-4">
+              <div>
+                <h2 className="text-lg font-black text-[#061534]">
+                  Infrastructure Audit Registry
+                </h2>
+                <p className="text-xs text-slate-500">
+                  Showing {filteredRecords.length} of {records.length} records
+                </p>
+              </div>
+              <span className="rounded-full bg-[#061534]/10 px-3 py-1 text-[11px] font-bold text-[#061534]">
+                Click a row to inspect details
+              </span>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                    <th className="py-3.5 px-4">Project &amp; ID</th>
+                    <th className="py-3.5 px-4">Province / LGU</th>
+                    <th className="py-3.5 px-4">Compliance</th>
+                    <th className="py-3.5 px-4">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 text-sm">
+                  {filteredRecords.length === 0 ? (
+                    <tr>
+                      <td
+                        colSpan={4}
+                        className="py-10 px-4 text-center text-sm text-slate-500"
+                      >
+                        No infrastructure audit records match your current filter.
+                      </td>
+                    </tr>
+                  ) : (
+                    filteredRecords.map((record) => {
+                      const isSelected = selectedRecord?.id === record.id;
+                      return (
+                        <tr
+                          key={record.id}
+                          onClick={() => setSelectedRecord(record)}
+                          className={`cursor-pointer transition ${
+                            isSelected ? 'bg-amber-50/60' : 'hover:bg-slate-50'
+                          }`}
+                        >
+                          <td className="py-4 px-4 align-top">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="font-mono text-xs font-bold text-[#061534]">
+                                {record.id}
+                              </span>
+                              <span className="rounded bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-700">
+                                {record.program}
+                              </span>
+                            </div>
+                            <p className="mt-1 font-bold text-slate-900">
+                              {record.projectTitle}
+                            </p>
+                            <p className="mt-0.5 text-xs text-slate-500">
+                              Inspected: {record.auditDate}
+                            </p>
+                          </td>
+
+                          <td className="py-4 px-4 align-top text-xs sm:text-sm">
+                            <p className="font-semibold text-slate-800">
+                              {record.lgu}
+                            </p>
+                            <p className="text-slate-500">{record.province}</p>
+                          </td>
+
+                          <td className="py-4 px-4 align-top">
+                            <div className="w-28">
+                              <div className="flex items-center justify-between text-xs font-bold text-slate-800 mb-1">
+                                <span>{record.complianceScore}%</span>
+                              </div>
+                              <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200">
+                                <div
+                                  className="h-full rounded-full bg-[#061534]"
+                                  style={{ width: `${record.complianceScore}%` }}
+                                />
+                              </div>
+                            </div>
+                          </td>
+
+                          <td className="py-4 px-4 align-top">
+                            <span
+                              className={`inline-block rounded-full border px-2.5 py-1 text-[11px] font-bold ${statusBadgeStyle(
+                                record.status
+                              )}`}
+                            >
+                              {record.status}
+                            </span>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div className="xl:col-span-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm self-start">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-amber-700">
+              Audit Findings &amp; Action Brief
+            </p>
+
+            {selectedRecord ? (
+              <div className="mt-2 space-y-4">
+                <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                  <span className="font-mono text-xs font-bold text-[#061534]">
+                    {selectedRecord.id}
+                  </span>
+                  <span
+                    className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${statusBadgeStyle(
+                      selectedRecord.status
+                    )}`}
+                  >
+                    {selectedRecord.status}
+                  </span>
+                </div>
+
+                <div>
+                  <h3 className="text-lg font-black text-[#061534]">
+                    {selectedRecord.projectTitle}
+                  </h3>
+                  <p className="mt-1 text-xs font-medium text-slate-500">
+                    {selectedRecord.lgu}, {selectedRecord.province} &bull;{' '}
+                    {selectedRecord.program}
+                  </p>
+                </div>
+
+                <div className="rounded-xl bg-slate-50 border border-slate-200 p-4">
+                  <p className="text-xs font-bold uppercase tracking-wider text-slate-700">
+                    Inspection Findings
+                  </p>
+                  <p className="mt-1.5 text-sm leading-relaxed text-slate-600">
+                    {selectedRecord.findingsSummary}
+                  </p>
+                </div>
+
+                <div className="rounded-xl bg-amber-50/70 border border-amber-200 p-4">
+                  <p className="text-xs font-bold uppercase tracking-wider text-amber-900">
+                    Recommended Next Step
+                  </p>
+                  <p className="mt-1.5 text-sm leading-relaxed text-amber-950">
+                    {selectedRecord.recommendedAction}
+                  </p>
+                </div>
+
+                <div className="flex items-center justify-between border-t border-slate-100 pt-3 text-xs text-slate-500">
+                  <span>Audit Date: {selectedRecord.auditDate}</span>
+                  <span className="font-bold text-[#061534]">
+                    Score: {selectedRecord.complianceScore}%
+                  </span>
+                </div>
+              </div>
+            ) : (
+              <p className="mt-3 text-sm text-slate-500">
+                Select a record from the table to view audit findings.
+              </p>
+            )}
+          </div>
+        </section>
+      </div>
+    </PortalPageShell>
+  );
+}
