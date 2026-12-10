@@ -143,13 +143,25 @@ function parseCsvRows(csvText: string): string[][] {
 
 function normalizeStatus(rawStatus: string): AuditStatus {
   const value = rawStatus.toLowerCase();
-  if (value.includes('complete') || value.includes('done') || value.includes('verified')) {
+  if (
+    value.includes('complete') ||
+    value.includes('done') ||
+    value.includes('verified')
+  ) {
     return 'Completed';
   }
-  if (value.includes('finding') || value.includes('deficien') || value.includes('rectif')) {
+  if (
+    value.includes('finding') ||
+    value.includes('deficien') ||
+    value.includes('rectif')
+  ) {
     return 'With Findings';
   }
-  if (value.includes('validat') || value.includes('review') || value.includes('pending')) {
+  if (
+    value.includes('validat') ||
+    value.includes('review') ||
+    value.includes('pending')
+  ) {
     return 'For Validation';
   }
   return 'Ongoing Inspection';
@@ -159,4 +171,85 @@ function mapCsvToAuditRecords(csvText: string): AuditRecord[] {
   const rows = parseCsvRows(csvText);
   if (rows.length < 2) return [];
 
-  const headers = rows[0].map((
+  const headers = rows[0].map((h) =>
+    h.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
+  );
+
+  const findCol = (keywords: string[]): number => {
+    for (const kw of keywords) {
+      const idx = headers.findIndex((h) => h.includes(kw));
+      if (idx !== -1) return idx;
+    }
+    return -1;
+  };
+
+  const idIdx = findCol(['audit id', 'id', 'code', 'tracking']);
+  const titleIdx = findCol([
+    'project title',
+    'project name',
+    'project',
+    'title',
+    'infrastructure',
+    'facility',
+  ]);
+  const programIdx = findCol(['program', 'funding', 'fund']);
+  const provinceIdx = findCol(['province', 'prov']);
+  const lguIdx = findCol(['lgu', 'municipality', 'city', 'location']);
+  const dateIdx = findCol(['audit date', 'date', 'inspection', 'timestamp']);
+  const statusIdx = findCol(['status', 'audit status', 'state']);
+  const scoreIdx = findCol(['score', 'compliance', 'rating', '%']);
+  const findingsIdx = findCol([
+    'findings',
+    'observation',
+    'remarks',
+    'notes',
+    'summary',
+  ]);
+  const actionIdx = findCol([
+    'recommended action',
+    'action',
+    'recommendation',
+    'next step',
+  ]);
+
+  const records: AuditRecord[] = [];
+
+  for (let r = 1; r < rows.length; r++) {
+    const row = rows[r];
+    const title = titleIdx >= 0 ? row[titleIdx] || '' : '';
+    const lgu = lguIdx >= 0 ? row[lguIdx] || '' : '';
+    const province = provinceIdx >= 0 ? row[provinceIdx] || '' : '';
+
+    if (!title && !lgu && !province) continue;
+
+    const rawScore =
+      scoreIdx >= 0 ? parseFloat((row[scoreIdx] || '').replace('%', '')) : NaN;
+    const complianceScore = Number.isFinite(rawScore)
+      ? Math.max(0, Math.min(100, Math.round(rawScore)))
+      : 85;
+
+    records.push({
+      id:
+        (idIdx >= 0 && row[idIdx]) ||
+        `AUD-${String(r).padStart(3, '0')}`,
+      projectTitle: title || `Audited Infrastructure Project #${r}`,
+      program: (programIdx >= 0 && row[programIdx]) || 'LGSF',
+      province: province || 'Caraga Region',
+      lgu: lgu || 'LGU',
+      auditDate: (dateIdx >= 0 && row[dateIdx]) || 'Recent',
+      status: normalizeStatus(statusIdx >= 0 ? row[statusIdx] || '' : ''),
+      complianceScore,
+      findingsSummary:
+        (findingsIdx >= 0 && row[findingsIdx]) ||
+        'Audit entry synced from Infra Audit Forms Tracker.',
+      recommendedAction:
+        (actionIdx >= 0 && row[actionIdx]) ||
+        'Review submitted audit form details and supporting attachments.',
+    });
+  }
+
+  return records;
+}
+
+function statusBadgeStyle(status: AuditStatus): string {
+  switch (status)
