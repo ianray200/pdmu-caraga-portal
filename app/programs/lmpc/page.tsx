@@ -8,6 +8,18 @@ const LMPC_CSV_URL =
 
 const PAGE_SIZE = 15;
 
+const DILG_LOGO_PATHS = [
+  '/logo/dilg-logo.png',
+  '/logo/dilg-logo.webp',
+  '/dilg-logo.png',
+];
+
+const PDMU_LOGO_PATHS = [
+  '/logo/pdmu-logo.png',
+  '/logo/pdmu-logo.webp',
+  '/pdmu-logo.png',
+];
+
 interface LmpcRecord {
   id: string;
   province: string;
@@ -602,6 +614,22 @@ function formatAsOfDate(): string {
   });
 }
 
+async function loadFirstAvailableImage(
+  paths: string[]
+): Promise<HTMLImageElement | null> {
+  for (const src of paths) {
+    const loaded = await new Promise<HTMLImageElement | null>((resolve) => {
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onload = () => resolve(img);
+      img.onerror = () => resolve(null);
+      img.src = src;
+    });
+    if (loaded) return loaded;
+  }
+  return null;
+}
+
 function drawRoundedRect(
   ctx: CanvasRenderingContext2D,
   x: number,
@@ -620,265 +648,222 @@ function drawRoundedRect(
   ctx.closePath();
 }
 
-function drawCheckOrCross(
-  ctx: CanvasRenderingContext2D,
-  checked: boolean,
-  cx: number,
-  cy: number,
-  size = 13
-) {
-  ctx.save();
-  ctx.lineWidth = 5;
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-
-  if (checked) {
-    ctx.strokeStyle = '#334e68';
-    ctx.beginPath();
-    ctx.moveTo(cx - size * 0.85, cy + size * 0.05);
-    ctx.lineTo(cx - size * 0.2, cy + size * 0.72);
-    ctx.lineTo(cx + size * 0.95, cy - size * 0.65);
-    ctx.stroke();
-  } else {
-    ctx.strokeStyle = '#ef4444';
-    ctx.beginPath();
-    ctx.moveTo(cx - size * 0.65, cy - size * 0.65);
-    ctx.lineTo(cx + size * 0.65, cy + size * 0.65);
-    ctx.moveTo(cx + size * 0.65, cy - size * 0.65);
-    ctx.lineTo(cx - size * 0.65, cy + size * 0.65);
-    ctx.stroke();
-  }
-  ctx.restore();
-}
-
-function drawLeftCardSidebar(
+function drawPortalBannerHeader(
   ctx: CanvasRenderingContext2D,
   params: {
-    titleHighlight: string;
+    width: number;
+    badgeText: string;
+    mainTitle: string;
+    subtitleText: string;
     ratingPercent: number;
-    asOfText: string;
-    height: number;
+    metricSummary: string;
+    dilgImg: HTMLImageElement | null;
+    pdmuImg: HTMLImageElement | null;
   }
 ) {
-  const { titleHighlight, ratingPercent, asOfText, height } = params;
+  const {
+    width,
+    badgeText,
+    mainTitle,
+    subtitleText,
+    ratingPercent,
+    metricSummary,
+    dilgImg,
+    pdmuImg,
+  } = params;
 
-  ctx.fillStyle = '#0f172a';
-  ctx.font = '800 44px sans-serif';
-  const titleLines = [
-    'Local',
-    'Project',
-    'Monitoring',
-    'Committee',
-    'Functionality',
-  ];
-  let ty = 135;
-  for (const line of titleLines) {
-    ctx.fillText(line, 68, ty);
-    ty += 52;
+  const bannerH = 196;
+
+  // Navy portal header
+  ctx.fillStyle = '#061534';
+  ctx.fillRect(0, 0, width, bannerH);
+
+  // Amber bottom stripe
+  ctx.fillStyle = '#f59e0b';
+  ctx.fillRect(0, bannerH - 6, width, 6);
+
+  // Logos on left
+  const logoSize = 84;
+  const logoY = 54;
+
+  ctx.fillStyle = '#ffffff';
+  drawRoundedRect(ctx, 48, logoY, logoSize, logoSize, 16);
+  ctx.fill();
+  if (dilgImg) {
+    ctx.drawImage(dilgImg, 54, logoY + 6, logoSize - 12, logoSize - 12);
+  } else {
+    ctx.fillStyle = '#061534';
+    ctx.font = '900 18px sans-serif';
+    ctx.fillText('DILG', 66, logoY + 48);
   }
 
-  // Highlighted badge for LGU or Province
-  ctx.save();
-  const grad = ctx.createLinearGradient(62, 415, 375, 415);
-  grad.addColorStop(0, '#ff4d6d');
-  grad.addColorStop(1, '#ffd6dc');
-  ctx.fillStyle = grad;
-  drawRoundedRect(ctx, 62, 410, 315, 76, 12);
-  ctx.fill();
-
-  ctx.fillStyle = '#111827';
-  ctx.font = '800 34px sans-serif';
-  const displayName =
-    titleHighlight.length > 18
-      ? `${titleHighlight.slice(0, 17)}…`
-      : titleHighlight;
-  ctx.fillText(displayName, 78, 459);
-  ctx.restore();
-
-  // Progress bar + rating percentage
-  const barX = 64;
-  const barY = 528;
-  const barW = 195;
-  const barH = 38;
-  ctx.fillStyle = '#e5e7ef';
-  drawRoundedRect(ctx, barX, barY, barW, barH, 19);
-  ctx.fill();
-
-  const fillW = Math.max(
-    18,
-    Math.min(barW, (Math.max(0, Math.min(100, ratingPercent)) / 100) * barW)
-  );
-  ctx.fillStyle = '#ff4d5a';
-  drawRoundedRect(ctx, barX, barY, fillW, barH, 19);
-  ctx.fill();
-
-  ctx.fillStyle = '#0f172a';
-  ctx.font = '800 34px sans-serif';
-  ctx.fillText(`${ratingPercent.toFixed(1)}%`, barX + barW + 18, barY + 29);
-
-  // Update date
-  ctx.fillStyle = '#111827';
-  ctx.font = '700 21px sans-serif';
-  ctx.fillText(`Update as of ${asOfText}`, 64, 616);
-
-  // Bottom badges (DILG / Bagong Pilipinas / PDMU style emblems)
-  const bottomY = Math.max(760, height - 165);
   ctx.fillStyle = '#ffffff';
-  ctx.beginPath();
-  ctx.arc(105, bottomY + 34, 34, 0, Math.PI * 2);
+  drawRoundedRect(ctx, 146, logoY, logoSize, logoSize, 16);
   ctx.fill();
-  ctx.lineWidth = 3;
-  ctx.strokeStyle = '#f59e0b';
+  if (pdmuImg) {
+    ctx.drawImage(pdmuImg, 152, logoY + 6, logoSize - 12, logoSize - 12);
+  } else {
+    ctx.fillStyle = '#061534';
+    ctx.font = '900 18px sans-serif';
+    ctx.fillText('PDMU', 162, logoY + 48);
+  }
+
+  // Badge pill
+  ctx.fillStyle = '#f59e0b';
+  drawRoundedRect(ctx, 254, 42, 340, 30, 15);
+  ctx.fill();
+  ctx.fillStyle = '#061534';
+  ctx.font = '800 13px sans-serif';
+  ctx.fillText(badgeText.toUpperCase(), 270, 62);
+
+  // Title & subtitle
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '900 40px sans-serif';
+  ctx.fillText(mainTitle, 254, 118);
+
+  ctx.fillStyle = '#cbd5e1';
+  ctx.font = '600 19px sans-serif';
+  ctx.fillText(subtitleText, 254, 152);
+
+  // Right rating stat box
+  const statW = 330;
+  const statH = 116;
+  const statX = width - statW - 48;
+  const statY = 38;
+
+  ctx.fillStyle = '#0f2554';
+  drawRoundedRect(ctx, statX, statY, statW, statH, 16);
+  ctx.fill();
+  ctx.strokeStyle = '#334155';
+  ctx.lineWidth = 2;
   ctx.stroke();
-  ctx.fillStyle = '#061534';
-  ctx.font = '900 13px sans-serif';
-  ctx.fillText('DILG', 88, bottomY + 39);
 
-  ctx.fillStyle = '#1d4ed8';
-  ctx.beginPath();
-  ctx.arc(185, bottomY + 34, 34, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#facc15';
-  ctx.font = '900 11px sans-serif';
-  ctx.fillText('PILIPINAS', 158, bottomY + 38);
+  ctx.fillStyle = '#fbbf24';
+  ctx.font = '800 13px sans-serif';
+  ctx.fillText('COMPLIANCE RATING', statX + 22, statY + 30);
 
-  ctx.fillStyle = '#061534';
-  drawRoundedRect(ctx, 234, bottomY, 68, 68, 8);
-  ctx.fill();
   ctx.fillStyle = '#ffffff';
-  ctx.font = '900 22px sans-serif';
-  ctx.fillText('pd', 244, bottomY + 28);
-  ctx.fillText('mu', 244, bottomY + 54);
+  ctx.font = '900 38px sans-serif';
+  ctx.fillText(`${ratingPercent.toFixed(2)}%`, statX + 22, statY + 72);
+
+  ctx.fillStyle = '#cbd5e1';
+  ctx.font = '600 15px sans-serif';
+  ctx.fillText(metricSummary, statX + 22, statY + 100);
 }
 
-function exportSingleLguPng(record: LmpcRecord) {
-  const width = 1920;
-  const height = 1080;
+function drawCheckBadge(
+  ctx: CanvasRenderingContext2D,
+  checked: boolean,
+  x: number,
+  y: number,
+  w: number,
+  h: number
+) {
+  ctx.fillStyle = checked ? '#ecfdf5' : '#fff1f2';
+  drawRoundedRect(ctx, x, y, w, h, 8);
+  ctx.fill();
+
+  ctx.strokeStyle = checked ? '#10b981' : '#f43f5e';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  ctx.fillStyle = checked ? '#047857' : '#be123c';
+  ctx.font = '800 16px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(checked ? '✓' : '✕', x + w / 2, y + h / 2 + 6);
+  ctx.textAlign = 'left';
+}
+
+async function exportSingleLguPng(record: LmpcRecord) {
+  const [dilgImg, pdmuImg] = await Promise.all([
+    loadFirstAvailableImage(DILG_LOGO_PATHS),
+    loadFirstAvailableImage(PDMU_LOGO_PATHS),
+  ]);
+
+  const width = 1600;
+  const height = 960;
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
 
-  const bg = ctx.createLinearGradient(0, 0, 0, height);
-  bg.addColorStop(0, '#dbd8d5');
-  bg.addColorStop(0.22, '#faf6f0');
-  bg.addColorStop(1, '#fffaf4');
-  ctx.fillStyle = bg;
+  ctx.fillStyle = '#f1f5f9';
   ctx.fillRect(0, 0, width, height);
 
-  drawLeftCardSidebar(ctx, {
-    titleHighlight: record.lgu,
+  drawPortalBannerHeader(ctx, {
+    width,
+    badgeText: 'DILG Caraga • LMPC Scorecard',
+    mainTitle: record.lgu,
+    subtitleText: `${record.province} • As of ${formatAsOfDate()}`,
     ratingPercent: record.ratingPercent,
-    asOfText: formatAsOfDate(),
-    height,
+    metricSummary: `${record.checkedCount} / ${record.totalChecks} Checked • ${record.lackingCount} Lacking`,
+    dilgImg,
+    pdmuImg,
   });
 
-  const tableX = 435;
-  const tableY = 148;
-  const tableW = 1425;
-  const headerH = 190;
-  const bodyH = 420;
+  // Main card container
+  const cardX = 48;
+  const cardY = 224;
+  const cardW = width - 96;
+  const cardH = height - cardY - 44;
 
-  const colWidths = [
-    125, // EO
-    145, // WFP
-    130, // Training
-    127.5, // RPMES Q1
-    127.5, // RPMES Q2
-    127.5, // RPMES Q3
-    127.5, // RPMES Q4
-    127.5, // Minutes Q1
-    127.5, // Minutes Q2
-    127.5, // Minutes Q3
-    127.5, // Minutes Q4
-  ];
-
-  // Header background
-  ctx.fillStyle = '#ff3b4e';
-  ctx.fillRect(tableX, tableY, tableW, headerH);
-
-  // Body background
-  ctx.fillStyle = '#fcfaf2';
-  ctx.fillRect(tableX, tableY + headerH, tableW, bodyH);
-
-  // Grid lines
-  ctx.strokeStyle = '#d1d5db';
-  ctx.lineWidth = 1.5;
-  ctx.strokeRect(tableX, tableY, tableW, headerH + bodyH);
-
-  // Quarter row horizontal line
-  const quarterRowY = tableY + 115;
-  ctx.beginPath();
-  ctx.moveTo(tableX + colWidths[0] + colWidths[1] + colWidths[2], quarterRowY);
-  ctx.lineTo(tableX + tableW, quarterRowY);
+  ctx.fillStyle = '#ffffff';
+  drawRoundedRect(ctx, cardX, cardY, cardW, cardH, 20);
+  ctx.fill();
+  ctx.strokeStyle = '#e2e8f0';
+  ctx.lineWidth = 2;
   ctx.stroke();
 
-  // Vertical lines
-  let curX = tableX;
-  for (let i = 0; i < colWidths.length; i++) {
-    const w = colWidths[i];
-    if (i > 0) {
-      ctx.beginPath();
-      if (i === 3 || i === 7) {
-        ctx.moveTo(curX, tableY);
-      } else if (i > 3 && i < 11) {
-        ctx.moveTo(curX, quarterRowY);
-      } else {
-        ctx.moveTo(curX, tableY);
-      }
-      ctx.lineTo(curX, tableY + headerH + bodyH);
-      ctx.stroke();
-    }
+  ctx.fillStyle = '#061534';
+  ctx.font = '800 22px sans-serif';
+  ctx.fillText('LMPC Compliance Checklist Breakdown', cardX + 28, cardY + 42);
 
-    // Header labels
-    ctx.fillStyle = '#ffffff';
-    ctx.textAlign = 'center';
-    if (i === 0) {
-      ctx.font = '700 22px sans-serif';
-      ctx.fillText('Executive', curX + w / 2, tableY + 86);
-      ctx.fillText('Order', curX + w / 2, tableY + 114);
-    } else if (i === 1) {
-      ctx.font = '700 21px sans-serif';
-      ctx.fillText('Annual', curX + w / 2, tableY + 68);
-      ctx.fillText('Work', curX + w / 2, tableY + 95);
-      ctx.fillText('Financial', curX + w / 2, tableY + 122);
-      ctx.fillText('Plan', curX + w / 2, tableY + 149);
-    } else if (i === 2) {
-      ctx.font = '700 22px sans-serif';
-      ctx.fillText('Training', curX + w / 2, tableY + 102);
-    } else if (i === 3) {
-      const groupW = colWidths[3] + colWidths[4] + colWidths[5] + colWidths[6];
-      ctx.font = '700 22px sans-serif';
-      ctx.fillText('RPMES Form 3 of', curX + groupW / 2, tableY + 46);
-      ctx.fillText('Quarterly Meeting', curX + groupW / 2, tableY + 76);
-    } else if (i === 7) {
-      const groupW = colWidths[7] + colWidths[8] + colWidths[9] + colWidths[10];
-      ctx.font = '700 22px sans-serif';
-      ctx.fillText('Minutes of Quarterly', curX + groupW / 2, tableY + 46);
-      ctx.fillText('Meeting', curX + groupW / 2, tableY + 76);
-    }
+  ctx.fillStyle = '#64748b';
+  ctx.font = '600 15px sans-serif';
+  ctx.fillText(
+    'Green (✓) = Complied / Checked   •   Red (✕) = Lacking / For Submission',
+    cardX + 28,
+    cardY + 68
+  );
 
-    if (i >= 3) {
-      const qLabel = `Q${((i - 3) % 4) + 1}`;
-      ctx.font = '800 25px sans-serif';
-      ctx.fillText(qLabel, curX + w / 2, quarterRowY + 46);
-    }
+  // 2-column grid of indicator items
+  const cols = 2;
+  const gapX = 20;
+  const gapY = 14;
+  const gridX = cardX + 28;
+  const gridY = cardY + 92;
+  const itemW = (cardW - 56 - gapX) / cols;
+  const itemH = 74;
 
-    // Check / Cross icon in single LGU row
-    const doc = record.docStatuses[i];
-    const checked = Boolean(doc?.checked);
-    drawCheckOrCross(
-      ctx,
-      checked,
-      curX + w / 2,
-      tableY + headerH + bodyH / 2,
-      15
+  record.docStatuses.forEach((doc, idx) => {
+    const colIdx = idx % cols;
+    const rowIdx = Math.floor(idx / cols);
+    const ix = gridX + colIdx * (itemW + gapX);
+    const iy = gridY + rowIdx * (itemH + gapY);
+
+    ctx.fillStyle = doc.checked ? '#f0fdf4' : '#fff5f5';
+    drawRoundedRect(ctx, ix, iy, itemW, itemH, 12);
+    ctx.fill();
+
+    ctx.strokeStyle = doc.checked ? '#bbf7d0' : '#fecdd3';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    ctx.fillStyle = '#0f172a';
+    ctx.font = '700 17px sans-serif';
+    ctx.fillText(doc.label, ix + 18, iy + 32);
+
+    ctx.fillStyle = doc.checked ? '#15803d' : '#b91c1c';
+    ctx.font = '800 12px sans-serif';
+    ctx.fillText(
+      doc.checked ? 'STATUS: CHECKED' : 'STATUS: LACKING',
+      ix + 18,
+      iy + 55
     );
 
-    ctx.textAlign = 'left';
-    curX += w;
-  }
+    drawCheckBadge(ctx, doc.checked, ix + itemW - 62, iy + 18, 42, 38);
+  });
 
   const link = document.createElement('a');
   link.download = `${normalizeKey(record.lgu).replace(/\s+/g, '-')}-lmpc-card.png`;
@@ -886,15 +871,23 @@ function exportSingleLguPng(record: LmpcRecord) {
   link.click();
 }
 
-function exportProvinceSummaryPng(provinceName: string, provinceRecords: LmpcRecord[]) {
+async function exportProvinceSummaryPng(
+  provinceName: string,
+  provinceRecords: LmpcRecord[]
+) {
   if (provinceRecords.length === 0) return;
 
+  const [dilgImg, pdmuImg] = await Promise.all([
+    loadFirstAvailableImage(DILG_LOGO_PATHS),
+    loadFirstAvailableImage(PDMU_LOGO_PATHS),
+  ]);
+
   const rowCount = provinceRecords.length;
-  const rowH = rowCount > 14 ? 44 : 56;
-  const headerH = 122;
-  const tableTop = 76;
-  const height = Math.max(1080, tableTop + headerH + rowCount * rowH + 90);
-  const width = 1920;
+  const rowH = rowCount > 14 ? 46 : 54;
+  const headerRowH = 68;
+  const tableTop = 224;
+  const height = Math.max(960, tableTop + headerRowH + rowCount * rowH + 64);
+  const width = 1840;
 
   const canvas = document.createElement('canvas');
   canvas.width = width;
@@ -904,159 +897,104 @@ function exportProvinceSummaryPng(provinceName: string, provinceRecords: LmpcRec
 
   const avgRating =
     provinceRecords.reduce((acc, r) => acc + r.ratingPercent, 0) / rowCount;
+  const totalLacking = provinceRecords.reduce(
+    (acc, r) => acc + r.lackingCount,
+    0
+  );
 
-  const bg = ctx.createLinearGradient(0, 0, 0, height);
-  bg.addColorStop(0, '#dbd8d5');
-  bg.addColorStop(0.2, '#faf6f0');
-  bg.addColorStop(1, '#fffaf4');
-  ctx.fillStyle = bg;
+  ctx.fillStyle = '#f1f5f9';
   ctx.fillRect(0, 0, width, height);
 
-  drawLeftCardSidebar(ctx, {
-    titleHighlight: provinceName,
+  drawPortalBannerHeader(ctx, {
+    width,
+    badgeText: 'DILG Caraga • Province LMPC Matrix',
+    mainTitle: provinceName,
+    subtitleText: `Local Project Monitoring Committee Summary • As of ${formatAsOfDate()}`,
     ratingPercent: avgRating,
-    asOfText: formatAsOfDate(),
-    height,
+    metricSummary: `${rowCount} LGUs • ${totalLacking} Total Lacking Items`,
+    dilgImg,
+    pdmuImg,
   });
 
-  const tableX = 392;
-  const tableW = 1485;
+  const tableX = 48;
+  const tableW = width - 96;
+  const lguColW = 310;
+  const ratingColW = 150;
+  const indAreaW = tableW - lguColW - ratingColW;
+  const indColW = indAreaW / 11;
 
-  const lguColW = 335;
-  const ratingColW = 160;
-  const remainingW = tableW - lguColW - ratingColW;
-  const indW = remainingW / 11;
-
-  // Header
-  ctx.fillStyle = '#ff3b4e';
-  ctx.fillRect(tableX, tableTop, tableW, headerH);
-
-  // Body rows
-  for (let rIdx = 0; rIdx < rowCount; rIdx++) {
-    const ry = tableTop + headerH + rIdx * rowH;
-    ctx.fillStyle = rIdx % 2 === 0 ? '#fcfaf2' : '#f5f1e6';
-    ctx.fillRect(tableX, ry, tableW, rowH);
-  }
-
-  ctx.strokeStyle = '#cbd5e1';
-  ctx.lineWidth = 1.5;
-  ctx.strokeRect(tableX, tableTop, tableW, headerH + rowCount * rowH);
-
-  const subRowY = tableTop + 76;
-  const indStartX = tableX + lguColW;
-  const rpmesStartX = indStartX + indW * 3;
-  const minutesStartX = indStartX + indW * 7;
-  const ratingStartX = indStartX + indW * 11;
-
-  // Horizontal dividers
-  ctx.beginPath();
-  ctx.moveTo(rpmesStartX, subRowY);
-  ctx.lineTo(ratingStartX, subRowY);
-  ctx.moveTo(tableX, tableTop + headerH);
-  ctx.lineTo(tableX + tableW, tableTop + headerH);
-  for (let rIdx = 1; rIdx < rowCount; rIdx++) {
-    const ry = tableTop + headerH + rIdx * rowH;
-    ctx.moveTo(tableX, ry);
-    ctx.lineTo(tableX + tableW, ry);
-  }
-  ctx.stroke();
-
-  // Header text
-  ctx.fillStyle = '#ffffff';
-  ctx.textAlign = 'center';
-
-  ctx.font = '800 20px sans-serif';
-  ctx.fillText('LGU', tableX + lguColW / 2, tableTop + 68);
-
-  ctx.font = '700 17px sans-serif';
-  ctx.fillText('Executive', indStartX + indW * 0.5, tableTop + 56);
-  ctx.fillText('Order', indStartX + indW * 0.5, tableTop + 78);
-
-  ctx.font = '700 15px sans-serif';
-  ctx.fillText('Annual Work', indStartX + indW * 1.5, tableTop + 44);
-  ctx.fillText('Financial', indStartX + indW * 1.5, tableTop + 66);
-  ctx.fillText('Plan', indStartX + indW * 1.5, tableTop + 88);
-
-  ctx.font = '700 17px sans-serif';
-  ctx.fillText('Training', indStartX + indW * 2.5, tableTop + 68);
-
-  ctx.font = '700 16px sans-serif';
-  ctx.fillText('RPMES Form 3 of', rpmesStartX + indW * 2, tableTop + 34);
-  ctx.fillText('Quarterly Meeting', rpmesStartX + indW * 2, tableTop + 58);
-
-  ctx.fillText('Minutes of Quarterly', minutesStartX + indW * 2, tableTop + 34);
-  ctx.fillText('Meeting', minutesStartX + indW * 2, tableTop + 58);
-
-  for (let q = 0; q < 8; q++) {
-    const qLabel = `Q${(q % 4) + 1}`;
-    const qx = rpmesStartX + indW * (q + 0.5);
-    ctx.font = '800 17px sans-serif';
-    ctx.fillText(qLabel, qx, subRowY + 30);
-  }
-
-  ctx.font = '700 17px sans-serif';
-  ctx.fillText('Compliance', ratingStartX + ratingColW / 2, tableTop + 56);
-  ctx.fillText('Rating', ratingStartX + ratingColW / 2, tableTop + 80);
-
-  // Vertical column lines
-  const vLines = [
-    indStartX,
-    indStartX + indW,
-    indStartX + indW * 2,
-    rpmesStartX,
-    minutesStartX,
-    ratingStartX,
+  const shortHeaders = [
+    'EO',
+    'WFP',
+    'Training',
+    'RPMES Q1',
+    'RPMES Q2',
+    'RPMES Q3',
+    'RPMES Q4',
+    'Min Q1',
+    'Min Q2',
+    'Min Q3',
+    'Min Q4',
   ];
-  for (const vx of vLines) {
-    ctx.beginPath();
-    ctx.moveTo(vx, tableTop);
-    ctx.lineTo(vx, tableTop + headerH + rowCount * rowH);
-    ctx.stroke();
-  }
 
-  for (let qIdx = 1; qIdx < 4; qIdx++) {
-    ctx.beginPath();
-    ctx.moveTo(rpmesStartX + indW * qIdx, subRowY);
-    ctx.lineTo(rpmesStartX + indW * qIdx, tableTop + headerH + rowCount * rowH);
-    ctx.moveTo(minutesStartX + indW * qIdx, subRowY);
-    ctx.lineTo(minutesStartX + indW * qIdx, tableTop + headerH + rowCount * rowH);
-    ctx.stroke();
-  }
+  // Table header bar
+  ctx.fillStyle = '#061534';
+  drawRoundedRect(ctx, tableX, tableTop, tableW, headerRowH, 12);
+  ctx.fill();
 
-  // Rows data
-  provinceRecords.forEach((rec, idx) => {
-    const ry = tableTop + headerH + idx * rowH;
-    const cy = ry + rowH / 2;
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '800 16px sans-serif';
+  ctx.fillText('LGU / CITY / MUNICIPALITY', tableX + 18, tableTop + 40);
 
+  for (let i = 0; i < 11; i++) {
+    const cx = tableX + lguColW + i * indColW;
     ctx.textAlign = 'center';
+    ctx.font = '800 14px sans-serif';
+    ctx.fillText(shortHeaders[i], cx + indColW / 2, tableTop + 40);
+  }
+
+  ctx.textAlign = 'center';
+  ctx.font = '800 15px sans-serif';
+  ctx.fillText('RATING', tableX + lguColW + indAreaW + ratingColW / 2, tableTop + 40);
+  ctx.textAlign = 'left';
+
+  // Data rows
+  provinceRecords.forEach((rec, idx) => {
+    const ry = tableTop + headerRowH + 8 + idx * rowH;
+    const innerH = rowH - 6;
+
+    ctx.fillStyle = idx % 2 === 0 ? '#ffffff' : '#f8fafc';
+    drawRoundedRect(ctx, tableX, ry, tableW, innerH, 8);
+    ctx.fill();
+
+    ctx.strokeStyle = '#e2e8f0';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
     ctx.fillStyle = '#0f172a';
-    ctx.font = '800 18px sans-serif';
-    const lguLabel =
-      rec.lgu.length > 28 ? `${rec.lgu.slice(0, 27)}…` : rec.lgu;
-    ctx.fillText(lguLabel, tableX + lguColW / 2, cy + 6);
+    ctx.font = '700 16px sans-serif';
+    const lguText = rec.lgu.length > 28 ? `${rec.lgu.slice(0, 27)}…` : rec.lgu;
+    ctx.fillText(lguText, tableX + 18, ry + innerH / 2 + 5);
 
     for (let i = 0; i < 11; i++) {
       const doc = rec.docStatuses[i];
-      const cx = indStartX + indW * (i + 0.5);
-      drawCheckOrCross(
-        ctx,
-        Boolean(doc?.checked),
-        cx,
-        cy,
-        Math.min(12, rowH * 0.22)
-      );
+      const cellX = tableX + lguColW + i * indColW + 6;
+      const cellW = Math.max(24, indColW - 12);
+      const cellY = ry + 6;
+      const cellH = Math.max(24, innerH - 12);
+      drawCheckBadge(ctx, Boolean(doc?.checked), cellX, cellY, cellW, cellH);
     }
 
-    ctx.fillStyle = '#0f172a';
-    ctx.font = '800 18px sans-serif';
+    ctx.fillStyle = '#061534';
+    ctx.font = '800 16px sans-serif';
+    ctx.textAlign = 'center';
     ctx.fillText(
-      `${rec.ratingPercent.toFixed(2)}%`,
-      ratingStartX + ratingColW / 2,
-      cy + 6
+      `${rec.ratingPercent.toFixed(1)}%`,
+      tableX + lguColW + indAreaW + ratingColW / 2,
+      ry + innerH / 2 + 5
     );
+    ctx.textAlign = 'left';
   });
-
-  ctx.textAlign = 'left';
 
   const link = document.createElement('a');
   link.download = `${normalizeKey(provinceName).replace(/\s+/g, '-')}-lmpc-summary.png`;
