@@ -56,7 +56,7 @@ const FOCAL_ACCOUNTS: FocalAccount[] = [
     code: 'PDMU-REG-2026',
   },
   {
-    username: 'pdmu.adns',
+    username: 'pdmu.adn',
     label: 'Agusan del Norte Focal',
     province: 'Agusan del Norte',
     code: 'PDMU-ADN-2026',
