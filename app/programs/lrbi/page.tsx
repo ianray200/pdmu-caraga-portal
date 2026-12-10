@@ -23,6 +23,109 @@ const CARAGA_PROVINCES = [
   'Surigao del Sur',
 ];
 
+const RBIS_ACTION_PLAN_ROWS = [
+  { area: 'Butuan City', totalLgus: 1, submitted: 1, rate: '100.00%' },
+  { area: 'Agusan del Norte', totalLgus: 12, submitted: 12, rate: '100.00%' },
+  { area: 'Agusan del Sur', totalLgus: 15, submitted: 15, rate: '100.00%' },
+  { area: 'Surigao del Norte', totalLgus: 22, submitted: 21, rate: '95.45%' },
+  { area: 'Surigao del Sur', totalLgus: 20, submitted: 20, rate: '100.00%' },
+  { area: 'Dinagat Islands', totalLgus: 8, submitted: 8, rate: '100.00%' },
+];
+
+const ADN_ROAD_INVENTORY_ROWS = [
+  {
+    classification: 'Provincial Road',
+    lgu: 'N/A',
+    enrolledKm: '251.83',
+    compliance: '100.00%',
+    badgeTone: 'sky',
+  },
+  {
+    classification: 'City Road',
+    lgu: 'City of Butuan',
+    enrolledKm: '145.472',
+    compliance: '100.00%',
+    badgeTone: 'amber',
+  },
+  {
+    classification: 'City Road',
+    lgu: 'City of Cabadbaran',
+    enrolledKm: '23.846',
+    compliance: '89.91%',
+    badgeTone: 'amber',
+  },
+  {
+    classification: 'Municipal Road',
+    lgu: 'Buenavista',
+    enrolledKm: 'No Inventory Enrolled',
+    compliance: '0.00%',
+    badgeTone: 'emerald',
+  },
+  {
+    classification: 'Municipal Road',
+    lgu: 'Carmen',
+    enrolledKm: 'No Inventory Enrolled',
+    compliance: '0.00%',
+    badgeTone: 'emerald',
+  },
+  {
+    classification: 'Municipal Road',
+    lgu: 'Jabonga',
+    enrolledKm: 'No Inventory Enrolled',
+    compliance: '0.00%',
+    badgeTone: 'emerald',
+  },
+  {
+    classification: 'Municipal Road',
+    lgu: 'Kitcharao',
+    enrolledKm: '8.689',
+    compliance: '58.80%',
+    badgeTone: 'emerald',
+  },
+  {
+    classification: 'Municipal Road',
+    lgu: 'Las Nieves',
+    enrolledKm: 'No Inventory Enrolled',
+    compliance: '0.00%',
+    badgeTone: 'emerald',
+  },
+  {
+    classification: 'Municipal Road',
+    lgu: 'Magallanes',
+    enrolledKm: 'No Inventory Enrolled',
+    compliance: '0.00%',
+    badgeTone: 'emerald',
+  },
+  {
+    classification: 'Municipal Road',
+    lgu: 'Nasipit',
+    enrolledKm: 'No Inventory Enrolled',
+    compliance: '0.00%',
+    badgeTone: 'emerald',
+  },
+  {
+    classification: 'Municipal Road',
+    lgu: 'Santiago',
+    enrolledKm: 'No Inventory Enrolled',
+    compliance: '0.00%',
+    badgeTone: 'emerald',
+  },
+  {
+    classification: 'Municipal Road',
+    lgu: 'Tubay',
+    enrolledKm: 'No Inventory Enrolled',
+    compliance: '0.00%',
+    badgeTone: 'emerald',
+  },
+  {
+    classification: 'Municipal Road',
+    lgu: 'RTR',
+    enrolledKm: 'No Inventory Enrolled',
+    compliance: '0.00%',
+    badgeTone: 'emerald',
+  },
+];
+
 const PAGE_SIZE = 15;
 
 interface LrbiRecord {
@@ -294,6 +397,14 @@ function parseSheetCsv(
   };
 }
 
+function escapeCsvCell(value: string): string {
+  const safe = String(value ?? '');
+  if (safe.includes('"') || safe.includes(',') || safe.includes('\n')) {
+    return `"${safe.replace(/"/g, '""')}"`;
+  }
+  return safe;
+}
+
 export default function Page() {
   const [headers, setHeaders] = useState<string[]>([]);
   const [records, setRecords] = useState<LrbiRecord[]>([]);
@@ -313,6 +424,7 @@ export default function Page() {
   const [selectedRowIndex, setSelectedRowIndex] = useState<number>(0);
   const [currentPage, setCurrentPage] = useState(1);
   const [showAllDetailFields, setShowAllDetailFields] = useState(false);
+  const [copiedAi, setCopiedAi] = useState(false);
 
   const loadLrbiData = useCallback(async (silent = false) => {
     if (!silent) setIsLoading(true);
@@ -486,13 +598,102 @@ export default function Page() {
       });
   }, [activeRecord, headers, showAllDetailFields]);
 
+  const aiSummaryText = useMemo(() => {
+    const scopeLabel =
+      selectedMunicipality !== 'All'
+        ? `${selectedMunicipality} (${selectedProvince !== 'All' ? selectedProvince : 'Caraga'})`
+        : selectedProvince !== 'All'
+        ? selectedProvince
+        : 'Caraga Region (All LGUs)';
+
+    const noInventoryLgus = ADN_ROAD_INVENTORY_ROWS.filter(
+      (r) => r.enrolledKm.toLowerCase() === 'no inventory enrolled'
+    ).map((r) => r.lgu);
+
+    return [
+      `LRBI & RBIS Executive Summary (${scopeLabel}) — As of December 10, 2026`,
+      `• RBIS Action Plan Submission: 77 out of 78 trained LGUs (98.72%) across Caraga submitted Action Plans; only Placer (Surigao del Norte) remains pending.`,
+      `• Filtered Sheet Scope: ${filteredRecords.length} record(s) with ${formatKm(
+        totals.enrolledSum
+      )} Km total enrolled length vs. ${formatKm(totals.targetSum)} Km target road length.`,
+      `• Agusan del Norte & Butuan City Road Inventory Highlights: Provincial Road (N/A) at 251.83 Km (100.00%), City of Butuan at 145.472 Km (100.00%), City of Cabadbaran at 23.846 Km (89.91%), and Kitcharao at 8.689 Km (58.80%).`,
+      `• LGUs with No Inventory Enrolled (ADN Municipal Roads): ${noInventoryLgus.join(', ')}.`,
+    ].join('\n');
+  }, [selectedProvince, selectedMunicipality, filteredRecords.length, totals]);
+
+  const handleCopyAiSummary = async () => {
+    try {
+      await navigator.clipboard.writeText(aiSummaryText);
+      setCopiedAi(true);
+      setTimeout(() => setCopiedAi(false), 2000);
+    } catch {
+      setCopiedAi(false);
+    }
+  };
+
+  const handleExportCsv = () => {
+    const lines: string[] = [];
+
+    lines.push('SUMMARY OF RBIS ACTION PLAN SUBMISSION (AS OF DECEMBER 10, 2026)');
+    lines.push('Province / City,Total No. of LGUs,Action Plan Submitted,Submission Rate');
+    for (const row of RBIS_ACTION_PLAN_ROWS) {
+      lines.push(
+        [
+          escapeCsvCell(row.area),
+          escapeCsvCell(String(row.totalLgus)),
+          escapeCsvCell(String(row.submitted)),
+          escapeCsvCell(row.rate),
+        ].join(',')
+      );
+    }
+    lines.push('Total,78,77,98.72%');
+    lines.push('');
+
+    lines.push('AGUSAN DEL NORTE & BUTUAN CITY ROAD INVENTORY UPDATING');
+    lines.push(
+      'Road Classification,City/Municipality,Actual Accomplished Overall Length (km),Compliance Rating'
+    );
+    for (const row of ADN_ROAD_INVENTORY_ROWS) {
+      lines.push(
+        [
+          escapeCsvCell(row.classification),
+          escapeCsvCell(row.lgu),
+          escapeCsvCell(row.enrolledKm),
+          escapeCsvCell(row.compliance),
+        ].join(',')
+      );
+    }
+    lines.push('');
+
+    if (headers.length > 0 && filteredRecords.length > 0) {
+      lines.push('FILTERED LRBI MONITORING SHEET RECORDS');
+      lines.push(headers.map((h) => escapeCsvCell(h)).join(','));
+      for (const rec of filteredRecords) {
+        lines.push(rec.cells.map((c) => escapeCsvCell(c)).join(','));
+      }
+    }
+
+    const blob = new Blob([lines.join('\n')], {
+      type: 'text/csv;charset=utf-8;',
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `lrbi-rbis-summary-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <PortalPageShell
       badge="DILG Programs & Initiatives"
       title="LRBI"
-      subtitle="Local Road and Bridge Inventory (LRBI) records, enrolled road lengths, targets, and LGU monitoring across Caraga Region."
+      subtitle="Local Roads & Bridges Inventory (LRBI) — RBIS Action Plan submission, road inventory accomplishment, AI brief, and export."
     >
       <div className="mx-auto w-full max-w-[1600px] space-y-6">
+        {/* Top Status, AI Export & Sync Bar */}
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-3.5 shadow-sm">
           <div className="flex flex-wrap items-center gap-2.5">
             <span
@@ -502,10 +703,10 @@ export default function Page() {
                   : 'border-amber-200 bg-amber-50 text-amber-900'
               }`}
             >
-              Source: {records.length > 0 ? 'Live Google Sheet' : 'No Data'}
+              Source: {records.length > 0 ? 'Live Google Sheet' : 'Summary & Sheet'}
             </span>
             <span className="text-xs text-slate-500">
-              LRBI Monitoring Sheet
+              Update as of December 10, 2026
               {selectedProvince !== 'All' ? ` • ${selectedProvince}` : ''}
               {selectedMunicipality !== 'All' ? ` • ${selectedMunicipality}` : ''}
             </span>
@@ -521,16 +722,199 @@ export default function Page() {
             )}
           </div>
 
-          <button
-            type="button"
-            onClick={() => loadLrbiData(false)}
-            disabled={isLoading}
-            className="cursor-pointer rounded-xl bg-[#061534] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#0d2558] disabled:opacity-60"
-          >
-            {isLoading ? 'Syncing Sheet...' : 'Sync Sheet'}
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={handleExportCsv}
+              className="cursor-pointer rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2 text-xs font-bold text-amber-950 transition hover:bg-amber-100"
+            >
+              Export CSV
+            </button>
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="cursor-pointer rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-bold text-slate-800 transition hover:bg-slate-50"
+            >
+              Export / Print PDF
+            </button>
+            <button
+              type="button"
+              onClick={() => loadLrbiData(false)}
+              disabled={isLoading}
+              className="cursor-pointer rounded-xl bg-[#061534] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#0d2558] disabled:opacity-60"
+            >
+              {isLoading ? 'Syncing Sheet...' : 'Sync Sheet'}
+            </button>
+          </div>
         </div>
 
+        {/* Summary of RBIS Action Plan Submission + AI Brief Card */}
+        <section className="grid grid-cols-1 gap-6 xl:grid-cols-12">
+          <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm xl:col-span-7">
+            <div className="border-b border-slate-200 bg-[#061534] px-6 py-4 text-white">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-amber-300">
+                Local Roads &amp; Bridges Inventory • Update as of December 10, 2026
+              </p>
+              <h2 className="mt-0.5 text-lg font-black">
+                Summary of RBIS Action Plan Submission
+              </h2>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse text-left">
+                <thead>
+                  <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                    <th className="px-4 py-3">Province / City</th>
+                    <th className="px-4 py-3 text-center">Total No. of LGUs</th>
+                    <th className="px-4 py-3 text-center">
+                      Action Plan Submitted of Trained LGUs
+                    </th>
+                    <th className="px-4 py-3 text-right">Submission %</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 text-xs">
+                  {RBIS_ACTION_PLAN_ROWS.map((item) => (
+                    <tr key={item.area} className="hover:bg-slate-50">
+                      <td className="px-4 py-2.5 font-bold text-[#061534]">
+                        {item.area}
+                      </td>
+                      <td className="px-4 py-2.5 text-center font-semibold text-slate-800">
+                        {item.totalLgus}
+                      </td>
+                      <td className="px-4 py-2.5 text-center font-semibold text-slate-800">
+                        {item.submitted}
+                      </td>
+                      <td className="px-4 py-2.5 text-right font-black text-emerald-800">
+                        {item.rate}
+                      </td>
+                    </tr>
+                  ))}
+                  <tr className="border-t-2 border-slate-300 bg-amber-50/70 font-black text-[#061534]">
+                    <td className="px-4 py-3">Total</td>
+                    <td className="px-4 py-3 text-center">78</td>
+                    <td className="px-4 py-3 text-center">77</td>
+                    <td className="px-4 py-3 text-right text-emerald-900">98.72%</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* Right: RBIS Training Note + AI Summary Generator */}
+          <div className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-6 shadow-sm xl:col-span-5">
+            <div className="space-y-4">
+              <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-4">
+                <p className="text-xs font-semibold leading-relaxed text-[#061534]">
+                  All <span className="font-black">78 LGUs</span> in the Caraga
+                  Region have undergone training on the use of the Local Roads and
+                  Bridges Information System (LRBIS).
+                </p>
+                <p className="mt-2.5 text-xs font-semibold leading-relaxed text-slate-800">
+                  However, the following LGU in the{' '}
+                  <span className="font-bold text-[#061534]">
+                    Province of Surigao del Norte
+                  </span>{' '}
+                  has yet to submit its respective Action Plan:
+                </p>
+                <ul className="mt-1.5 list-disc pl-5 text-sm font-black text-[#061534]">
+                  <li>Placer</li>
+                </ul>
+              </div>
+
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center rounded-md bg-[#061534] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-300">
+                    AI Executive Summary
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleCopyAiSummary}
+                    className="cursor-pointer rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-bold text-slate-700 transition hover:bg-slate-100"
+                  >
+                    {copiedAi ? 'Copied!' : 'Copy AI Brief'}
+                  </button>
+                </div>
+                <pre className="mt-2.5 whitespace-pre-wrap font-sans text-xs leading-relaxed text-slate-700">
+                  {aiSummaryText}
+                </pre>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Consolidated Accomplishment Report on Road Inventory Updating (ADN & Butuan City) */}
+        <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-6 py-4">
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-wider text-amber-700">
+                Consolidated Accomplishment Report on Road Inventory Updating
+              </p>
+              <h2 className="mt-0.5 text-lg font-black text-[#061534]">
+                Agusan del Norte &amp; Butuan City (As of December 10, 2026)
+              </h2>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold">
+              <span className="text-slate-500">Legend:</span>
+              <span className="rounded-full border border-sky-200 bg-sky-50 px-2.5 py-0.5 text-sky-900">
+                Provincial Road
+              </span>
+              <span className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-amber-900">
+                City Road
+              </span>
+              <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-emerald-900">
+                Municipal Road
+              </span>
+              <span className="rounded-full border border-rose-200 bg-rose-50 px-2.5 py-0.5 text-rose-900">
+                Barangay Road
+              </span>
+            </div>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full border-collapse text-left">
+              <thead>
+                <tr className="border-b border-slate-200 bg-[#061534] text-[11px] font-bold uppercase tracking-wider text-white">
+                  <th className="px-4 py-3">Road Classification</th>
+                  <th className="px-4 py-3">City / Municipality</th>
+                  <th className="px-4 py-3 text-right">
+                    Actual Accomplished Overall Length (km) Enrolled as of Dec 3, 2026
+                  </th>
+                  <th className="px-4 py-3 text-right">Compliance Rating</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 text-xs">
+                {ADN_ROAD_INVENTORY_ROWS.map((row) => {
+                  const rowBg =
+                    row.badgeTone === 'sky'
+                      ? 'bg-sky-50/40'
+                      : row.badgeTone === 'amber'
+                      ? 'bg-amber-50/40'
+                      : 'bg-emerald-50/25';
+
+                  return (
+                    <tr key={`${row.classification}-${row.lgu}`} className={rowBg}>
+                      <td className="px-4 py-2.5 font-bold text-[#061534]">
+                        {row.classification}
+                      </td>
+                      <td className="px-4 py-2.5 font-semibold text-slate-900">
+                        {row.lgu}
+                      </td>
+                      <td className="px-4 py-2.5 text-right font-bold text-slate-800">
+                        {row.enrolledKm}
+                      </td>
+                      <td className="px-4 py-2.5 text-right font-black text-[#061534]">
+                        {row.compliance}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        {/* KPI Cards from Live Sheet */}
         <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
             <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
@@ -593,6 +977,7 @@ export default function Page() {
           </div>
         </section>
 
+        {/* Search & Province / Municipality Filter Controls */}
         <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
           <div className="grid grid-cols-1 gap-4 md:grid-cols-12 md:items-end">
             <div className="md:col-span-5">
@@ -672,6 +1057,7 @@ export default function Page() {
           </div>
         </section>
 
+        {/* Data Table + Row Inspector */}
         <section className="grid grid-cols-1 gap-6 xl:grid-cols-12">
           <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm xl:col-span-8">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-6 py-4">
