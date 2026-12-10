@@ -208,12 +208,10 @@ function parseSheetCsv(
     );
   });
 
-  // Unahin ang eksaktong "total overall length enrolled" para hindi sumabit sa ibang haba
   const enrolledColIndex = findLastMatchingColumn(headers, (lower) =>
     lower.includes('total overall length enrolled')
   );
 
-  // Unahin ang eksaktong "target road length (km)" o "target road length"
   const exactTargetColIndex = findLastMatchingColumn(
     headers,
     (lower) =>
@@ -314,6 +312,7 @@ export default function Page() {
   const [selectedMunicipality, setSelectedMunicipality] = useState('All');
   const [selectedRowIndex, setSelectedRowIndex] = useState<number>(0);
   const [currentPage, setCurrentPage] = useState(1);
+  const [showAllDetailFields, setShowAllDetailFields] = useState(false);
 
   const loadLrbiData = useCallback(async (silent = false) => {
     if (!silent) setIsLoading(true);
@@ -473,6 +472,19 @@ export default function Page() {
 
   const activeRecord =
     filteredRecords[selectedRowIndex] || paginatedRecords[0] || null;
+
+  const detailItems = useMemo(() => {
+    if (!activeRecord) return [];
+    return headers
+      .map((header, idx) => ({
+        header,
+        value: (activeRecord.cells[idx] || '').trim(),
+      }))
+      .filter((item) => {
+        if (showAllDetailFields) return true;
+        return item.value.length > 0 && item.value !== '—';
+      });
+  }, [activeRecord, headers, showAllDetailFields]);
 
   return (
     <PortalPageShell
@@ -814,54 +826,43 @@ export default function Page() {
             )}
           </div>
 
-          <div className="self-start rounded-2xl border border-slate-200 bg-white p-6 shadow-sm xl:col-span-4">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-amber-700">
-              Record Details
-            </p>
+          <div className="self-start rounded-2xl border border-slate-200 bg-white p-5 shadow-sm xl:col-span-4">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-amber-700">
+                Record Details
+              </p>
+              {activeRecord && (
+                <button
+                  type="button"
+                  onClick={() => setShowAllDetailFields((prev) => !prev)}
+                  className="cursor-pointer rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-bold text-slate-700 transition hover:bg-slate-100"
+                >
+                  {showAllDetailFields ? 'Filled Only' : `All (${headers.length})`}
+                </button>
+              )}
+            </div>
 
             {activeRecord ? (
-              <div className="mt-3 space-y-2.5">
-                <div className="rounded-xl border border-amber-200/80 bg-amber-50/50 px-3.5 py-2.5">
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-amber-800">
+              <div className="mt-3 max-h-[680px] space-y-1.5 overflow-y-auto pr-1">
+                <div className="flex items-center justify-between gap-2 rounded-lg border border-amber-200/80 bg-amber-50/50 px-3 py-2">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-amber-800">
                     Province
-                  </p>
-                  <p className="mt-0.5 text-xs font-bold text-slate-900">
+                  </span>
+                  <span className="text-xs font-bold text-slate-900">
                     {activeRecord.province || '—'}
-                  </p>
+                  </span>
                 </div>
 
-                {activeRecord.enrolledLength && (
-                  <div className="rounded-xl border border-emerald-200/80 bg-emerald-50/60 px-3.5 py-2.5">
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-800">
-                      Total Overall Length Enrolled as of November 30, 2026
-                    </p>
-                    <p className="mt-0.5 text-sm font-black text-emerald-900">
-                      {activeRecord.enrolledLength}
-                    </p>
-                  </div>
-                )}
-
-                {activeRecord.targetRoadLength && (
-                  <div className="rounded-xl border border-slate-200 bg-slate-100/70 px-3.5 py-2.5">
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-slate-600">
-                      Target Road Length (Km)
-                    </p>
-                    <p className="mt-0.5 text-sm font-black text-[#061534]">
-                      {activeRecord.targetRoadLength}
-                    </p>
-                  </div>
-                )}
-
-                {headers.map((header, idx) => (
+                {detailItems.map((item, idx) => (
                   <div
                     key={`detail-${idx}`}
-                    className="rounded-xl border border-slate-100 bg-slate-50/80 px-3.5 py-2.5"
+                    className="rounded-lg border border-slate-100 bg-slate-50/80 px-3 py-2"
                   >
                     <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                      {header}
+                      {item.header}
                     </p>
-                    <p className="mt-0.5 text-xs font-semibold text-slate-900 break-words">
-                      {activeRecord.cells[idx] || '—'}
+                    <p className="mt-0.5 break-words text-xs font-semibold text-slate-900">
+                      {item.value || '—'}
                     </p>
                   </div>
                 ))}
