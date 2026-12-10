@@ -12,6 +12,7 @@ interface LguChecklistRecord {
   lgu: string;
   checkedCount: number;
   totalChecks: number;
+  lackingCount: number;
   ratingPercent: number;
   hasSubmission: boolean;
   docStatuses: Array<{
@@ -262,6 +263,7 @@ function mapCsvToLguRecords(csvText: string): LguChecklistRecord[] {
     }
 
     const totalChecks = Math.max(docStatuses.length, 1);
+    const lackingCount = Math.max(0, totalChecks - checkedCount);
 
     let parsedRating: number | null =
       ratingColIndex >= 0 ? parsePercentValue(row[ratingColIndex] || '') : null;
@@ -289,6 +291,7 @@ function mapCsvToLguRecords(csvText: string): LguChecklistRecord[] {
       lgu: nameCell,
       checkedCount,
       totalChecks,
+      lackingCount,
       ratingPercent: computedPercent,
       hasSubmission,
       docStatuses,
@@ -310,7 +313,7 @@ export default function Page() {
   const [selectedProvince, setSelectedProvince] = useState('All');
   const [selectedMunicipality, setSelectedMunicipality] = useState('All');
   const [submissionFilter, setSubmissionFilter] = useState<
-    'All' | 'Submitted' | 'No Submission'
+    'All' | 'Submitted' | 'With Lacking' | 'No Submission'
   >('All');
   const [selectedRecord, setSelectedRecord] =
     useState<LguChecklistRecord | null>(null);
@@ -393,6 +396,7 @@ export default function Page() {
       const matchesSubmission =
         submissionFilter === 'All' ||
         (submissionFilter === 'Submitted' && item.hasSubmission) ||
+        (submissionFilter === 'With Lacking' && item.lackingCount > 0) ||
         (submissionFilter === 'No Submission' && !item.hasSubmission);
       const matchesQuery =
         !q ||
@@ -417,7 +421,11 @@ export default function Page() {
   const stats = useMemo(() => {
     const totalLgus = filteredRecords.length;
     const submittedCount = filteredRecords.filter((r) => r.hasSubmission).length;
-    const noSubmissionCount = filteredRecords.filter(
+    const totalLackingItems = filteredRecords.reduce(
+      (acc, r) => acc + r.lackingCount,
+      0
+    );
+    const zeroSubmissionLgus = filteredRecords.filter(
       (r) => !r.hasSubmission
     ).length;
     const avgRating =
@@ -428,14 +436,20 @@ export default function Page() {
           ).toFixed(2)
         : '0.00';
 
-    return { totalLgus, submittedCount, noSubmissionCount, avgRating };
+    return {
+      totalLgus,
+      submittedCount,
+      totalLackingItems,
+      zeroSubmissionLgus,
+      avgRating,
+    };
   }, [filteredRecords]);
 
   return (
     <PortalPageShell
       badge="DILG Programs & Initiatives"
       title="Infrastructure Audit"
-      subtitle="LGU checklist compliance, submission ratings, and missing submissions across Caraga Region."
+      subtitle="LGU checklist compliance, lacking submissions, and audit ratings across Caraga Region."
     >
       <div className="w-full max-w-[1600px] mx-auto space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-3.5 shadow-sm">
@@ -498,16 +512,27 @@ export default function Page() {
             </div>
           </div>
 
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <div
+            onClick={() =>
+              setSubmissionFilter((prev) =>
+                prev === 'With Lacking' ? 'All' : 'With Lacking'
+              )
+            }
+            className={`cursor-pointer rounded-2xl border p-5 shadow-sm transition ${
+              submissionFilter === 'With Lacking'
+                ? 'border-rose-400 bg-rose-50/40'
+                : 'border-slate-200 bg-white hover:border-rose-200'
+            }`}
+          >
             <p className="text-[11px] font-bold uppercase tracking-wider text-rose-700">
-              No Submission
+              Lacking Submissions
             </p>
             <div className="mt-2 flex items-end justify-between">
               <span className="text-3xl font-black text-rose-700">
-                {stats.noSubmissionCount}
+                {stats.totalLackingItems}
               </span>
               <span className="rounded-full bg-rose-50 px-2.5 py-0.5 text-[11px] font-bold text-rose-800">
-                0% / Unchecked
+                {stats.zeroSubmissionLgus} Zero-Sub LGUs
               </span>
             </div>
           </div>
@@ -597,14 +622,19 @@ export default function Page() {
                 value={submissionFilter}
                 onChange={(e) =>
                   setSubmissionFilter(
-                    e.target.value as 'All' | 'Submitted' | 'No Submission'
+                    e.target.value as
+                      | 'All'
+                      | 'Submitted'
+                      | 'With Lacking'
+                      | 'No Submission'
                   )
                 }
                 className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-xs font-bold text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#061534]"
               >
                 <option value="All">All LGUs</option>
                 <option value="Submitted">Submitted Only</option>
-                <option value="No Submission">No Submission Only</option>
+                <option value="With Lacking">With Lacking Docs</option>
+                <option value="No Submission">No Submission (0%)</option>
               </select>
 
               <button
@@ -683,6 +713,11 @@ export default function Page() {
                           <td className="py-3.5 px-4 align-top">
                             <p className="text-xs font-bold text-slate-800 mb-1">
                               {item.checkedCount} / {item.totalChecks} completed
+                              {item.lackingCount > 0 && (
+                                <span className="ml-1.5 text-rose-700">
+                                  ({item.lackingCount} lacking)
+                                </span>
+                              )}
                             </p>
                             <div className="h-2 w-28 overflow-hidden rounded-full bg-slate-200">
                               <div
@@ -704,14 +739,18 @@ export default function Page() {
                           <td className="py-3.5 px-4 align-top">
                             <span
                               className={`inline-block rounded-full border px-2.5 py-1 text-[11px] font-bold ${
-                                item.hasSubmission
-                                  ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                                  : 'bg-rose-50 text-rose-800 border-rose-200'
+                                !item.hasSubmission
+                                  ? 'bg-rose-50 text-rose-800 border-rose-200'
+                                  : item.lackingCount > 0
+                                    ? 'bg-amber-50 text-amber-900 border-amber-200'
+                                    : 'bg-emerald-50 text-emerald-800 border-emerald-200'
                               }`}
                             >
-                              {item.hasSubmission
-                                ? 'Submitted'
-                                : 'No Submission'}
+                              {!item.hasSubmission
+                                ? 'No Submission'
+                                : item.lackingCount > 0
+                                  ? `${item.lackingCount} Lacking`
+                                  : 'Complete'}
                             </span>
                           </td>
                         </tr>
@@ -736,7 +775,10 @@ export default function Page() {
                       {selectedRecord.lgu}
                     </h3>
                     <p className="text-xs text-slate-500">
-                      {selectedRecord.province}
+                      {selectedRecord.province} &bull;{' '}
+                      <span className="font-semibold text-rose-700">
+                        {selectedRecord.lackingCount} lacking
+                      </span>
                     </p>
                   </div>
                   <span className="rounded-full bg-[#061534] text-white px-3 py-1 text-xs font-black">
@@ -751,7 +793,7 @@ export default function Page() {
                       className={`flex items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-xs ${
                         doc.checked
                           ? 'border-emerald-200 bg-emerald-50/50 text-emerald-950'
-                          : 'border-slate-200 bg-slate-50 text-slate-600'
+                          : 'border-rose-200 bg-rose-50/40 text-rose-950'
                       }`}
                     >
                       <span className="font-semibold leading-snug">
@@ -761,10 +803,10 @@ export default function Page() {
                         className={`shrink-0 rounded-md px-2 py-0.5 text-[10px] font-extrabold uppercase ${
                           doc.checked
                             ? 'bg-emerald-100 text-emerald-800'
-                            : 'bg-slate-200 text-slate-700'
+                            : 'bg-rose-100 text-rose-800'
                         }`}
                       >
-                        {doc.checked ? 'Checked' : 'Unchecked'}
+                        {doc.checked ? 'Checked' : 'Lacking'}
                       </span>
                     </div>
                   ))}
