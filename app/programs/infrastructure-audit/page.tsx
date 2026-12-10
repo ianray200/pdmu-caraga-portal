@@ -106,15 +106,10 @@ function isCheckedCell(raw: string): boolean {
 
 function parsePercentValue(raw: string): number | null {
   if (!raw) return null;
-  const cleaned = raw.replace('%', '').trim();
-  const num = parseFloat(cleaned);
+  const trimmed = raw.trim();
+  if (!trimmed.includes('%')) return null;
+  const num = parseFloat(trimmed.replace('%', '').trim());
   if (!Number.isFinite(num)) return null;
-  if (raw.includes('%')) {
-    return Math.max(0, Math.min(100, Number(num.toFixed(2))));
-  }
-  if (num > 0 && num <= 1) {
-    return Math.max(0, Math.min(100, Number((num * 100).toFixed(2))));
-  }
   return Math.max(0, Math.min(100, Number(num.toFixed(2))));
 }
 
@@ -126,7 +121,7 @@ function mapCsvToLguRecords(csvText: string): LguChecklistRecord[] {
   let lguColIndex = -1;
   let ratingColIndex = -1;
 
-  for (let i = 0; i < Math.min(rows.length, 8); i++) {
+  for (let i = 0; i < Math.min(rows.length, 10); i++) {
     const normalizedCells = rows[i].map((c) => normalizeKey(c));
     const foundLgu = normalizedCells.findIndex(
       (c) =>
@@ -137,14 +132,27 @@ function mapCsvToLguRecords(csvText: string): LguChecklistRecord[] {
         c === 'city'
     );
     const foundRating = normalizedCells.findIndex(
-      (c) => c.includes('rating') || c.includes('percent') || c.includes('%')
+      (c) => c.includes('rating') || c.includes('percent') || c === '%'
     );
 
     if (foundLgu !== -1) {
       headerRowIndex = i;
       lguColIndex = foundLgu;
-      ratingColIndex = foundRating;
+      if (foundRating !== -1) ratingColIndex = foundRating;
       break;
+    }
+  }
+
+  if (ratingColIndex === -1) {
+    for (let i = 0; i < Math.min(rows.length, 10); i++) {
+      const normalizedCells = rows[i].map((c) => normalizeKey(c));
+      const foundRating = normalizedCells.findIndex(
+        (c) => c.includes('rating') || c.includes('percent') || c === '%'
+      );
+      if (foundRating !== -1) {
+        ratingColIndex = foundRating;
+        break;
+      }
     }
   }
 
@@ -156,14 +164,15 @@ function mapCsvToLguRecords(csvText: string): LguChecklistRecord[] {
 
   const headerRow = rows[headerRowIndex] || [];
   const checkStartCol = lguColIndex + 1;
-  const checkEndCol =
+  const maxColsFromRating =
     ratingColIndex > checkStartCol ? ratingColIndex : headerRow.length;
+  const checkEndCol = Math.min(maxColsFromRating, checkStartCol + 6);
 
   const docLabels: string[] = [];
   for (let col = checkStartCol; col < checkEndCol; col++) {
     const rawHeader = (headerRow[col] || '').trim();
     if (!rawHeader || /^\d+$/.test(rawHeader)) {
-      docLabels.push(`Item ${col - checkStartCol + 1}`);
+      docLabels.push(`Document ${col - checkStartCol + 1}`);
     } else {
       docLabels.push(rawHeader);
     }
@@ -205,14 +214,25 @@ function mapCsvToLguRecords(csvText: string): LguChecklistRecord[] {
       const checked = isCheckedCell(cellVal);
       if (checked) checkedCount++;
       docStatuses.push({
-        label: docLabels[idx] || `Item ${idx + 1}`,
+        label: docLabels[idx] || `Document ${idx + 1}`,
         checked,
       });
     }
 
     const totalChecks = Math.max(docStatuses.length, 1);
-    const parsedRating =
+
+    let parsedRating: number | null =
       ratingColIndex >= 0 ? parsePercentValue(row[ratingColIndex] || '') : null;
+
+    if (parsedRating === null) {
+      for (let col = checkEndCol; col < row.length; col++) {
+        const pct = parsePercentValue(row[col] || '');
+        if (pct !== null) {
+          parsedRating = pct;
+          break;
+        }
+      }
+    }
 
     const computedPercent =
       parsedRating !== null
@@ -376,7 +396,6 @@ export default function Page() {
       subtitle="LGU checklist compliance, submission ratings, and missing submissions across Caraga Region."
     >
       <div className="w-full max-w-[1600px] mx-auto space-y-6">
-        {/* Sheet Sync Status Bar */}
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-3.5 shadow-sm">
           <div className="flex flex-wrap items-center gap-2.5">
             <span
@@ -408,7 +427,6 @@ export default function Page() {
           </button>
         </div>
 
-        {/* KPI Cards */}
         <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
             <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
@@ -467,7 +485,6 @@ export default function Page() {
           </div>
         </section>
 
-        {/* Filters */}
         <section className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 shadow-sm">
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-12 xl:items-end">
             <div className="xl:col-span-4">
@@ -564,7 +581,6 @@ export default function Page() {
           </div>
         </section>
 
-        {/* Main Content: LGU Checklist Table + Checklist Breakdown */}
         <section className="grid grid-cols-1 gap-6 xl:grid-cols-12">
           <div className="xl:col-span-8 rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-6 py-4">
@@ -665,7 +681,6 @@ export default function Page() {
             </div>
           </div>
 
-          {/* Selected LGU Checklist Breakdown */}
           <div className="xl:col-span-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm self-start">
             <p className="text-[11px] font-bold uppercase tracking-wider text-amber-700">
               LGU Checklist Breakdown
