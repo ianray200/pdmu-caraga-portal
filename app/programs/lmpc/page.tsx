@@ -849,7 +849,7 @@ async function exportSingleLguPng(record: LpmcRecord) {
     ctx.fillStyle = doc.checked ? '#15803d' : '#b91c1c';
     ctx.font = '800 12px sans-serif';
     ctx.fillText(
-      doc.checked ? 'STATUS: CHECKED' : 'STATUS: LACKING',
+      doc.checked ? 'STATUS: COMPLIED' : 'STATUS: LACKING',
       ix + 18,
       iy + 55
     );
@@ -1673,7 +1673,7 @@ export default function Page() {
                             : 'bg-rose-100 text-rose-800'
                         }`}
                       >
-                        {doc.checked ? 'Checked' : 'Lacking'}
+                        {doc.checked ? 'Complied' : 'Lacking'}
                       </span>
                     </div>
                   ))}
