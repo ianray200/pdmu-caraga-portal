@@ -32,34 +32,54 @@ const quickLinks = [
   {
     title: 'LGSF Dashboard',
     desc: 'Overview & Updates',
+    detail: 'Regional fund monitoring & summary',
     icon: '📊',
     href: '/funding-programs/lgsf',
   },
   {
     title: 'SBDP',
     desc: 'Barangay Development',
+    detail: 'Priority community project status',
     icon: '🏠',
     href: '/funding-programs/sbdp',
   },
   {
     title: 'FALGU',
     desc: 'Financial Assistance',
+    detail: 'LGU financial assistance tracking',
     icon: '💎',
     href: '/funding-programs/falgu',
   },
   {
     title: 'GEF',
     desc: 'Infra & Non-Infra',
+    detail: 'Infrastructure & non-infra portfolio',
     icon: '➕',
     href: '/funding-programs/gef',
   },
 ];
 
 const moreFunding = [
-  { name: 'SAFPB', href: '/funding-programs/safpb' },
-  { name: 'G3P', href: '/funding-programs/g3p' },
-  { name: 'RLIP', href: '/funding-programs/rlip' },
-  { name: 'RAPID', href: '/funding-programs/rapid' },
+  {
+    name: 'SAFPB',
+    fullName: 'Support to Barangay Development / Assistance Fund',
+    href: '/funding-programs/safpb',
+  },
+  {
+    name: 'G3P',
+    fullName: 'Green Green Green Program',
+    href: '/funding-programs/g3p',
+  },
+  {
+    name: 'RLIP',
+    fullName: 'Regional Local Infrastructure Program',
+    href: '/funding-programs/rlip',
+  },
+  {
+    name: 'RAPID',
+    fullName: 'Regional Assistance & Project Implementation',
+    href: '/funding-programs/rapid',
+  },
 ];
 
 function repairPhotoUrl(rawUrl?: string): string {
@@ -513,10 +533,13 @@ export default function Home() {
 
       {/* Quick Links, LGSF Dashboard & Recent Activities Section */}
       <main className="flex-1 max-w-[1600px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-10">
-        <div className="text-center mb-7">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-7">
           <h2 className="text-lg sm:text-xl font-extrabold uppercase tracking-wider text-slate-900 inline-block border-b-2 border-amber-500 pb-1">
             QUICK LINKS
           </h2>
+          <span className="text-xs font-medium text-slate-500">
+            Core PDMU Caraga program dashboards &amp; trackers
+          </span>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -524,16 +547,28 @@ export default function Home() {
             <Link
               key={item.href}
               href={item.href}
-              className="bg-blue-950 hover:bg-blue-900 text-white p-5 rounded-2xl border-b-4 border-amber-500 shadow-md hover:shadow-xl transition-all hover:-translate-y-0.5 flex items-center gap-4 group"
+              className="bg-blue-950 hover:bg-blue-900 text-white p-5 rounded-2xl border-b-4 border-amber-500 shadow-md hover:shadow-xl transition-all hover:-translate-y-0.5 flex flex-col justify-between group"
             >
-              <div className="bg-blue-900 group-hover:bg-blue-800 p-3 rounded-xl text-2xl flex items-center justify-center shrink-0">
-                {item.icon}
+              <div className="flex items-start gap-4">
+                <div className="bg-blue-900 group-hover:bg-blue-800 p-3 rounded-xl text-2xl flex items-center justify-center shrink-0">
+                  {item.icon}
+                </div>
+                <div className="min-w-0">
+                  <h3 className="font-bold text-sm sm:text-base tracking-tight group-hover:text-amber-300 transition">
+                    {item.title}
+                  </h3>
+                  <p className="text-xs font-semibold text-amber-200/90 mt-0.5">
+                    {item.desc}
+                  </p>
+                  <p className="text-[11px] text-slate-300 mt-1.5 leading-snug">
+                    {item.detail}
+                  </p>
+                </div>
               </div>
-              <div>
-                <h3 className="font-bold text-sm tracking-tight group-hover:text-amber-300 transition">
-                  {item.title}
-                </h3>
-                <p className="text-xs font-medium text-slate-300 mt-0.5">{item.desc}</p>
+
+              <div className="mt-4 pt-2.5 border-t border-white/10 flex items-center justify-between text-[11px] font-bold text-amber-300">
+                <span>View Tracker</span>
+                <span className="transition-transform group-hover:translate-x-0.5">→</span>
               </div>
             </Link>
           ))}
@@ -541,15 +576,21 @@ export default function Home() {
 
         {/* Other Funding Programs Strip */}
         <div className="mt-8 bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3 shadow-sm">
-          <span className="text-xs font-semibold uppercase tracking-wider text-slate-600">
-            Other Funding Programs:
-          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs font-bold uppercase tracking-wider text-slate-700">
+              Other Funding Programs:
+            </span>
+            <span className="text-xs text-slate-500">
+              Regional &amp; partner program pages
+            </span>
+          </div>
           <div className="flex flex-wrap gap-2">
             {moreFunding.map((prog) => (
               <Link
                 key={prog.href}
                 href={prog.href}
-                className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-blue-950 hover:text-amber-300 text-slate-800 transition"
+                title={prog.fullName}
+                className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-blue-950 hover:text-amber-300 text-slate-800 border border-slate-200/70 transition"
               >
                 {prog.name}
               </Link>
