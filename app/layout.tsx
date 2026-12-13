@@ -20,7 +20,9 @@ export const metadata: Metadata = {
   description:
     "Project Development and Management Unit (PDMU) Web Portal — DILG Caraga Region XIII.",
   icons: {
-    icon: "/logo/pdmu-logo.png",
+    icon: [
+      { url: "/logo/pdmu-logo.png", type: "image/png" },
+    ],
     shortcut: "/logo/pdmu-logo.png",
     apple: "/logo/pdmu-logo.png",
   },
