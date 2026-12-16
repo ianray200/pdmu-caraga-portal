@@ -313,6 +313,25 @@ function base64ToArrayBuffer(base64: string): ArrayBuffer {
   return bytes.buffer;
 }
 
+function getPageNumbers(currentPage: number, totalPages: number): (number | '...')[] {
+  if (totalPages <= 7) {
+    return Array.from({ length: totalPages }, (_, i) => i + 1);
+  }
+
+  const pages: (number | '...')[] = [1];
+  const start = Math.max(2, currentPage - 1);
+  const end = Math.min(totalPages - 1, currentPage + 1);
+
+  if (start > 2) pages.push('...');
+  for (let p = start; p <= end; p++) {
+    pages.push(p);
+  }
+  if (end < totalPages - 1) pages.push('...');
+  pages.push(totalPages);
+
+  return pages;
+}
+
 export default function RssaExtractionDashboard() {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -330,6 +349,10 @@ export default function RssaExtractionDashboard() {
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState<string>('');
 
+  // Pagination
+  const [currentPage, setCurrentPage] = useState<number>(1);
+  const [pageSize, setPageSize] = useState<number>(25);
+
   function resetFilters() {
     setCategoryFilter('ALL');
     setProvinceFilter('ALL');
@@ -337,6 +360,7 @@ export default function RssaExtractionDashboard() {
     setYearFilter('ALL');
     setStatusFilter('ALL');
     setSearchQuery('');
+    setCurrentPage(1);
   }
 
   async function fetchLatestFromGoogleDrive() {
@@ -387,6 +411,7 @@ export default function RssaExtractionDashboard() {
 
       setRecords(combinedRecords);
       setUploadedFiles(fileStatuses);
+      setCurrentPage(1);
       setStatusBanner(
         `Na-load ang ${combinedRecords.length.toLocaleString()} ka records gikan sa latest file(s) sa Google Drive (${fileStatuses.length} file(s)).`
       );
@@ -551,6 +576,21 @@ export default function RssaExtractionDashboard() {
       );
     });
   }, [records, categoryFilter, provinceFilter, cityFilter, yearFilter, statusFilter, searchQuery]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredRecords.length / pageSize));
+  const safePage = Math.min(currentPage, totalPages);
+  const pageStartIndex = (safePage - 1) * pageSize;
+  const pageEndIndex = Math.min(pageStartIndex + pageSize, filteredRecords.length);
+
+  const paginatedRecords = useMemo(
+    () => filteredRecords.slice(pageStartIndex, pageEndIndex),
+    [filteredRecords, pageStartIndex, pageEndIndex]
+  );
+
+  const pageNumbers = useMemo(
+    () => getPageNumbers(safePage, totalPages),
+    [safePage, totalPages]
+  );
 
   const totals = useMemo(() => {
     let subsidy = 0;
@@ -739,7 +779,10 @@ export default function RssaExtractionDashboard() {
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-6">
           <select
             value={categoryFilter}
-            onChange={(e) => setCategoryFilter(e.target.value as 'ALL' | DatasetCategory)}
+            onChange={(e) => {
+              setCategoryFilter(e.target.value as 'ALL' | DatasetCategory);
+              setCurrentPage(1);
+            }}
             className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
           >
             <option value="ALL">All Categories (RLIP &amp; LFP)</option>
@@ -752,6 +795,7 @@ export default function RssaExtractionDashboard() {
             onChange={(e) => {
               setProvinceFilter(e.target.value);
               setCityFilter('ALL');
+              setCurrentPage(1);
             }}
             className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
           >
@@ -765,7 +809,10 @@ export default function RssaExtractionDashboard() {
 
           <select
             value={cityFilter}
-            onChange={(e) => setCityFilter(e.target.value)}
+            onChange={(e) => {
+              setCityFilter(e.target.value);
+              setCurrentPage(1);
+            }}
             className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
           >
             <option value="ALL">All Cities / Municipalities</option>
@@ -778,7 +825,10 @@ export default function RssaExtractionDashboard() {
 
           <select
             value={yearFilter}
-            onChange={(e) => setYearFilter(e.target.value)}
+            onChange={(e) => {
+              setYearFilter(e.target.value);
+              setCurrentPage(1);
+            }}
             className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
           >
             <option value="ALL">All Years</option>
@@ -791,7 +841,10 @@ export default function RssaExtractionDashboard() {
 
           <select
             value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
+            onChange={(e) => {
+              setStatusFilter(e.target.value);
+              setCurrentPage(1);
+            }}
             className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
           >
             <option value="ALL">All Statuses</option>
@@ -805,7 +858,10 @@ export default function RssaExtractionDashboard() {
           <input
             type="text"
             value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
+            onChange={(e) => {
+              setSearchQuery(e.target.value);
+              setCurrentPage(1);
+            }}
             placeholder="Code, title, LGU..."
             className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
           />
@@ -813,16 +869,44 @@ export default function RssaExtractionDashboard() {
       </div>
 
       <div className="rounded-xl border bg-white p-6 shadow-sm">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-sm font-bold text-slate-900">
-            Extracted Projects ({filteredRecords.length.toLocaleString()})
-          </h3>
-          {dataExportedSummary && (
-            <span className="text-xs font-medium text-slate-500">
-              Data Exported: <strong className="text-slate-700">{dataExportedSummary}</strong>
-            </span>
-          )}
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-3">
+            <h3 className="text-sm font-bold text-slate-900">
+              Extracted Projects ({filteredRecords.length.toLocaleString()})
+            </h3>
+            {filteredRecords.length > 0 && (
+              <span className="text-xs text-slate-500">
+                Showing {(pageStartIndex + 1).toLocaleString()}–{pageEndIndex.toLocaleString()} of{' '}
+                {filteredRecords.length.toLocaleString()}
+              </span>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3">
+            {dataExportedSummary && (
+              <span className="text-xs font-medium text-slate-500">
+                Data Exported: <strong className="text-slate-700">{dataExportedSummary}</strong>
+              </span>
+            )}
+
+            <div className="flex items-center gap-1.5 text-xs text-slate-600">
+              <span>Rows:</span>
+              <select
+                value={pageSize}
+                onChange={(e) => {
+                  setPageSize(Number(e.target.value));
+                  setCurrentPage(1);
+                }}
+                className="rounded-md border border-slate-300 px-2 py-1 text-xs"
+              >
+                <option value={25}>25</option>
+                <option value={50}>50</option>
+                <option value={100}>100</option>
+              </select>
+            </div>
+          </div>
         </div>
+
         <div className="overflow-x-auto">
           <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
             <thead className="bg-slate-50 font-semibold uppercase text-slate-600">
@@ -838,7 +922,7 @@ export default function RssaExtractionDashboard() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {filteredRecords.length === 0 ? (
+              {paginatedRecords.length === 0 ? (
                 <tr>
                   <td colSpan={8} className="px-3 py-6 text-center text-slate-500">
                     {isLoadingDrive
@@ -847,8 +931,11 @@ export default function RssaExtractionDashboard() {
                   </td>
                 </tr>
               ) : (
-                filteredRecords.slice(0, 200).map((r, idx) => (
-                  <tr key={`${r.category}-${r.projectCode}-${idx}`} className="hover:bg-slate-50">
+                paginatedRecords.map((r, idx) => (
+                  <tr
+                    key={`${r.category}-${r.projectCode}-${pageStartIndex + idx}`}
+                    className="hover:bg-slate-50"
+                  >
                     <td className="px-3 py-2 font-semibold text-blue-700">{r.category}</td>
                     <td className="px-3 py-2">{r.projectCode}</td>
                     <td className="px-3 py-2">{r.programType}</td>
@@ -863,6 +950,56 @@ export default function RssaExtractionDashboard() {
             </tbody>
           </table>
         </div>
+
+        {filteredRecords.length > 0 && (
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t pt-4 text-xs">
+            <div className="text-slate-600">
+              Page <strong className="text-slate-900">{safePage}</strong> of{' '}
+              <strong className="text-slate-900">{totalPages}</strong>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1">
+              <button
+                type="button"
+                disabled={safePage <= 1}
+                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                className="rounded-md border border-slate-300 bg-white px-3 py-1.5 font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                Previous
+              </button>
+
+              {pageNumbers.map((pageItem, index) =>
+                pageItem === '...' ? (
+                  <span key={`dots-${index}`} className="px-2 py-1 text-slate-400">
+                    ...
+                  </span>
+                ) : (
+                  <button
+                    key={pageItem}
+                    type="button"
+                    onClick={() => setCurrentPage(pageItem)}
+                    className={`rounded-md border px-3 py-1.5 font-medium ${
+                      pageItem === safePage
+                        ? 'border-slate-900 bg-slate-900 text-white'
+                        : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+                    }`}
+                  >
+                    {pageItem}
+                  </button>
+                )
+              )}
+
+              <button
+                type="button"
+                disabled={safePage >= totalPages}
+                onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                className="rounded-md border border-slate-300 bg-white px-3 py-1.5 font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                Next
+              </button>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );
