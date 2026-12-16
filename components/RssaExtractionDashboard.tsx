@@ -413,7 +413,7 @@ export default function RssaExtractionDashboard() {
       setUploadedFiles(fileStatuses);
       setCurrentPage(1);
       setStatusBanner(
-        `Na-load ang ${combinedRecords.length.toLocaleString()} ka records gikan sa latest file(s) sa Google Drive (${fileStatuses.length} file(s)).`
+        `Loaded ${combinedRecords.length.toLocaleString()} records from the latest Google Drive file(s) (${fileStatuses.length} file(s)).`
       );
     } catch (err) {
       console.error('Failed to fetch latest file from Google Drive:', err);
@@ -515,7 +515,7 @@ export default function RssaExtractionDashboard() {
         }
       }
 
-      const nextBanner = `Na-extract na ang ${batchRecords.length.toLocaleString()} ka records gikan sa ${selected.length} ka file(s) • Drive archive: ${savedCount}/${selected.length} saved.`;
+      const nextBanner = `Extracted ${batchRecords.length.toLocaleString()} records from ${selected.length} file(s) • Drive archive: ${savedCount}/${selected.length} saved.`;
 
       setRecords(batchRecords);
       setUploadedFiles(batchFileStatuses);
@@ -643,7 +643,7 @@ export default function RssaExtractionDashboard() {
               Upload Exported Subaybayan File (.xlsx / .csv)
             </h2>
             <p className="text-sm text-slate-600">
-              Mo-save ang gi-upload nga file sa Google Drive date folder, ug pag-refresh sa website mokuha ni sa pinakabag-ong file nga naa sa Google Drive.
+              Uploads are archived to the extracted date folder in Google Drive, and reloading the page fetches the latest file from Google Drive.
             </p>
           </div>
 
@@ -687,8 +687,8 @@ export default function RssaExtractionDashboard() {
             <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-blue-700 border-t-transparent" />
             <span>
               {isProcessing
-                ? 'Nag-upload ug nag-extract sa imong file(s)... Palihug hulata kadiyot.'
-                : 'Nag-fetch pa sa pinakabag-ong data gikan sa Google Drive... Palihug hulata kadiyot.'}
+                ? 'Uploading and extracting your file(s)... Please wait.'
+                : 'Fetching the latest data from Google Drive... Please wait.'}
             </span>
           </div>
         )}
@@ -944,14 +944,14 @@ export default function RssaExtractionDashboard() {
                   <td colSpan={8} className="px-3 py-8 text-center text-blue-700">
                     <div className="inline-flex items-center gap-2 font-medium">
                       <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-blue-700 border-t-transparent" />
-                      <span>Nag-fetch sa latest file gikan sa Google Drive...</span>
+                      <span>Fetching the latest file from Google Drive...</span>
                     </div>
                   </td>
                 </tr>
               ) : paginatedRecords.length === 0 ? (
                 <tr>
                   <td colSpan={8} className="px-3 py-6 text-center text-slate-500">
-                    Walay extracted records pa. Pag-upload og Subaybayan file (.xlsx / .csv) sa ibabaw.
+                    No extracted records yet. Upload a Subaybayan file (.xlsx / .csv) above.
                   </td>
                 </tr>
               ) : (
