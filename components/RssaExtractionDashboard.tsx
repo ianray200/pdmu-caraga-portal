@@ -26,6 +26,15 @@ export interface RssaRecord {
   raw: Record<string, string>;
 }
 
+interface UploadedFileSummary {
+  name: string;
+  rowsParsed: number;
+  sourceType: string;
+  uploadedAt: string;
+  driveStatus: string;
+  driveUrl?: string | null;
+}
+
 function cleanCellText(val: unknown): string {
   if (val === null || val === undefined) return '';
   return String(val).replace(/\s+/g, ' ').trim();
@@ -35,7 +44,12 @@ function parseMoneyNumber(val: unknown): number {
   if (typeof val === 'number') return Number.isFinite(val) ? val : 0;
   if (val === null || val === undefined) return 0;
   const cleaned = String(val).replace(/[₱,\s]/g, '').trim();
-  if (!cleaned || cleaned === '-' || cleaned.toLowerCase() === 'n/a' || cleaned.toLowerCase() === 'nan') {
+  if (
+    !cleaned ||
+    cleaned === '-' ||
+    cleaned.toLowerCase() === 'n/a' ||
+    cleaned.toLowerCase() === 'nan'
+  ) {
     return 0;
   }
   const num = Number(cleaned);
@@ -84,7 +98,6 @@ function detectSourceType(fileName: string, headers: string[]): 'RSSA' | 'RLIP' 
 function parseSubaybayanRows(matrix: unknown[][], fileName: string): RssaRecord[] {
   if (!Array.isArray(matrix) || matrix.length === 0) return [];
 
-  // Find the header row containing PROJECT CODE or PROJECT TITLE (skips Subaybayan banner rows)
   let headerRowIndex = -1;
   for (let i = 0; i < Math.min(matrix.length, 25); i++) {
     const row = Array.isArray(matrix[i]) ? matrix[i] : [];
@@ -123,7 +136,6 @@ function parseSubaybayanRows(matrix: unknown[][], fileName: string): RssaRecord[
       pickField(rowMap, ['CITY/ MUNICIPALITY', 'CITY/MUNICIPALITY', 'MUNICIPALITY', 'CITY']) ||
       'UNSPECIFIED';
 
-    // Skip rows that are clearly empty/non-record rows
     if (!projectCode && !projectTitle) continue;
 
     const rawProgram = pickField(rowMap, ['PROGRAM']);
@@ -140,9 +152,7 @@ function parseSubaybayanRows(matrix: unknown[][], fileName: string): RssaRecord[
     const revisedSubsidy = parseMoneyNumber(
       pickField(rowMap, ['NATIONAL SUBSIDY (Revised Allocation)'])
     );
-    const totalProjectCost = parseMoneyNumber(
-      pickField(rowMap, ['TOTAL PROJECT COST'])
-    );
+    const totalProjectCost = parseMoneyNumber(pickField(rowMap, ['TOTAL PROJECT COST']));
 
     records.push({
       id: `${sourceType}_${fileName}_${r}_${projectCode || 'row'}`,
@@ -173,9 +183,7 @@ function parseSubaybayanRows(matrix: unknown[][], fileName: string): RssaRecord[
 
 export default function RssaExtractionDashboard() {
   const [records, setRecords] = useState<RssaRecord[]>([]);
-  const [uploadedFiles, setUploadedFiles] = useState<
-    Array<{ name: string; rowsParsed: number; sourceType: string; uploadedAt: string }>
-  >([]);
+  const [uploadedFiles, setUploadedFiles] = useState<UploadedFileSummary[]>([]);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isParsing, setIsParsing] = useState(false);
@@ -199,12 +207,7 @@ export default function RssaExtractionDashboard() {
 
     try {
       const nextRecords: RssaRecord[] = [];
-      const nextFileSummaries: Array<{
-        name: string;
-        rowsParsed: number;
-        sourceType: string;
-        uploadedAt: string;
-      }> = [];
+      const nextFileSummaries: UploadedFileSummary[] = [];
 
       for (const file of files) {
         const buffer = await file.arrayBuffer();
@@ -224,24 +227,53 @@ export default function RssaExtractionDashboard() {
           );
         }
 
+        // Upload file to Google Drive via /api/rssa-drive-upload
+        let driveStatus = 'Pending Drive check';
+        let driveUrl: string | null = null;
+        try {
+          const uploadForm = new FormData();
+          uploadForm.append('file', file);
+
+          const driveRes = await fetch('/api/rssa-drive-upload', {
+            method: 'POST',
+            body: uploadForm,
+          });
+          const driveJson = await driveRes.json().catch(() => ({}));
+
+          if (driveRes.ok && driveJson.savedToDrive) {
+            driveStatus = 'Saved to Google Drive';
+            driveUrl = typeof driveJson.fileUrl === 'string' ? driveJson.fileUrl : null;
+          } else {
+            driveStatus = `Drive note: ${driveJson.error || 'Not saved to Drive'}`;
+          }
+        } catch {
+          driveStatus = 'Drive note: Upload endpoint unreachable';
+        }
+
         nextRecords.push(...parsed);
         nextFileSummaries.push({
           name: file.name,
           rowsParsed: parsed.length,
           sourceType: parsed[0].sourceType,
           uploadedAt: new Date().toLocaleTimeString(),
+          driveStatus,
+          driveUrl,
         });
       }
 
-      // Replace existing records with newly extracted records so dashboard updates immediately
       setRecords(nextRecords);
       setUploadedFiles(nextFileSummaries);
       setSelectedProvince('ALL');
       setSelectedMunicipality('ALL');
       setSelectedYear('ALL');
       setSelectedStatus('ALL');
+
+      const savedCount = nextFileSummaries.filter((f) =>
+        f.driveStatus.startsWith('Saved to Google Drive')
+      ).length;
+
       setStatusMessage(
-        `Na-extract na ang ${nextRecords.length} ka records gikan sa ${nextFileSummaries.length} ka file(s).`
+        `Na-extract na ang ${nextRecords.length} ka records gikan sa ${nextFileSummaries.length} ka file(s) • Drive archive: ${savedCount}/${nextFileSummaries.length} saved.`
       );
     } catch (err) {
       setErrorMessage(
@@ -252,13 +284,11 @@ export default function RssaExtractionDashboard() {
     }
   };
 
-  // Base subset after source filter
   const sourceFilteredRecords = useMemo(() => {
     if (sourceFilter === 'ALL') return records;
     return records.filter((r) => r.sourceType === sourceFilter);
   }, [records, sourceFilter]);
 
-  // Dynamic Provinces dropdown options
   const provinceOptions = useMemo(() => {
     const set = new Set<string>();
     sourceFilteredRecords.forEach((r) => {
@@ -267,7 +297,6 @@ export default function RssaExtractionDashboard() {
     return Array.from(set).sort((a, b) => a.localeCompare(b));
   }, [sourceFilteredRecords]);
 
-  // Dynamic Municipalities dropdown options (cascades based on selectedProvince)
   const municipalityOptions = useMemo(() => {
     const set = new Set<string>();
     sourceFilteredRecords.forEach((r) => {
@@ -296,7 +325,6 @@ export default function RssaExtractionDashboard() {
 
   const handleProvinceChange = (newProvince: string) => {
     setSelectedProvince(newProvince);
-    // Reset municipality if it does not belong to the newly chosen province
     if (newProvince !== 'ALL' && selectedMunicipality !== 'ALL') {
       const existsInProvince = sourceFilteredRecords.some(
         (r) => r.province === newProvince && r.municipality === selectedMunicipality
@@ -378,13 +406,13 @@ export default function RssaExtractionDashboard() {
               Upload Exported Subaybayan File (.xlsx / .csv)
             </h2>
             <p className="text-sm text-slate-600 mt-0.5">
-              Awtomatikong laktawan ang header banner sa Subaybayan exports (LFP / RLIP) ug i-update dayon ang dashboard sa browser.
+              Awtomatikong i-update ang dashboard sa browser ug i-save ang kopya sa imong Google Drive folder (walay save sa Supabase).
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
             <label className="cursor-pointer inline-flex items-center gap-2 bg-blue-950 hover:bg-blue-900 text-white text-xs font-bold px-4 py-2.5 rounded-xl transition shadow-sm">
-              <span>{isParsing ? 'Nag-extract...' : 'Upload Subaybayan File(s)'}</span>
+              <span>{isParsing ? 'Nag-extract & Nag-save...' : 'Upload Subaybayan File(s)'}</span>
               <input
                 type="file"
                 accept=".xlsx,.xls,.csv"
@@ -434,7 +462,23 @@ export default function RssaExtractionDashboard() {
               >
                 <span className="font-bold">{f.name}</span> •{' '}
                 <span className="font-semibold text-blue-900">{f.sourceType}</span> •{' '}
-                <span>{f.rowsParsed} rows</span> ({f.uploadedAt})
+                <span>{f.rowsParsed} rows</span> •{' '}
+                <span className="font-semibold">{f.driveStatus}</span>
+                {f.driveUrl ? (
+                  <>
+                    {' '}
+                    •{' '}
+                    <a
+                      href={f.driveUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-blue-700 underline font-semibold"
+                    >
+                      Open in Drive
+                    </a>
+                  </>
+                ) : null}{' '}
+                ({f.uploadedAt})
               </div>
             ))}
           </div>
@@ -505,7 +549,6 @@ export default function RssaExtractionDashboard() {
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
-          {/* Source Type */}
           <div>
             <label className="block text-[11px] font-bold uppercase text-slate-500 mb-1">
               Export Dataset
@@ -525,7 +568,6 @@ export default function RssaExtractionDashboard() {
             </select>
           </div>
 
-          {/* Province Dropdown */}
           <div>
             <label className="block text-[11px] font-bold uppercase text-slate-500 mb-1">
               Province
@@ -544,7 +586,6 @@ export default function RssaExtractionDashboard() {
             </select>
           </div>
 
-          {/* City / Municipality Dropdown (Cascading per Province) */}
           <div>
             <label className="block text-[11px] font-bold uppercase text-slate-500 mb-1">
               City / Municipality
@@ -563,7 +604,6 @@ export default function RssaExtractionDashboard() {
             </select>
           </div>
 
-          {/* Funding Year */}
           <div>
             <label className="block text-[11px] font-bold uppercase text-slate-500 mb-1">
               Funding Year
@@ -582,7 +622,6 @@ export default function RssaExtractionDashboard() {
             </select>
           </div>
 
-          {/* Status */}
           <div>
             <label className="block text-[11px] font-bold uppercase text-slate-500 mb-1">
               Status
@@ -601,7 +640,6 @@ export default function RssaExtractionDashboard() {
             </select>
           </div>
 
-          {/* Search */}
           <div>
             <label className="block text-[11px] font-bold uppercase text-slate-500 mb-1">
               Search
