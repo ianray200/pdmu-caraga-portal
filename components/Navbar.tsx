@@ -9,6 +9,7 @@ const programLinks = [
   { label: 'LRBI', href: '/programs/lrbi' },
   { label: 'LPMC', href: '/programs/lmpc' },
   { label: 'INFRASTRUCTURE AUDIT', href: '/programs/infrastructure-audit' },
+  { label: 'RSSA EXTRACTION', href: '/programs/rssa-extraction' },
 ];
 
 const fundingLinks = [
