@@ -807,7 +807,7 @@ export default function Home() {
       )}
 
       <footer className="bg-slate-900 text-slate-400 text-xs font-medium py-5 px-4 text-center border-t border-slate-800">
-        PDMU Webportal V.1 • DILG Caraga Region XIII
+        PDMU Webportal V.2 • DILG Caraga Region XIII
       </footer>
     </div>
   );
