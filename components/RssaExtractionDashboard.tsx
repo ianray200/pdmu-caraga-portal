@@ -17,6 +17,8 @@ export interface RssaProjectRecord {
   status: string;
   originalSubsidy: number;
   totalProjectCost: number;
+  functionalFlag: string;
+  operationalFlag: string;
 }
 
 export interface UploadedFileStatus {
@@ -33,6 +35,35 @@ export interface UploadedFileStatus {
 
 const DRIVE_ROOT_FOLDER_ID = '113njC2hA3ZdottlfQF6TooJ2-okKkuaN';
 
+function normalizeHeaderKey(key: string): string {
+  return String(key || '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase();
+}
+
+function getFieldByAliases(
+  rowMap: Record<string, unknown>,
+  aliases: string[]
+): unknown {
+  for (const alias of aliases) {
+    const norm = normalizeHeaderKey(alias);
+    if (norm in rowMap && rowMap[norm] !== '') {
+      return rowMap[norm];
+    }
+  }
+  // Partial / contains match fallback
+  const keys = Object.keys(rowMap);
+  for (const alias of aliases) {
+    const norm = normalizeHeaderKey(alias);
+    const foundKey = keys.find((k) => k.includes(norm));
+    if (foundKey && rowMap[foundKey] !== '') {
+      return rowMap[foundKey];
+    }
+  }
+  return '';
+}
+
 function extractDateFromFileName(fileName: string): string {
   const match = fileName.match(/\b(\d{4}-\d{2}-\d{2})\b/);
   if (match && match[1]) return match[1];
@@ -44,15 +75,13 @@ function extractDateFromFileName(fileName: string): string {
   return `${yyyy}-${mm}-${dd}`;
 }
 
-function detectCategory(fileName: string, firstRow: Record<string, unknown>): DatasetCategory {
+function detectCategory(fileName: string, sampleTitleOrProgram = ''): DatasetCategory {
   const upperName = fileName.toUpperCase();
   if (upperName.includes('RLIP')) return 'RLIP';
   if (upperName.includes('RSSA') || upperName.includes('LFP')) return 'LFP';
 
-  const rawSource = String(
-    firstRow?.source || firstRow?.SOURCE || firstRow?.category || firstRow?.CATEGORY || ''
-  ).toUpperCase();
-  if (rawSource.includes('RLIP')) return 'RLIP';
+  const upperSample = sampleTitleOrProgram.toUpperCase();
+  if (upperSample.includes('RLIP')) return 'RLIP';
   return 'LFP';
 }
 
@@ -60,10 +89,55 @@ function parseNumber(val: unknown): number {
   if (typeof val === 'number') return Number.isFinite(val) ? val : 0;
   if (typeof val === 'string') {
     const cleaned = val.replace(/[₱,\s]/g, '').trim();
+    if (!cleaned || cleaned === '-') return 0;
     const num = Number(cleaned);
     return Number.isFinite(num) ? num : 0;
   }
   return 0;
+}
+
+function extractRowsFromSheet(sheet: XLSX.WorkSheet): Record<string, unknown>[] {
+  const matrix = XLSX.utils.sheet_to_json<unknown[]>(sheet, {
+    header: 1,
+    defval: '',
+    blankrows: false,
+  });
+
+  if (!Array.isArray(matrix) || matrix.length === 0) return [];
+
+  // Find the row containing PROJECT CODE or PROJECT TITLE
+  let headerRowIndex = -1;
+  for (let i = 0; i < Math.min(matrix.length, 30); i++) {
+    const row = matrix[i] || [];
+    const joined = row.map((cell) => normalizeHeaderKey(String(cell || ''))).join(' | ');
+    if (joined.includes('project code') || joined.includes('project title')) {
+      headerRowIndex = i;
+      break;
+    }
+  }
+
+  if (headerRowIndex === -1) return [];
+
+  const rawHeaders = (matrix[headerRowIndex] || []).map((h, idx) => {
+    const clean = String(h || '').replace(/\s+/g, ' ').trim();
+    return clean || `col_${idx}`;
+  });
+
+  const dataRows: Record<string, unknown>[] = [];
+  for (let r = headerRowIndex + 1; r < matrix.length; r++) {
+    const cells = matrix[r] || [];
+    const hasAnyValue = cells.some((c) => String(c ?? '').trim() !== '');
+    if (!hasAnyValue) continue;
+
+    const normalizedRow: Record<string, unknown> = {};
+    for (let c = 0; c < rawHeaders.length; c++) {
+      const normKey = normalizeHeaderKey(rawHeaders[c]);
+      normalizedRow[normKey] = cells[c] ?? '';
+    }
+    dataRows.push(normalizedRow);
+  }
+
+  return dataRows;
 }
 
 function fileToBase64(file: File): Promise<string> {
@@ -86,34 +160,94 @@ async function parseUploadedFile(file: File): Promise<{
 }> {
   const buffer = await file.arrayBuffer();
   const workbook = XLSX.read(buffer, { type: 'array' });
-  const firstSheetName = workbook.SheetNames[0];
-  const sheet = firstSheetName ? workbook.Sheets[firstSheetName] : undefined;
-  const rows = sheet
-    ? XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, { defval: '' })
-    : [];
+
+  let allRows: Record<string, unknown>[] = [];
+  for (const sheetName of workbook.SheetNames) {
+    const sheet = workbook.Sheets[sheetName];
+    if (!sheet) continue;
+    const rows = extractRowsFromSheet(sheet);
+    if (rows.length > 0) {
+      allRows = rows;
+      break;
+    }
+  }
 
   const extractedDate = extractDateFromFileName(file.name);
-  const category = detectCategory(file.name, rows[0] || {});
+  const firstCode = String(
+    allRows[0] ? getFieldByAliases(allRows[0], ['project code']) : ''
+  );
+  const category = detectCategory(file.name, firstCode);
 
-  const records: RssaProjectRecord[] = rows.map((row) => ({
-    category,
-    sourceFileName: file.name,
-    projectCode: String(row['Project Code'] || row['PROJECT CODE'] || row.projectCode || '').trim(),
-    programType: String(row['Program / Type'] || row['PROGRAM / TYPE'] || row.programType || '').trim(),
-    projectTitle: String(row['Project Title'] || row['PROJECT TITLE'] || row.projectTitle || '').trim(),
-    province: String(row['Province'] || row['PROVINCE'] || row.province || '').trim(),
-    cityMunicipality: String(
-      row['City / Municipality'] || row['CITY / MUNICIPALITY'] || row.cityMunicipality || ''
-    ).trim(),
-    year: String(row['Year'] || row['YEAR'] || row['Funding Year'] || row.year || '').trim(),
-    status: String(row['Status'] || row['STATUS'] || row.status || '').trim(),
-    originalSubsidy: parseNumber(
-      row['Original Subsidy'] || row['ORIGINAL SUBSIDY'] || row.originalSubsidy
-    ),
-    totalProjectCost: parseNumber(
-      row['Total Project Cost'] || row['TOTAL PROJECT COST'] || row.totalProjectCost
-    ),
-  }));
+  const records: RssaProjectRecord[] = [];
+  for (const row of allRows) {
+    const projectCode = String(
+      getFieldByAliases(row, ['project code', 'code'])
+    ).trim();
+    const projectTitle = String(
+      getFieldByAliases(row, ['project title', 'title'])
+    ).trim();
+
+    // Skip non-project summary/footer rows
+    if (!projectCode && !projectTitle) continue;
+    if (/^total\b/i.test(projectCode) || /^total\b/i.test(projectTitle)) continue;
+
+    const program = String(getFieldByAliases(row, ['program'])).trim();
+    const typeOfProject = String(
+      getFieldByAliases(row, ['type of project', 'program / type', 'project type'])
+    ).trim();
+    const programType = [program, typeOfProject].filter(Boolean).join(' • ') || typeOfProject || program;
+
+    const province = String(getFieldByAliases(row, ['province'])).trim();
+    const cityMunicipality = String(
+      getFieldByAliases(row, ['city/ municipality', 'city / municipality', 'municipality', 'city'])
+    ).trim();
+    const year = String(
+      getFieldByAliases(row, ['funding year', 'year'])
+    ).trim();
+    const status = String(getFieldByAliases(row, ['status'])).trim();
+
+    const nationalSubsidy = parseNumber(
+      getFieldByAliases(row, [
+        'national subsidy (original allocation)',
+        'original subsidy',
+        'national subsidy',
+      ])
+    );
+    const lguCounterpart = parseNumber(
+      getFieldByAliases(row, [
+        'lgu counterpart (original allocation)',
+        'lgu counterpart',
+      ])
+    );
+    const explicitTotalCost = parseNumber(
+      getFieldByAliases(row, ['total project cost', 'project cost'])
+    );
+    const totalProjectCost =
+      explicitTotalCost > 0 ? explicitTotalCost : nationalSubsidy + lguCounterpart;
+
+    const functionalFlag = String(
+      getFieldByAliases(row, ['functional', 'is functional'])
+    ).trim();
+    const operationalFlag = String(
+      getFieldByAliases(row, ['operational', 'is operational'])
+    ).trim();
+
+    records.push({
+      category,
+      sourceFileName: file.name,
+      projectCode,
+      programType,
+      projectTitle,
+      province,
+      cityMunicipality,
+      year,
+      status,
+      originalSubsidy: nationalSubsidy,
+      totalProjectCost,
+      functionalFlag,
+      operationalFlag,
+    });
+  }
 
   return { records, category, extractedDate };
 }
@@ -220,7 +354,6 @@ export default function RssaExtractionDashboard() {
         }
       }
 
-      // Replace previous session records/files with the latest uploaded batch
       setRecords(batchRecords);
       setUploadedFiles(batchFileStatuses);
       resetFilters();
@@ -293,10 +426,14 @@ export default function RssaExtractionDashboard() {
     for (const r of filteredRecords) {
       subsidy += r.originalSubsidy;
       cost += r.totalProjectCost;
-      if (r.status.toUpperCase() === 'Y' || r.status.toLowerCase().includes('functional')) {
+
+      const fUpper = r.functionalFlag.toUpperCase();
+      if (fUpper === 'Y' || fUpper === 'YES' || fUpper === 'TRUE' || fUpper === '1') {
         functional += 1;
       }
-      if (r.status.toUpperCase() === 'Y' || r.status.toLowerCase().includes('operational')) {
+
+      const oUpper = r.operationalFlag.toUpperCase();
+      if (oUpper === 'Y' || oUpper === 'YES' || oUpper === 'TRUE' || oUpper === '1') {
         operational += 1;
       }
     }
