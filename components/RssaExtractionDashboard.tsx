@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as XLSX from 'xlsx';
 
 export type DatasetCategory = 'RLIP' | 'LFP';
+export type FunctionalityFilter = 'ALL' | 'FUNCTIONAL' | 'NON_FUNCTIONAL';
 
 export interface RssaProjectRecord {
   category: DatasetCategory;
@@ -20,6 +21,7 @@ export interface RssaProjectRecord {
   totalProjectCost: number;
   functionalFlag: string;
   operationalFlag: string;
+  nonFunctionalReason: string;
 }
 
 export interface UploadedFileStatus {
@@ -70,6 +72,30 @@ function getFieldByAliases(rowMap: Record<string, unknown>, aliases: string[]): 
     }
   }
   return '';
+}
+
+function isFunctionalRecord(record: RssaProjectRecord): boolean {
+  const fUpper = String(record.functionalFlag || '').trim().toUpperCase();
+  return fUpper === 'Y' || fUpper === 'YES' || fUpper === 'TRUE' || fUpper === '1';
+}
+
+function isNonFunctionalRecord(record: RssaProjectRecord): boolean {
+  const fUpper = String(record.functionalFlag || '').trim().toUpperCase();
+  const sUpper = String(record.status || '').trim().toUpperCase();
+  return (
+    fUpper === 'N' ||
+    fUpper === 'NO' ||
+    fUpper === 'FALSE' ||
+    fUpper === '0' ||
+    sUpper.includes('NON-FUNCTIONAL') ||
+    sUpper.includes('NON FUNCTIONAL') ||
+    sUpper.includes('NOT FUNCTIONAL')
+  );
+}
+
+function isOperationalRecord(record: RssaProjectRecord): boolean {
+  const oUpper = String(record.operationalFlag || '').trim().toUpperCase();
+  return oUpper === 'Y' || oUpper === 'YES' || oUpper === 'TRUE' || oUpper === '1';
 }
 
 function extractDateFromFileName(fileName: string): string {
@@ -282,6 +308,20 @@ function parseWorkbookBuffer(
       getFieldByAliases(row, ['operational', 'is operational'])
     ).trim();
 
+    const nonFunctionalReason = String(
+      getFieldByAliases(row, [
+        'non-functional reason',
+        'non functional reason',
+        'reason for non-functional',
+        'reason',
+        'remarks',
+        'status remarks',
+        'issues',
+        'findings',
+        'notes',
+      ])
+    ).trim();
+
     records.push({
       category,
       sourceFileName: fileName,
@@ -297,6 +337,7 @@ function parseWorkbookBuffer(
       totalProjectCost,
       functionalFlag,
       operationalFlag,
+      nonFunctionalReason,
     });
   }
 
@@ -343,6 +384,7 @@ export default function RssaExtractionDashboard() {
 
   // Filters
   const [categoryFilter, setCategoryFilter] = useState<'ALL' | DatasetCategory>('ALL');
+  const [functionalityFilter, setFunctionalityFilter] = useState<FunctionalityFilter>('ALL');
   const [provinceFilter, setProvinceFilter] = useState<string>('ALL');
   const [cityFilter, setCityFilter] = useState<string>('ALL');
   const [yearFilter, setYearFilter] = useState<string>('ALL');
@@ -355,6 +397,7 @@ export default function RssaExtractionDashboard() {
 
   function resetFilters() {
     setCategoryFilter('ALL');
+    setFunctionalityFilter('ALL');
     setProvinceFilter('ALL');
     setCityFilter('ALL');
     setYearFilter('ALL');
@@ -562,6 +605,8 @@ export default function RssaExtractionDashboard() {
     const q = searchQuery.trim().toLowerCase();
     return records.filter((r) => {
       if (categoryFilter !== 'ALL' && r.category !== categoryFilter) return false;
+      if (functionalityFilter === 'FUNCTIONAL' && !isFunctionalRecord(r)) return false;
+      if (functionalityFilter === 'NON_FUNCTIONAL' && !isNonFunctionalRecord(r)) return false;
       if (provinceFilter !== 'ALL' && r.province !== provinceFilter) return false;
       if (cityFilter !== 'ALL' && r.cityMunicipality !== cityFilter) return false;
       if (yearFilter !== 'ALL' && r.year !== yearFilter) return false;
@@ -572,10 +617,20 @@ export default function RssaExtractionDashboard() {
         r.projectTitle.toLowerCase().includes(q) ||
         r.cityMunicipality.toLowerCase().includes(q) ||
         r.province.toLowerCase().includes(q) ||
-        r.category.toLowerCase().includes(q)
+        r.category.toLowerCase().includes(q) ||
+        r.nonFunctionalReason.toLowerCase().includes(q)
       );
     });
-  }, [records, categoryFilter, provinceFilter, cityFilter, yearFilter, statusFilter, searchQuery]);
+  }, [
+    records,
+    categoryFilter,
+    functionalityFilter,
+    provinceFilter,
+    cityFilter,
+    yearFilter,
+    statusFilter,
+    searchQuery,
+  ]);
 
   const totalPages = Math.max(1, Math.ceil(filteredRecords.length / pageSize));
   const safePage = Math.min(currentPage, totalPages);
@@ -603,25 +658,13 @@ export default function RssaExtractionDashboard() {
       subsidy += r.originalSubsidy;
       cost += r.totalProjectCost;
 
-      const fUpper = r.functionalFlag.toUpperCase();
-      const sUpper = r.status.toUpperCase();
-
-      if (fUpper === 'Y' || fUpper === 'YES' || fUpper === 'TRUE' || fUpper === '1') {
+      if (isFunctionalRecord(r)) {
         functional += 1;
-      } else if (
-        fUpper === 'N' ||
-        fUpper === 'NO' ||
-        fUpper === 'FALSE' ||
-        fUpper === '0' ||
-        sUpper.includes('NON-FUNCTIONAL') ||
-        sUpper.includes('NON FUNCTIONAL') ||
-        sUpper.includes('NOT FUNCTIONAL')
-      ) {
+      } else if (isNonFunctionalRecord(r)) {
         nonFunctional += 1;
       }
 
-      const oUpper = r.operationalFlag.toUpperCase();
-      if (oUpper === 'Y' || oUpper === 'YES' || oUpper === 'TRUE' || oUpper === '1') {
+      if (isOperationalRecord(r)) {
         operational += 1;
       }
     }
@@ -784,12 +827,31 @@ export default function RssaExtractionDashboard() {
             {isLoadingDrive ? 'Fetching...' : totals.functional.toLocaleString()}
           </div>
         </div>
-        <div className="rounded-xl border bg-white p-4 shadow-sm">
+        <button
+          type="button"
+          onClick={() => {
+            setFunctionalityFilter((prev) =>
+              prev === 'NON_FUNCTIONAL' ? 'ALL' : 'NON_FUNCTIONAL'
+            );
+            setCurrentPage(1);
+          }}
+          className={`rounded-xl border p-4 text-left shadow-sm transition ${
+            functionalityFilter === 'NON_FUNCTIONAL'
+              ? 'border-rose-400 bg-rose-50/60 ring-2 ring-rose-300'
+              : 'bg-white hover:border-rose-200'
+          }`}
+          title="Click to filter Non-Functional projects"
+        >
           <div className="text-xs font-semibold uppercase text-slate-500">Non-Functional (N)</div>
           <div className="mt-1 text-2xl font-bold text-rose-600">
             {isLoadingDrive ? 'Fetching...' : totals.nonFunctional.toLocaleString()}
           </div>
-        </div>
+          <div className="mt-0.5 text-[11px] font-medium text-rose-700">
+            {functionalityFilter === 'NON_FUNCTIONAL'
+              ? 'Showing Non-Functional (Click to show all)'
+              : 'Click to view Non-Functional list'}
+          </div>
+        </button>
         <div className="rounded-xl border bg-white p-4 shadow-sm">
           <div className="text-xs font-semibold uppercase text-slate-500">Operational (Y)</div>
           <div className="mt-1 text-2xl font-bold text-amber-600">
@@ -812,7 +874,7 @@ export default function RssaExtractionDashboard() {
           </button>
         </div>
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-6">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-7">
           <select
             value={categoryFilter}
             onChange={(e) => {
@@ -824,6 +886,19 @@ export default function RssaExtractionDashboard() {
             <option value="ALL">All Categories (RLIP &amp; LFP)</option>
             <option value="RLIP">RLIP</option>
             <option value="LFP">LFP</option>
+          </select>
+
+          <select
+            value={functionalityFilter}
+            onChange={(e) => {
+              setFunctionalityFilter(e.target.value as FunctionalityFilter);
+              setCurrentPage(1);
+            }}
+            className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+          >
+            <option value="ALL">All Functionality</option>
+            <option value="FUNCTIONAL">Functional (Y)</option>
+            <option value="NON_FUNCTIONAL">Non-Functional (N)</option>
           </select>
 
           <select
@@ -898,7 +973,7 @@ export default function RssaExtractionDashboard() {
               setSearchQuery(e.target.value);
               setCurrentPage(1);
             }}
-            placeholder="Code, title, LGU..."
+            placeholder="Code, title, reason..."
             className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
           />
         </div>
@@ -955,12 +1030,13 @@ export default function RssaExtractionDashboard() {
                 <th className="px-3 py-2">City / Municipality</th>
                 <th className="px-3 py-2">Year</th>
                 <th className="px-3 py-2">Status</th>
+                <th className="px-3 py-2">Reason / Remarks</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {isLoadingDrive ? (
                 <tr>
-                  <td colSpan={8} className="px-3 py-8 text-center text-blue-700">
+                  <td colSpan={9} className="px-3 py-8 text-center text-blue-700">
                     <div className="inline-flex items-center gap-2 font-medium">
                       <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-blue-700 border-t-transparent" />
                       <span>Fetching the latest file from Google Drive...</span>
@@ -969,26 +1045,52 @@ export default function RssaExtractionDashboard() {
                 </tr>
               ) : paginatedRecords.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="px-3 py-6 text-center text-slate-500">
-                    No extracted records yet. Upload a Subaybayan file (.xlsx / .csv) above.
+                  <td colSpan={9} className="px-3 py-6 text-center text-slate-500">
+                    No extracted records match the current filter.
                   </td>
                 </tr>
               ) : (
-                paginatedRecords.map((r, idx) => (
-                  <tr
-                    key={`${r.category}-${r.projectCode}-${pageStartIndex + idx}`}
-                    className="hover:bg-slate-50"
-                  >
-                    <td className="px-3 py-2 font-semibold text-blue-700">{r.category}</td>
-                    <td className="px-3 py-2">{r.projectCode}</td>
-                    <td className="px-3 py-2">{r.programType}</td>
-                    <td className="px-3 py-2">{r.projectTitle}</td>
-                    <td className="px-3 py-2">{r.province}</td>
-                    <td className="px-3 py-2">{r.cityMunicipality}</td>
-                    <td className="px-3 py-2">{r.year}</td>
-                    <td className="px-3 py-2">{r.status}</td>
-                  </tr>
-                ))
+                paginatedRecords.map((r, idx) => {
+                  const nonFunc = isNonFunctionalRecord(r);
+                  const reasonText =
+                    r.nonFunctionalReason ||
+                    (nonFunc ? 'No reason/remarks recorded in sheet' : '—');
+
+                  return (
+                    <tr
+                      key={`${r.category}-${r.projectCode}-${pageStartIndex + idx}`}
+                      className={nonFunc ? 'bg-rose-50/40 hover:bg-rose-50/80' : 'hover:bg-slate-50'}
+                    >
+                      <td className="px-3 py-2 font-semibold text-blue-700">{r.category}</td>
+                      <td className="px-3 py-2">{r.projectCode}</td>
+                      <td className="px-3 py-2">{r.programType}</td>
+                      <td className="px-3 py-2">{r.projectTitle}</td>
+                      <td className="px-3 py-2">{r.province}</td>
+                      <td className="px-3 py-2">{r.cityMunicipality}</td>
+                      <td className="px-3 py-2">{r.year}</td>
+                      <td className="px-3 py-2">
+                        <span
+                          className={
+                            nonFunc ? 'font-semibold text-rose-700' : 'text-slate-700'
+                          }
+                        >
+                          {r.status || (nonFunc ? 'Non-Functional' : '')}
+                        </span>
+                      </td>
+                      <td
+                        className={`px-3 py-2 ${
+                          nonFunc
+                            ? r.nonFunctionalReason
+                              ? 'font-medium text-rose-800'
+                              : 'italic text-rose-500'
+                            : 'text-slate-500'
+                        }`}
+                      >
+                        {reasonText}
+                      </td>
+                    </tr>
+                  );
+                })
               )}
             </tbody>
           </table>
