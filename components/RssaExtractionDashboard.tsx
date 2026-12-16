@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as XLSX from 'xlsx';
 
 export type DatasetCategory = 'RLIP' | 'LFP';
@@ -35,7 +35,14 @@ export interface UploadedFileStatus {
   uploadedAtLabel: string;
 }
 
+interface PersistedRssaState {
+  records: RssaProjectRecord[];
+  uploadedFiles: UploadedFileStatus[];
+  statusBanner: string;
+}
+
 const DRIVE_ROOT_FOLDER_ID = '113njC2hA3ZdottlfQF6TooJ2-okKkuaN';
+const STORAGE_KEY = 'subaybayan_rssa_latest_extraction_v1';
 
 function normalizeHeaderKey(key: string): string {
   return String(key || '')
@@ -73,11 +80,13 @@ function extractDateFromFileName(fileName: string): string {
   return `${yyyy}-${mm}-${dd}`;
 }
 
-function extractExportedLabelFromMatrix(matrix: unknown[][], fileName: string): {
+function extractExportedLabelFromMatrix(
+  matrix: unknown[][],
+  fileName: string
+): {
   exportedAt: string;
   extractedDate: string;
 } {
-  // Look for "As of: ..." in top rows
   for (let r = 0; r < Math.min(matrix.length, 15); r++) {
     const row = matrix[r] || [];
     for (let c = 0; c < row.length; c++) {
@@ -125,7 +134,10 @@ function parseNumber(val: unknown): number {
   return 0;
 }
 
-function extractRowsFromSheet(sheet: XLSX.WorkSheet, fileName: string): {
+function extractRowsFromSheet(
+  sheet: XLSX.WorkSheet,
+  fileName: string
+): {
   rows: Record<string, unknown>[];
   exportedAt: string;
   extractedDate: string;
@@ -302,6 +314,40 @@ export default function RssaExtractionDashboard() {
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState<string>('');
 
+  // Restore latest extraction on page mount / refresh
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(STORAGE_KEY);
+      if (!raw) return;
+      const parsed = JSON.parse(raw) as PersistedRssaState;
+      if (Array.isArray(parsed.records)) {
+        setRecords(parsed.records);
+      }
+      if (Array.isArray(parsed.uploadedFiles)) {
+        setUploadedFiles(parsed.uploadedFiles);
+      }
+      if (typeof parsed.statusBanner === 'string') {
+        setStatusBanner(parsed.statusBanner);
+      }
+    } catch (err) {
+      console.error('Failed to restore RSSA extraction from localStorage:', err);
+    }
+  }, []);
+
+  function saveLatestToStorage(payload: PersistedRssaState) {
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+    } catch (err) {
+      console.warn('Could not persist RSSA data to localStorage:', err);
+    }
+  }
+
+  function clearStorage() {
+    try {
+      window.localStorage.removeItem(STORAGE_KEY);
+    } catch {}
+  }
+
   function resetFilters() {
     setCategoryFilter('ALL');
     setProvinceFilter('ALL');
@@ -399,13 +445,19 @@ export default function RssaExtractionDashboard() {
         }
       }
 
+      const nextBanner = `Na-extract na ang ${batchRecords.length.toLocaleString()} ka records gikan sa ${selected.length} ka file(s) • Drive archive: ${savedCount}/${selected.length} saved.`;
+
+      // Replace previous extraction with the latest upload
       setRecords(batchRecords);
       setUploadedFiles(batchFileStatuses);
+      setStatusBanner(nextBanner);
       resetFilters();
 
-      setStatusBanner(
-        `Na-extract na ang ${batchRecords.length.toLocaleString()} ka records gikan sa ${selected.length} ka file(s) • Drive archive: ${savedCount}/${selected.length} saved.`
-      );
+      saveLatestToStorage({
+        records: batchRecords,
+        uploadedFiles: batchFileStatuses,
+        statusBanner: nextBanner,
+      });
     } finally {
       setIsProcessing(false);
     }
@@ -416,6 +468,7 @@ export default function RssaExtractionDashboard() {
     setUploadedFiles([]);
     setStatusBanner('');
     resetFilters();
+    clearStorage();
   }
 
   const provinces = useMemo(
@@ -496,7 +549,7 @@ export default function RssaExtractionDashboard() {
                 SUBAYBAYAN LFP &amp; RLIP EXTRACTOR
               </span>
               {dataExportedSummary && (
-                <span className="inline-block rounded-full bg-amber-50 border border-amber-200 px-3 py-1 text-xs font-semibold text-amber-800">
+                <span className="inline-block rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-800">
                   Date Exported: {dataExportedSummary}
                 </span>
               )}
