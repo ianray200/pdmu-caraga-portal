@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as XLSX from 'xlsx';
 
 export type DatasetCategory = 'RLIP' | 'LFP';
@@ -33,6 +33,16 @@ export interface UploadedFileStatus {
   fileUrl?: string | null;
   dateFolder?: string | null;
   uploadedAtLabel: string;
+}
+
+interface DriveLatestFilePayload {
+  fileId: string;
+  fileName: string;
+  fileUrl?: string | null;
+  dateFolder?: string | null;
+  mimeType?: string;
+  base64Data: string;
+  lastUpdated?: string;
 }
 
 const DRIVE_ROOT_FOLDER_ID = '113njC2hA3ZdottlfQF6TooJ2-okKkuaN';
@@ -197,23 +207,25 @@ function fileToBase64(file: File): Promise<string> {
   });
 }
 
-async function parseUploadedFile(file: File): Promise<{
+function parseWorkbookBuffer(
+  buffer: ArrayBuffer,
+  fileName: string
+): {
   records: RssaProjectRecord[];
   category: DatasetCategory;
   exportedAt: string;
   extractedDate: string;
-}> {
-  const buffer = await file.arrayBuffer();
+} {
   const workbook = XLSX.read(buffer, { type: 'array' });
 
   let allRows: Record<string, unknown>[] = [];
-  let exportedAt = extractDateFromFileName(file.name);
-  let extractedDate = extractDateFromFileName(file.name);
+  let exportedAt = extractDateFromFileName(fileName);
+  let extractedDate = extractDateFromFileName(fileName);
 
   for (const sheetName of workbook.SheetNames) {
     const sheet = workbook.Sheets[sheetName];
     if (!sheet) continue;
-    const result = extractRowsFromSheet(sheet, file.name);
+    const result = extractRowsFromSheet(sheet, fileName);
     exportedAt = result.exportedAt;
     extractedDate = result.extractedDate;
     if (result.rows.length > 0) {
@@ -225,7 +237,7 @@ async function parseUploadedFile(file: File): Promise<{
   const firstCode = String(
     allRows[0] ? getFieldByAliases(allRows[0], ['project code']) : ''
   );
-  const category = detectCategory(file.name, firstCode);
+  const category = detectCategory(fileName, firstCode);
 
   const records: RssaProjectRecord[] = [];
   for (const row of allRows) {
@@ -272,7 +284,7 @@ async function parseUploadedFile(file: File): Promise<{
 
     records.push({
       category,
-      sourceFileName: file.name,
+      sourceFileName: fileName,
       exportedAt,
       projectCode,
       programType,
@@ -291,6 +303,16 @@ async function parseUploadedFile(file: File): Promise<{
   return { records, category, exportedAt, extractedDate };
 }
 
+function base64ToArrayBuffer(base64: string): ArrayBuffer {
+  const binaryString = window.atob(base64);
+  const len = binaryString.length;
+  const bytes = new Uint8Array(len);
+  for (let i = 0; i < len; i++) {
+    bytes[i] = binaryString.charCodeAt(i);
+  }
+  return bytes.buffer;
+}
+
 export default function RssaExtractionDashboard() {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -298,6 +320,7 @@ export default function RssaExtractionDashboard() {
   const [uploadedFiles, setUploadedFiles] = useState<UploadedFileStatus[]>([]);
   const [statusBanner, setStatusBanner] = useState<string>('');
   const [isProcessing, setIsProcessing] = useState<boolean>(false);
+  const [isLoadingDrive, setIsLoadingDrive] = useState<boolean>(true);
 
   // Filters
   const [categoryFilter, setCategoryFilter] = useState<'ALL' | DatasetCategory>('ALL');
@@ -315,6 +338,68 @@ export default function RssaExtractionDashboard() {
     setStatusFilter('ALL');
     setSearchQuery('');
   }
+
+  async function fetchLatestFromGoogleDrive() {
+    setIsLoadingDrive(true);
+    try {
+      const res = await fetch(
+        `/api/rssa-drive-upload?folderId=${encodeURIComponent(DRIVE_ROOT_FOLDER_ID)}`,
+        {
+          method: 'GET',
+          cache: 'no-store',
+        }
+      );
+      const data = await res.json();
+      if (!res.ok || !data.ok || !Array.isArray(data.files) || data.files.length === 0) {
+        return;
+      }
+
+      const driveFiles = data.files as DriveLatestFilePayload[];
+      const combinedRecords: RssaProjectRecord[] = [];
+      const fileStatuses: UploadedFileStatus[] = [];
+
+      for (const df of driveFiles) {
+        if (!df.base64Data) continue;
+        const buffer = base64ToArrayBuffer(df.base64Data);
+        const parsed = parseWorkbookBuffer(buffer, df.fileName);
+        combinedRecords.push(...parsed.records);
+
+        const folderLabel = df.dateFolder || parsed.extractedDate;
+        fileStatuses.push({
+          fileName: df.fileName,
+          category: parsed.category,
+          rowCount: parsed.records.length,
+          exportedAt: parsed.exportedAt,
+          extractedDate: parsed.extractedDate,
+          savedToDrive: true,
+          driveNote: `Latest in Google Drive (${folderLabel})`,
+          fileUrl: df.fileUrl ?? null,
+          dateFolder: folderLabel,
+          uploadedAtLabel: df.lastUpdated
+            ? new Date(df.lastUpdated).toLocaleTimeString([], {
+                hour: 'numeric',
+                minute: '2-digit',
+                second: '2-digit',
+              })
+            : 'Latest',
+        });
+      }
+
+      setRecords(combinedRecords);
+      setUploadedFiles(fileStatuses);
+      setStatusBanner(
+        `Na-load ang ${combinedRecords.length.toLocaleString()} ka records gikan sa latest file(s) sa Google Drive (${fileStatuses.length} file(s)).`
+      );
+    } catch (err) {
+      console.error('Failed to fetch latest file from Google Drive:', err);
+    } finally {
+      setIsLoadingDrive(false);
+    }
+  }
+
+  useEffect(() => {
+    fetchLatestFromGoogleDrive();
+  }, []);
 
   const dataExportedSummary = useMemo(() => {
     if (uploadedFiles.length === 0) return '';
@@ -338,7 +423,8 @@ export default function RssaExtractionDashboard() {
       let savedCount = 0;
 
       for (const file of selected) {
-        const parsed = await parseUploadedFile(file);
+        const buffer = await file.arrayBuffer();
+        const parsed = parseWorkbookBuffer(buffer, file.name);
         batchRecords.push(...parsed.records);
 
         const base64Data = await fileToBase64(file);
@@ -406,7 +492,6 @@ export default function RssaExtractionDashboard() {
 
       const nextBanner = `Na-extract na ang ${batchRecords.length.toLocaleString()} ka records gikan sa ${selected.length} ka file(s) • Drive archive: ${savedCount}/${selected.length} saved.`;
 
-      // Replace previous extraction with the latest file(s) uploaded to the website
       setRecords(batchRecords);
       setUploadedFiles(batchFileStatuses);
       setStatusBanner(nextBanner);
@@ -505,12 +590,17 @@ export default function RssaExtractionDashboard() {
                   Date Exported: {dataExportedSummary}
                 </span>
               )}
+              {isLoadingDrive && (
+                <span className="text-xs font-medium text-slate-500">
+                  Fetching latest file from Google Drive...
+                </span>
+              )}
             </div>
             <h2 className="mt-2 text-lg font-bold text-slate-900">
               Upload Exported Subaybayan File (.xlsx / .csv)
             </h2>
             <p className="text-sm text-slate-600">
-              Magbase lang ang data sa web sa file(s) nga imong gi-upload dinhi, ug i-archive ang kopya sa Google Drive date folder.
+              Mo-save ang gi-upload nga file sa Google Drive date folder, ug pag-refresh sa website mokuha ni sa pinakabag-ong file nga naa sa Google Drive.
             </p>
           </div>
 
@@ -533,10 +623,17 @@ export default function RssaExtractionDashboard() {
             </button>
             <button
               type="button"
+              onClick={fetchLatestFromGoogleDrive}
+              className="rounded-lg border border-blue-200 bg-blue-50 px-4 py-2 text-sm font-medium text-blue-700 hover:bg-blue-100"
+            >
+              Sync Latest Drive File
+            </button>
+            <button
+              type="button"
               onClick={handleClearData}
               className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
             >
-              Clear Data
+              Clear View
             </button>
           </div>
         </div>
@@ -549,9 +646,9 @@ export default function RssaExtractionDashboard() {
 
         {uploadedFiles.length > 0 && (
           <div className="mt-4 flex flex-wrap gap-2">
-            {uploadedFiles.map((f) => (
+            {uploadedFiles.map((f, idx) => (
               <div
-                key={`${f.fileName}-${f.uploadedAtLabel}`}
+                key={`${f.fileName}-${f.uploadedAtLabel}-${idx}`}
                 className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700"
               >
                 <span className="font-semibold text-slate-900">{f.fileName}</span> •{' '}
@@ -744,7 +841,9 @@ export default function RssaExtractionDashboard() {
               {filteredRecords.length === 0 ? (
                 <tr>
                   <td colSpan={8} className="px-3 py-6 text-center text-slate-500">
-                    Walay extracted records pa. Pag-upload og Subaybayan file (.xlsx / .csv) sa ibabaw.
+                    {isLoadingDrive
+                      ? 'Nag-fetch sa latest file gikan sa Google Drive...'
+                      : 'Walay extracted records pa. Pag-upload og Subaybayan file (.xlsx / .csv) sa ibabaw.'}
                   </td>
                 </tr>
               ) : (
