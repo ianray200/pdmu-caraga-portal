@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 
 const SUPABASE_URL = process.env.SUPABASE_URL;
 const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY;
+const STORAGE_BUCKET = 'activities';
 
 interface SupabaseActivityRow {
   id: string;
@@ -40,6 +41,40 @@ function normalizeRow(row: SupabaseActivityRow) {
   };
 }
 
+function extractStoragePath(photoUrl: string, baseUrl: string): string | null {
+  try {
+    const cleanBase = baseUrl.replace(/\/$/, '');
+    const publicPrefix = `${cleanBase}/storage/v1/object/public/${STORAGE_BUCKET}/`;
+    if (photoUrl.startsWith(publicPrefix)) {
+      return decodeURIComponent(photoUrl.slice(publicPrefix.length).split('?')[0]);
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+async function deleteStorageFiles(urls: string[], baseUrl: string) {
+  const paths = urls
+    .map((u) => extractStoragePath(u, baseUrl))
+    .filter((p): p is string => Boolean(p));
+
+  if (paths.length === 0) return;
+
+  const endpoint = `${baseUrl.replace(/\/$/, '')}/storage/v1/object/${STORAGE_BUCKET}`;
+  await fetch(endpoint, {
+    method: 'DELETE',
+    headers: {
+      apikey: SUPABASE_ANON_KEY!,
+      Authorization: `Bearer ${SUPABASE_ANON_KEY!}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ prefixes: paths }),
+  }).catch(() => {
+    // Ignore storage cleanup error if file is already removed or external
+  });
+}
+
 export async function PATCH(
   req: NextRequest,
   context: { params: Promise<{ id: string }> }
@@ -53,6 +88,11 @@ export async function PATCH(
 
   try {
     const { id } = await context.params;
+    const cleanId = id?.trim();
+    if (!cleanId) {
+      return NextResponse.json({ error: 'Invalid activity ID.' }, { status: 400 });
+    }
+
     const body = await req.json();
 
     const updates: Record<string, unknown> = {
@@ -77,22 +117,22 @@ export async function PATCH(
       updates.author = body.author.trim();
     }
 
-    const endpoint = `${SUPABASE_URL.replace(/\/$/, '')}/rest/v1/activities?id=eq.${encodeURIComponent(id)}`;
+    const endpoint = `${SUPABASE_URL.replace(/\/$/, '')}/rest/v1/activities?id=eq.${encodeURIComponent(cleanId)}`;
     const res = await fetch(endpoint, {
       method: 'PATCH',
       headers: getHeaders(),
       body: JSON.stringify(updates),
     });
 
+    const rawText = await res.text();
     if (!res.ok) {
-      const errText = await res.text();
       return NextResponse.json(
-        { error: `Failed to update activity: ${errText}` },
+        { error: `Failed to update activity (${res.status}): ${rawText}` },
         { status: res.status }
       );
     }
 
-    const updated: SupabaseActivityRow[] = await res.json();
+    const updated: SupabaseActivityRow[] = rawText ? JSON.parse(rawText) : [];
     if (!updated.length) {
       return NextResponse.json({ error: 'Activity not found.' }, { status: 404 });
     }
@@ -120,22 +160,47 @@ export async function DELETE(
 
   try {
     const { id } = await context.params;
-    const endpoint = `${SUPABASE_URL.replace(/\/$/, '')}/rest/v1/activities?id=eq.${encodeURIComponent(id)}`;
+    const cleanId = id?.trim();
+    if (!cleanId) {
+      return NextResponse.json({ error: 'Invalid activity ID.' }, { status: 400 });
+    }
+
+    const baseUrl = SUPABASE_URL.replace(/\/$/, '');
+    const endpoint = `${baseUrl}/rest/v1/activities?id=eq.${encodeURIComponent(cleanId)}`;
 
     const res = await fetch(endpoint, {
       method: 'DELETE',
       headers: getHeaders(),
+      cache: 'no-store',
     });
 
+    const rawText = await res.text();
     if (!res.ok) {
-      const errText = await res.text();
       return NextResponse.json(
-        { error: `Failed to delete activity: ${errText}` },
+        { error: `Failed to delete activity (${res.status}): ${rawText}` },
         { status: res.status }
       );
     }
 
-    return NextResponse.json({ deletedId: id }, { status: 200 });
+    const deleted: SupabaseActivityRow[] = rawText ? JSON.parse(rawText) : [];
+    if (!deleted.length) {
+      return NextResponse.json(
+        { error: 'Activity not found in database or already deleted.' },
+        { status: 404 }
+      );
+    }
+
+    const deletedPhotos = Array.isArray(deleted[0].photos)
+      ? deleted[0].photos
+      : deleted[0].image_url
+        ? [deleted[0].image_url]
+        : [];
+
+    if (deletedPhotos.length > 0) {
+      await deleteStorageFiles(deletedPhotos, baseUrl);
+    }
+
+    return NextResponse.json({ deletedId: cleanId }, { status: 200 });
   } catch (error) {
     console.error('DELETE /api/activities/[id] error:', error);
     return NextResponse.json(
