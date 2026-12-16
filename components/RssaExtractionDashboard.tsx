@@ -596,6 +596,7 @@ export default function RssaExtractionDashboard() {
     let subsidy = 0;
     let cost = 0;
     let functional = 0;
+    let nonFunctional = 0;
     let operational = 0;
 
     for (const r of filteredRecords) {
@@ -603,8 +604,20 @@ export default function RssaExtractionDashboard() {
       cost += r.totalProjectCost;
 
       const fUpper = r.functionalFlag.toUpperCase();
+      const sUpper = r.status.toUpperCase();
+
       if (fUpper === 'Y' || fUpper === 'YES' || fUpper === 'TRUE' || fUpper === '1') {
         functional += 1;
+      } else if (
+        fUpper === 'N' ||
+        fUpper === 'NO' ||
+        fUpper === 'FALSE' ||
+        fUpper === '0' ||
+        sUpper.includes('NON-FUNCTIONAL') ||
+        sUpper.includes('NON FUNCTIONAL') ||
+        sUpper.includes('NOT FUNCTIONAL')
+      ) {
+        nonFunctional += 1;
       }
 
       const oUpper = r.operationalFlag.toUpperCase();
@@ -613,7 +626,7 @@ export default function RssaExtractionDashboard() {
       }
     }
 
-    return { subsidy, cost, functional, operational };
+    return { subsidy, cost, functional, nonFunctional, operational };
   }, [filteredRecords]);
 
   return (
@@ -736,7 +749,7 @@ export default function RssaExtractionDashboard() {
         )}
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-6">
         <div className="rounded-xl border bg-white p-4 shadow-sm">
           <div className="text-xs font-semibold uppercase text-slate-500">Filtered Projects</div>
           <div className="mt-1 text-2xl font-bold text-slate-900">
@@ -769,6 +782,12 @@ export default function RssaExtractionDashboard() {
           <div className="text-xs font-semibold uppercase text-slate-500">Functional (Y)</div>
           <div className="mt-1 text-2xl font-bold text-emerald-600">
             {isLoadingDrive ? 'Fetching...' : totals.functional.toLocaleString()}
+          </div>
+        </div>
+        <div className="rounded-xl border bg-white p-4 shadow-sm">
+          <div className="text-xs font-semibold uppercase text-slate-500">Non-Functional (N)</div>
+          <div className="mt-1 text-2xl font-bold text-rose-600">
+            {isLoadingDrive ? 'Fetching...' : totals.nonFunctional.toLocaleString()}
           </div>
         </div>
         <div className="rounded-xl border bg-white p-4 shadow-sm">
