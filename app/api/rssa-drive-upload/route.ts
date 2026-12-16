@@ -2,7 +2,6 @@ import { NextRequest, NextResponse } from 'next/server';
 
 const RSSA_DRIVE_SCRIPT_URL = process.env.RSSA_DRIVE_SCRIPT_URL || '';
 const RSSA_DRIVE_SCRIPT_TOKEN = process.env.RSSA_DRIVE_SCRIPT_TOKEN || '';
-const RSSA_DRIVE_FOLDER_ID = '113njC2hA3ZdottlfQF6TooJ2-okKkuaN';
 
 export async function POST(req: NextRequest) {
   try {
@@ -35,7 +34,6 @@ export async function POST(req: NextRequest) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         token: RSSA_DRIVE_SCRIPT_TOKEN,
-        folderId: RSSA_DRIVE_FOLDER_ID,
         fileName: file.name,
         mimeType:
           file.type || 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
