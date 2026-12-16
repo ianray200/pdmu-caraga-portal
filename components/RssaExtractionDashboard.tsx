@@ -1,728 +1,551 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
+import * as XLSX from 'xlsx';
 
-export interface RssaRecord {
-  id: string;
-  sourceFile: string;
-  sourceType: 'RSSA' | 'RLIP' | 'OTHER';
-  program: string;
-  projectType: string;
+export interface RssaProjectRecord {
+  source: 'RLIP' | 'RSSA' | string;
   projectCode: string;
+  programType: string;
   projectTitle: string;
-  region: string;
   province: string;
-  municipality: string;
-  fundingYear: string;
-  categoryOfProject: string;
+  cityMunicipality: string;
+  year: string;
   status: string;
   originalSubsidy: number;
-  revisedSubsidy: number;
   totalProjectCost: number;
-  implementingUnit: string;
-  isFunctional: string;
-  isOperational: string;
-  raw: Record<string, string>;
 }
 
-interface UploadedFileSummary {
-  name: string;
-  rowsParsed: number;
-  sourceType: string;
-  uploadedAt: string;
-  driveStatus: string;
-  driveUrl?: string | null;
+export interface UploadedFileStatus {
+  fileName: string;
+  source: string;
+  rowCount: number;
+  extractedDate: string;
+  savedToDrive: boolean;
+  driveNote: string;
+  fileUrl?: string | null;
+  dateFolder?: string | null;
+  uploadedAtLabel: string;
 }
 
-function cleanCellText(val: unknown): string {
-  if (val === null || val === undefined) return '';
-  return String(val).replace(/\s+/g, ' ').trim();
+const DRIVE_ROOT_FOLDER_ID = '113njC2hA3ZdottlfQF6TooJ2-okKkuaN';
+
+function extractDateFromFileName(fileName: string): string {
+  const match = fileName.match(/\b(\d{4}-\d{2}-\d{2})\b/);
+  if (match && match[1]) return match[1];
+
+  const now = new Date();
+  const yyyy = now.getFullYear();
+  const mm = String(now.getMonth() + 1).padStart(2, '0');
+  const dd = String(now.getDate()).padStart(2, '0');
+  return `${yyyy}-${mm}-${dd}`;
 }
 
-function parseMoneyNumber(val: unknown): number {
-  if (typeof val === 'number') return Number.isFinite(val) ? val : 0;
-  if (val === null || val === undefined) return 0;
-  const cleaned = String(val).replace(/[₱,\s]/g, '').trim();
-  if (
-    !cleaned ||
-    cleaned === '-' ||
-    cleaned.toLowerCase() === 'n/a' ||
-    cleaned.toLowerCase() === 'nan'
-  ) {
-    return 0;
-  }
-  const num = Number(cleaned);
-  return Number.isFinite(num) ? num : 0;
-}
-
-function formatPeso(amount: number): string {
-  return new Intl.NumberFormat('en-PH', {
-    style: 'currency',
-    currency: 'PHP',
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(amount);
-}
-
-function pickField(rowMap: Record<string, string>, candidates: string[]): string {
-  for (const key of candidates) {
-    const normalizedTarget = key.replace(/\s+/g, ' ').trim().toUpperCase();
-    for (const [k, v] of Object.entries(rowMap)) {
-      if (k.replace(/\s+/g, ' ').trim().toUpperCase() === normalizedTarget && v !== '') {
-        return v;
-      }
-    }
-  }
-  for (const key of candidates) {
-    const normalizedTarget = key.replace(/\s+/g, ' ').trim().toUpperCase();
-    for (const [k, v] of Object.entries(rowMap)) {
-      if (k.replace(/\s+/g, ' ').trim().toUpperCase().includes(normalizedTarget) && v !== '') {
-        return v;
-      }
-    }
-  }
-  return '';
-}
-
-function detectSourceType(fileName: string, headers: string[]): 'RSSA' | 'RLIP' | 'OTHER' {
+function detectSource(fileName: string, firstRow: Record<string, unknown>): string {
   const upperName = fileName.toUpperCase();
   if (upperName.includes('RLIP')) return 'RLIP';
   if (upperName.includes('RSSA')) return 'RSSA';
-  const firstCol = (headers[0] || '').toUpperCase();
-  if (firstCol.includes('PROJECT TYPE')) return 'RLIP';
-  if (firstCol.includes('PROGRAM')) return 'RSSA';
-  return 'OTHER';
+  const rawSource = String(firstRow?.source || firstRow?.SOURCE || '').toUpperCase();
+  return rawSource.includes('RLIP') ? 'RLIP' : 'RSSA';
 }
 
-function parseSubaybayanRows(matrix: unknown[][], fileName: string): RssaRecord[] {
-  if (!Array.isArray(matrix) || matrix.length === 0) return [];
-
-  let headerRowIndex = -1;
-  for (let i = 0; i < Math.min(matrix.length, 25); i++) {
-    const row = Array.isArray(matrix[i]) ? matrix[i] : [];
-    const upperCells = row.map((c) => cleanCellText(c).toUpperCase());
-    if (upperCells.includes('PROJECT CODE') || upperCells.includes('PROJECT TITLE')) {
-      headerRowIndex = i;
-      break;
-    }
+function parseNumber(val: unknown): number {
+  if (typeof val === 'number') return Number.isFinite(val) ? val : 0;
+  if (typeof val === 'string') {
+    const cleaned = val.replace(/[₱,\s]/g, '').trim();
+    const num = Number(cleaned);
+    return Number.isFinite(num) ? num : 0;
   }
+  return 0;
+}
 
-  if (headerRowIndex === -1) return [];
-
-  const rawHeaders = Array.isArray(matrix[headerRowIndex]) ? matrix[headerRowIndex] : [];
-  const headers = rawHeaders.map((h, idx) => {
-    const cleaned = cleanCellText(h);
-    return cleaned || `Column_${idx + 1}`;
+function fileToBase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = String(reader.result || '');
+      const base64 = result.includes(',') ? result.split(',')[1] : result;
+      resolve(base64);
+    };
+    reader.onerror = () => reject(reader.error || new Error('Failed to read file'));
+    reader.readAsDataURL(file);
   });
+}
 
-  const sourceType = detectSourceType(fileName, headers);
-  const records: RssaRecord[] = [];
+async function parseUploadedFile(file: File): Promise<{
+  records: RssaProjectRecord[];
+  source: string;
+  extractedDate: string;
+}> {
+  const buffer = await file.arrayBuffer();
+  const workbook = XLSX.read(buffer, { type: 'array' });
+  const firstSheetName = workbook.SheetNames[0];
+  const sheet = firstSheetName ? workbook.Sheets[firstSheetName] : undefined;
+  const rows = sheet
+    ? XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, { defval: '' })
+    : [];
 
-  for (let r = headerRowIndex + 1; r < matrix.length; r++) {
-    const row = Array.isArray(matrix[r]) ? matrix[r] : [];
-    const hasAnyValue = row.some((c) => cleanCellText(c) !== '');
-    if (!hasAnyValue) continue;
+  const extractedDate = extractDateFromFileName(file.name);
+  const source = detectSource(file.name, rows[0] || {});
 
-    const rowMap: Record<string, string> = {};
-    headers.forEach((colName, idx) => {
-      rowMap[colName] = cleanCellText(row[idx]);
-    });
+  const records: RssaProjectRecord[] = rows.map((row) => ({
+    source,
+    projectCode: String(row['Project Code'] || row['PROJECT CODE'] || row.projectCode || '').trim(),
+    programType: String(row['Program / Type'] || row['PROGRAM / TYPE'] || row.programType || '').trim(),
+    projectTitle: String(row['Project Title'] || row['PROJECT TITLE'] || row.projectTitle || '').trim(),
+    province: String(row['Province'] || row['PROVINCE'] || row.province || '').trim(),
+    cityMunicipality: String(
+      row['City / Municipality'] || row['CITY / MUNICIPALITY'] || row.cityMunicipality || ''
+    ).trim(),
+    year: String(row['Year'] || row['YEAR'] || row['Funding Year'] || row.year || '').trim(),
+    status: String(row['Status'] || row['STATUS'] || row.status || '').trim(),
+    originalSubsidy: parseNumber(
+      row['Original Subsidy'] || row['ORIGINAL SUBSIDY'] || row.originalSubsidy
+    ),
+    totalProjectCost: parseNumber(
+      row['Total Project Cost'] || row['TOTAL PROJECT COST'] || row.totalProjectCost
+    ),
+  }));
 
-    const projectCode = pickField(rowMap, ['PROJECT CODE']);
-    const projectTitle = pickField(rowMap, ['PROJECT TITLE']);
-    const province = pickField(rowMap, ['PROVINCE']) || 'UNSPECIFIED';
-    const municipality =
-      pickField(rowMap, ['CITY/ MUNICIPALITY', 'CITY/MUNICIPALITY', 'MUNICIPALITY', 'CITY']) ||
-      'UNSPECIFIED';
-
-    if (!projectCode && !projectTitle) continue;
-
-    const rawProgram = pickField(rowMap, ['PROGRAM']);
-    const rawProjectTypeCol = pickField(rowMap, ['PROJECT TYPE']);
-    const typeOfProject = pickField(rowMap, ['TYPE OF PROJECT']);
-
-    const program =
-      rawProgram || (sourceType === 'RLIP' ? 'RLIP (Archived / LFP-RLIP)' : 'RSSA Export');
-    const projectType = rawProjectTypeCol || typeOfProject || 'Unspecified';
-
-    const originalSubsidy = parseMoneyNumber(
-      pickField(rowMap, ['NATIONAL SUBSIDY (Original Allocation)', 'NATIONAL SUBSIDY'])
-    );
-    const revisedSubsidy = parseMoneyNumber(
-      pickField(rowMap, ['NATIONAL SUBSIDY (Revised Allocation)'])
-    );
-    const totalProjectCost = parseMoneyNumber(pickField(rowMap, ['TOTAL PROJECT COST']));
-
-    records.push({
-      id: `${sourceType}_${fileName}_${r}_${projectCode || 'row'}`,
-      sourceFile: fileName,
-      sourceType,
-      program,
-      projectType,
-      projectCode,
-      projectTitle,
-      region: pickField(rowMap, ['REGION']) || 'CARAGA',
-      province,
-      municipality,
-      fundingYear: pickField(rowMap, ['FUNDING YEAR']) || 'N/A',
-      categoryOfProject: typeOfProject || 'N/A',
-      status: pickField(rowMap, ['STATUS']) || 'Unspecified',
-      originalSubsidy,
-      revisedSubsidy,
-      totalProjectCost,
-      implementingUnit: pickField(rowMap, ['IMPLEMENTING UNIT']) || 'N/A',
-      isFunctional: pickField(rowMap, ['Project is Functional']).toUpperCase(),
-      isOperational: pickField(rowMap, ['IS PROJECT IS OPERATIONAL']).toUpperCase(),
-      raw: rowMap,
-    });
-  }
-
-  return records;
+  return { records, source, extractedDate };
 }
 
 export default function RssaExtractionDashboard() {
-  const [records, setRecords] = useState<RssaRecord[]>([]);
-  const [uploadedFiles, setUploadedFiles] = useState<UploadedFileSummary[]>([]);
-  const [statusMessage, setStatusMessage] = useState<string | null>(null);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [isParsing, setIsParsing] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const [records, setRecords] = useState<RssaProjectRecord[]>([]);
+  const [uploadedFiles, setUploadedFiles] = useState<UploadedFileStatus[]>([]);
+  const [statusBanner, setStatusBanner] = useState<string>('');
+  const [isProcessing, setIsProcessing] = useState<boolean>(false);
 
   // Filters
-  const [sourceFilter, setSourceFilter] = useState<'ALL' | 'RSSA' | 'RLIP'>('ALL');
-  const [selectedProvince, setSelectedProvince] = useState<string>('ALL');
-  const [selectedMunicipality, setSelectedMunicipality] = useState<string>('ALL');
-  const [selectedYear, setSelectedYear] = useState<string>('ALL');
-  const [selectedStatus, setSelectedStatus] = useState<string>('ALL');
+  const [datasetFilter, setDatasetFilter] = useState<string>('ALL');
+  const [provinceFilter, setProvinceFilter] = useState<string>('ALL');
+  const [cityFilter, setCityFilter] = useState<string>('ALL');
+  const [yearFilter, setYearFilter] = useState<string>('ALL');
+  const [statusFilter, setStatusFilter] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState<string>('');
 
-  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(e.target.files || []);
+  async function handleFilesChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const selected = e.target.files ? Array.from(e.target.files) : [];
     e.target.value = '';
-    if (files.length === 0) return;
+    if (selected.length === 0) return;
 
-    setIsParsing(true);
-    setErrorMessage(null);
-    setStatusMessage(null);
+    setIsProcessing(true);
+    setStatusBanner('');
 
     try {
-      const XLSX = await import('xlsx');
-      const nextRecords: RssaRecord[] = [];
-      const nextFileSummaries: UploadedFileSummary[] = [];
+      const batchRecords: RssaProjectRecord[] = [];
+      const batchFileStatuses: UploadedFileStatus[] = [];
+      let savedCount = 0;
 
-      for (const file of files) {
-        const buffer = await file.arrayBuffer();
-        const workbook = XLSX.read(buffer, { type: 'array' });
-        const firstSheetName = workbook.SheetNames[0];
-        const worksheet = workbook.Sheets[firstSheetName];
-        const matrix = XLSX.utils.sheet_to_json<unknown[]>(worksheet, {
-          header: 1,
-          defval: '',
-          raw: false,
+      for (const file of selected) {
+        const parsed = await parseUploadedFile(file);
+        batchRecords.push(...parsed.records);
+
+        const base64Data = await fileToBase64(file);
+        const uploadedAtLabel = new Date().toLocaleTimeString([], {
+          hour: 'numeric',
+          minute: '2-digit',
+          second: '2-digit',
         });
 
-        const parsed = parseSubaybayanRows(matrix, file.name);
-        if (parsed.length === 0) {
-          throw new Error(
-            `Walay nakit-an nga valid PROJECT CODE / PROJECT TITLE rows sa "${file.name}".`
-          );
-        }
-
-        // Upload file to Google Drive via /api/rssa-drive-upload
-        let driveStatus = 'Pending Drive check';
-        let driveUrl: string | null = null;
         try {
-          const uploadForm = new FormData();
-          uploadForm.append('file', file);
-
-          const driveRes = await fetch('/api/rssa-drive-upload', {
+          const res = await fetch('/api/rssa-drive-upload', {
             method: 'POST',
-            body: uploadForm,
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              fileName: file.name,
+              mimeType:
+                file.type || 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+              base64Data,
+              folderId: DRIVE_ROOT_FOLDER_ID,
+              extractedDate: parsed.extractedDate,
+            }),
           });
-          const driveJson = await driveRes.json().catch(() => ({}));
 
-          if (driveRes.ok && driveJson.savedToDrive) {
-            driveStatus = 'Saved to Google Drive';
-            driveUrl = typeof driveJson.fileUrl === 'string' ? driveJson.fileUrl : null;
+          const data = await res.json();
+          if (res.ok && data.ok) {
+            savedCount += 1;
+            batchFileStatuses.push({
+              fileName: file.name,
+              source: parsed.source,
+              rowCount: parsed.records.length,
+              extractedDate: parsed.extractedDate,
+              savedToDrive: true,
+              driveNote: `Saved to Google Drive (${data.dateFolder || parsed.extractedDate})`,
+              fileUrl: data.fileUrl ?? null,
+              dateFolder: data.dateFolder ?? parsed.extractedDate,
+              uploadedAtLabel,
+            });
           } else {
-            driveStatus = `Drive note: ${driveJson.error || 'Not saved to Drive'}`;
+            batchFileStatuses.push({
+              fileName: file.name,
+              source: parsed.source,
+              rowCount: parsed.records.length,
+              extractedDate: parsed.extractedDate,
+              savedToDrive: false,
+              driveNote: `Drive error: ${data.error || 'Upload failed'}`,
+              uploadedAtLabel,
+            });
           }
-        } catch {
-          driveStatus = 'Drive note: Upload endpoint unreachable';
+        } catch (err) {
+          batchFileStatuses.push({
+            fileName: file.name,
+            source: parsed.source,
+            rowCount: parsed.records.length,
+            extractedDate: parsed.extractedDate,
+            savedToDrive: false,
+            driveNote: `Drive error: ${err instanceof Error ? err.message : 'Network error'}`,
+            uploadedAtLabel,
+          });
         }
-
-        nextRecords.push(...parsed);
-        nextFileSummaries.push({
-          name: file.name,
-          rowsParsed: parsed.length,
-          sourceType: parsed[0].sourceType,
-          uploadedAt: new Date().toLocaleTimeString(),
-          driveStatus,
-          driveUrl,
-        });
       }
 
-      setRecords(nextRecords);
-      setUploadedFiles(nextFileSummaries);
-      setSelectedProvince('ALL');
-      setSelectedMunicipality('ALL');
-      setSelectedYear('ALL');
-      setSelectedStatus('ALL');
+      // Replace previous extraction with the latest uploaded batch
+      setRecords(batchRecords);
+      setUploadedFiles(batchFileStatuses);
+      setDatasetFilter('ALL');
+      setProvinceFilter('ALL');
+      setCityFilter('ALL');
+      setYearFilter('ALL');
+      setStatusFilter('ALL');
+      setSearchQuery('');
 
-      const savedCount = nextFileSummaries.filter((f) =>
-        f.driveStatus.startsWith('Saved to Google Drive')
-      ).length;
-
-      setStatusMessage(
-        `Na-extract na ang ${nextRecords.length} ka records gikan sa ${nextFileSummaries.length} ka file(s) • Drive archive: ${savedCount}/${nextFileSummaries.length} saved.`
-      );
-    } catch (err) {
-      setErrorMessage(
-        err instanceof Error ? err.message : 'Nagka-problema sa pag-parse sa gi-upload nga file.'
+      setStatusBanner(
+        `Na-extract na ang ${batchRecords.length.toLocaleString()} ka records gikan sa ${selected.length} ka file(s) • Drive archive: ${savedCount}/${selected.length} saved.`
       );
     } finally {
-      setIsParsing(false);
+      setIsProcessing(false);
     }
-  };
+  }
 
-  const sourceFilteredRecords = useMemo(() => {
-    if (sourceFilter === 'ALL') return records;
-    return records.filter((r) => r.sourceType === sourceFilter);
-  }, [records, sourceFilter]);
+  function handleClearData() {
+    setRecords([]);
+    setUploadedFiles([]);
+    setStatusBanner('');
+    setDatasetFilter('ALL');
+    setProvinceFilter('ALL');
+    setCityFilter('ALL');
+    setYearFilter('ALL');
+    setStatusFilter('ALL');
+    setSearchQuery('');
+  }
 
-  const provinceOptions = useMemo(() => {
-    const set = new Set<string>();
-    sourceFilteredRecords.forEach((r) => {
-      if (r.province) set.add(r.province);
-    });
-    return Array.from(set).sort((a, b) => a.localeCompare(b));
-  }, [sourceFilteredRecords]);
-
-  const municipalityOptions = useMemo(() => {
-    const set = new Set<string>();
-    sourceFilteredRecords.forEach((r) => {
-      if (selectedProvince === 'ALL' || r.province === selectedProvince) {
-        if (r.municipality) set.add(r.municipality);
-      }
-    });
-    return Array.from(set).sort((a, b) => a.localeCompare(b));
-  }, [sourceFilteredRecords, selectedProvince]);
-
-  const yearOptions = useMemo(() => {
-    const set = new Set<string>();
-    sourceFilteredRecords.forEach((r) => {
-      if (r.fundingYear && r.fundingYear !== 'N/A') set.add(r.fundingYear);
-    });
-    return Array.from(set).sort((a, b) => b.localeCompare(a));
-  }, [sourceFilteredRecords]);
-
-  const statusOptions = useMemo(() => {
-    const set = new Set<string>();
-    sourceFilteredRecords.forEach((r) => {
-      if (r.status) set.add(r.status);
-    });
-    return Array.from(set).sort((a, b) => a.localeCompare(b));
-  }, [sourceFilteredRecords]);
-
-  const handleProvinceChange = (newProvince: string) => {
-    setSelectedProvince(newProvince);
-    if (newProvince !== 'ALL' && selectedMunicipality !== 'ALL') {
-      const existsInProvince = sourceFilteredRecords.some(
-        (r) => r.province === newProvince && r.municipality === selectedMunicipality
-      );
-      if (!existsInProvince) {
-        setSelectedMunicipality('ALL');
-      }
-    }
-  };
+  const provinces = useMemo(
+    () => Array.from(new Set(records.map((r) => r.province).filter(Boolean))).sort(),
+    [records]
+  );
+  const cities = useMemo(
+    () =>
+      Array.from(
+        new Set(
+          records
+            .filter((r) => provinceFilter === 'ALL' || r.province === provinceFilter)
+            .map((r) => r.cityMunicipality)
+            .filter(Boolean)
+        )
+      ).sort(),
+    [records, provinceFilter]
+  );
+  const years = useMemo(
+    () => Array.from(new Set(records.map((r) => r.year).filter(Boolean))).sort().reverse(),
+    [records]
+  );
+  const statuses = useMemo(
+    () => Array.from(new Set(records.map((r) => r.status).filter(Boolean))).sort(),
+    [records]
+  );
 
   const filteredRecords = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return sourceFilteredRecords.filter((r) => {
-      if (selectedProvince !== 'ALL' && r.province !== selectedProvince) return false;
-      if (selectedMunicipality !== 'ALL' && r.municipality !== selectedMunicipality) return false;
-      if (selectedYear !== 'ALL' && r.fundingYear !== selectedYear) return false;
-      if (selectedStatus !== 'ALL' && r.status !== selectedStatus) return false;
+    return records.filter((r) => {
+      if (datasetFilter !== 'ALL' && r.source !== datasetFilter) return false;
+      if (provinceFilter !== 'ALL' && r.province !== provinceFilter) return false;
+      if (cityFilter !== 'ALL' && r.cityMunicipality !== cityFilter) return false;
+      if (yearFilter !== 'ALL' && r.year !== yearFilter) return false;
+      if (statusFilter !== 'ALL' && r.status !== statusFilter) return false;
       if (!q) return true;
-
       return (
         r.projectCode.toLowerCase().includes(q) ||
         r.projectTitle.toLowerCase().includes(q) ||
-        r.program.toLowerCase().includes(q) ||
-        r.province.toLowerCase().includes(q) ||
-        r.municipality.toLowerCase().includes(q) ||
-        r.status.toLowerCase().includes(q)
+        r.cityMunicipality.toLowerCase().includes(q) ||
+        r.province.toLowerCase().includes(q)
       );
     });
-  }, [
-    sourceFilteredRecords,
-    selectedProvince,
-    selectedMunicipality,
-    selectedYear,
-    selectedStatus,
-    searchQuery,
-  ]);
+  }, [records, datasetFilter, provinceFilter, cityFilter, yearFilter, statusFilter, searchQuery]);
 
-  const metrics = useMemo(() => {
-    let totalOriginalSubsidy = 0;
-    let totalProjectCost = 0;
-    let functionalCount = 0;
-    let operationalCount = 0;
+  const totals = useMemo(() => {
+    let subsidy = 0;
+    let cost = 0;
+    let functional = 0;
+    let operational = 0;
 
     for (const r of filteredRecords) {
-      totalOriginalSubsidy += r.originalSubsidy;
-      totalProjectCost += r.totalProjectCost;
-      if (r.isFunctional === 'Y') functionalCount += 1;
-      if (r.isOperational === 'Y') operationalCount += 1;
+      subsidy += r.originalSubsidy;
+      cost += r.totalProjectCost;
+      if (r.status.toUpperCase() === 'Y' || r.status.toLowerCase().includes('functional')) {
+        functional += 1;
+      }
+      if (r.status.toUpperCase() === 'Y' || r.status.toLowerCase().includes('operational')) {
+        operational += 1;
+      }
     }
 
-    return {
-      totalProjects: filteredRecords.length,
-      totalOriginalSubsidy,
-      totalProjectCost,
-      functionalCount,
-      operationalCount,
-    };
+    return { subsidy, cost, functional, operational };
   }, [filteredRecords]);
-
-  const clearAllFilters = () => {
-    setSourceFilter('ALL');
-    setSelectedProvince('ALL');
-    setSelectedMunicipality('ALL');
-    setSelectedYear('ALL');
-    setSelectedStatus('ALL');
-    setSearchQuery('');
-  };
 
   return (
     <div className="space-y-6">
-      {/* Upload Card */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
-        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+      <div className="rounded-xl border bg-white p-6 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <span className="inline-block text-[11px] font-bold uppercase tracking-wider text-blue-900 bg-blue-50 border border-blue-200 px-2.5 py-0.5 rounded-full mb-1">
-              Subaybayan RSSA & RLIP Extractor
+            <span className="inline-block rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700">
+              SUBAYBAYAN RSSA &amp; RLIP EXTRACTOR
             </span>
-            <h2 className="text-lg font-extrabold text-slate-900">
+            <h2 className="mt-2 text-lg font-bold text-slate-900">
               Upload Exported Subaybayan File (.xlsx / .csv)
             </h2>
-            <p className="text-sm text-slate-600 mt-0.5">
-              Awtomatikong i-update ang dashboard sa browser ug i-save ang kopya sa imong Google Drive folder (walay save sa Supabase).
+            <p className="text-sm text-slate-600">
+              Awtomatikong i-update ang dashboard sa browser ug i-save ang kopya sa imong Google Drive date folder (walay save sa Supabase o localStorage).
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
-            <label className="cursor-pointer inline-flex items-center gap-2 bg-blue-950 hover:bg-blue-900 text-white text-xs font-bold px-4 py-2.5 rounded-xl transition shadow-sm">
-              <span>{isParsing ? 'Nag-extract & Nag-save...' : 'Upload Subaybayan File(s)'}</span>
-              <input
-                type="file"
-                accept=".xlsx,.xls,.csv"
-                multiple
-                onChange={handleFileUpload}
-                disabled={isParsing}
-                className="hidden"
-              />
-            </label>
-
-            {records.length > 0 && (
-              <button
-                type="button"
-                onClick={() => {
-                  setRecords([]);
-                  setUploadedFiles([]);
-                  clearAllFilters();
-                  setStatusMessage(null);
-                  setErrorMessage(null);
-                }}
-                className="text-xs font-bold px-3.5 py-2.5 rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-100 transition"
-              >
-                Clear Data
-              </button>
-            )}
+          <div className="flex items-center gap-2">
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".xlsx,.xls,.csv"
+              multiple
+              className="hidden"
+              onChange={handleFilesChange}
+            />
+            <button
+              type="button"
+              disabled={isProcessing}
+              onClick={() => fileInputRef.current?.click()}
+              className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+            >
+              {isProcessing ? 'Uploading...' : 'Upload Subaybayan File(s)'}
+            </button>
+            <button
+              type="button"
+              onClick={handleClearData}
+              className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+            >
+              Clear Data
+            </button>
           </div>
         </div>
 
-        {statusMessage && (
-          <div className="mt-4 rounded-xl bg-emerald-50 border border-emerald-200 px-4 py-2.5 text-xs font-semibold text-emerald-800">
-            {statusMessage}
-          </div>
-        )}
-
-        {errorMessage && (
-          <div className="mt-4 rounded-xl bg-rose-50 border border-rose-200 px-4 py-2.5 text-xs font-semibold text-rose-800">
-            {errorMessage}
+        {statusBanner && (
+          <div className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">
+            {statusBanner}
           </div>
         )}
 
         {uploadedFiles.length > 0 && (
           <div className="mt-4 flex flex-wrap gap-2">
-            {uploadedFiles.map((f, idx) => (
+            {uploadedFiles.map((f) => (
               <div
-                key={`${f.name}_${idx}`}
-                className="text-xs bg-slate-100 border border-slate-200 text-slate-700 px-3 py-1.5 rounded-lg"
+                key={`${f.fileName}-${f.uploadedAtLabel}`}
+                className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700"
               >
-                <span className="font-bold">{f.name}</span> •{' '}
-                <span className="font-semibold text-blue-900">{f.sourceType}</span> •{' '}
-                <span>{f.rowsParsed} rows</span> •{' '}
-                <span className="font-semibold">{f.driveStatus}</span>
-                {f.driveUrl ? (
+                <span className="font-semibold text-slate-900">{f.fileName}</span> • {f.source} •{' '}
+                {f.rowCount} rows •{' '}
+                <span className={f.savedToDrive ? 'text-emerald-700 font-medium' : 'text-red-600 font-medium'}>
+                  {f.driveNote}
+                </span>
+                {f.fileUrl && (
                   <>
-                    {' '}
-                    •{' '}
+                    {' • '}
                     <a
-                      href={f.driveUrl}
+                      href={f.fileUrl}
                       target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-blue-700 underline font-semibold"
+                      rel="noreferrer"
+                      className="text-blue-600 underline"
                     >
                       Open in Drive
                     </a>
                   </>
-                ) : null}{' '}
-                ({f.uploadedAt})
+                )}{' '}
+                ({f.uploadedAtLabel})
               </div>
             ))}
           </div>
         )}
       </div>
 
-      {/* Summary Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-        <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-            Filtered Projects
-          </p>
-          <p className="text-2xl font-black text-blue-950 mt-1">
-            {metrics.totalProjects.toLocaleString()}
-          </p>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
+        <div className="rounded-xl border bg-white p-4 shadow-sm">
+          <div className="text-xs font-semibold uppercase text-slate-500">Filtered Projects</div>
+          <div className="mt-1 text-2xl font-bold text-slate-900">
+            {filteredRecords.length.toLocaleString()}
+          </div>
         </div>
-
-        <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-            Original Subsidy
-          </p>
-          <p className="text-lg font-extrabold text-slate-900 mt-1">
-            {formatPeso(metrics.totalOriginalSubsidy)}
-          </p>
+        <div className="rounded-xl border bg-white p-4 shadow-sm">
+          <div className="text-xs font-semibold uppercase text-slate-500">Original Subsidy</div>
+          <div className="mt-1 text-xl font-bold text-slate-900">
+            ₱{totals.subsidy.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+          </div>
         </div>
-
-        <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-            Total Project Cost
-          </p>
-          <p className="text-lg font-extrabold text-slate-900 mt-1">
-            {formatPeso(metrics.totalProjectCost)}
-          </p>
+        <div className="rounded-xl border bg-white p-4 shadow-sm">
+          <div className="text-xs font-semibold uppercase text-slate-500">Total Project Cost</div>
+          <div className="mt-1 text-xl font-bold text-slate-900">
+            ₱{totals.cost.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+          </div>
         </div>
-
-        <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-            Functional (Y)
-          </p>
-          <p className="text-2xl font-black text-emerald-700 mt-1">
-            {metrics.functionalCount.toLocaleString()}
-          </p>
+        <div className="rounded-xl border bg-white p-4 shadow-sm">
+          <div className="text-xs font-semibold uppercase text-slate-500">Functional (Y)</div>
+          <div className="mt-1 text-2xl font-bold text-emerald-600">
+            {totals.functional.toLocaleString()}
+          </div>
         </div>
-
-        <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-            Operational (Y)
-          </p>
-          <p className="text-2xl font-black text-amber-600 mt-1">
-            {metrics.operationalCount.toLocaleString()}
-          </p>
+        <div className="rounded-xl border bg-white p-4 shadow-sm">
+          <div className="text-xs font-semibold uppercase text-slate-500">Operational (Y)</div>
+          <div className="mt-1 text-2xl font-bold text-amber-600">
+            {totals.operational.toLocaleString()}
+          </div>
         </div>
       </div>
 
-      {/* Filters including Province & Municipality Dropdowns */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-sm font-extrabold uppercase tracking-wider text-slate-800">
-            Filter Records
-          </h3>
+      <div className="rounded-xl border bg-white p-6 shadow-sm">
+        <div className="mb-4 flex items-center justify-between">
+          <h3 className="text-xs font-bold uppercase tracking-wider text-slate-600">Filter Records</h3>
           <button
             type="button"
-            onClick={clearAllFilters}
-            className="text-xs font-bold text-blue-900 hover:underline"
+            onClick={() => {
+              setDatasetFilter('ALL');
+              setProvinceFilter('ALL');
+              setCityFilter('ALL');
+              setYearFilter('ALL');
+              setStatusFilter('ALL');
+              setSearchQuery('');
+            }}
+            className="text-xs font-medium text-blue-600 hover:underline"
           >
             Reset Filters
           </button>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
-          <div>
-            <label className="block text-[11px] font-bold uppercase text-slate-500 mb-1">
-              Export Dataset
-            </label>
-            <select
-              value={sourceFilter}
-              onChange={(e) => {
-                setSourceFilter(e.target.value as 'ALL' | 'RSSA' | 'RLIP');
-                setSelectedProvince('ALL');
-                setSelectedMunicipality('ALL');
-              }}
-              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-800"
-            >
-              <option value="ALL">All Exports</option>
-              <option value="RSSA">RSSA Extracted</option>
-              <option value="RLIP">RLIP Archived</option>
-            </select>
-          </div>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-6">
+          <select
+            value={datasetFilter}
+            onChange={(e) => setDatasetFilter(e.target.value)}
+            className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+          >
+            <option value="ALL">All Exports</option>
+            <option value="RSSA">RSSA</option>
+            <option value="RLIP">RLIP</option>
+          </select>
 
-          <div>
-            <label className="block text-[11px] font-bold uppercase text-slate-500 mb-1">
-              Province
-            </label>
-            <select
-              value={selectedProvince}
-              onChange={(e) => handleProvinceChange(e.target.value)}
-              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-800"
-            >
-              <option value="ALL">All Provinces</option>
-              {provinceOptions.map((prov) => (
-                <option key={prov} value={prov}>
-                  {prov}
-                </option>
-              ))}
-            </select>
-          </div>
+          <select
+            value={provinceFilter}
+            onChange={(e) => {
+              setProvinceFilter(e.target.value);
+              setCityFilter('ALL');
+            }}
+            className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+          >
+            <option value="ALL">All Provinces</option>
+            {provinces.map((p) => (
+              <option key={p} value={p}>
+                {p}
+              </option>
+            ))}
+          </select>
 
-          <div>
-            <label className="block text-[11px] font-bold uppercase text-slate-500 mb-1">
-              City / Municipality
-            </label>
-            <select
-              value={selectedMunicipality}
-              onChange={(e) => setSelectedMunicipality(e.target.value)}
-              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-800"
-            >
-              <option value="ALL">All Cities / Municipalities</option>
-              {municipalityOptions.map((muni) => (
-                <option key={muni} value={muni}>
-                  {muni}
-                </option>
-              ))}
-            </select>
-          </div>
+          <select
+            value={cityFilter}
+            onChange={(e) => setCityFilter(e.target.value)}
+            className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+          >
+            <option value="ALL">All Cities / Municipalities</option>
+            {cities.map((c) => (
+              <option key={c} value={c}>
+                {c}
+              </option>
+            ))}
+          </select>
 
-          <div>
-            <label className="block text-[11px] font-bold uppercase text-slate-500 mb-1">
-              Funding Year
-            </label>
-            <select
-              value={selectedYear}
-              onChange={(e) => setSelectedYear(e.target.value)}
-              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-800"
-            >
-              <option value="ALL">All Years</option>
-              {yearOptions.map((yr) => (
-                <option key={yr} value={yr}>
-                  {yr}
-                </option>
-              ))}
-            </select>
-          </div>
+          <select
+            value={yearFilter}
+            onChange={(e) => setYearFilter(e.target.value)}
+            className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+          >
+            <option value="ALL">All Years</option>
+            {years.map((y) => (
+              <option key={y} value={y}>
+                {y}
+              </option>
+            ))}
+          </select>
 
-          <div>
-            <label className="block text-[11px] font-bold uppercase text-slate-500 mb-1">
-              Status
-            </label>
-            <select
-              value={selectedStatus}
-              onChange={(e) => setSelectedStatus(e.target.value)}
-              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-800"
-            >
-              <option value="ALL">All Statuses</option>
-              {statusOptions.map((st) => (
-                <option key={st} value={st}>
-                  {st}
-                </option>
-              ))}
-            </select>
-          </div>
+          <select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+          >
+            <option value="ALL">All Statuses</option>
+            {statuses.map((s) => (
+              <option key={s} value={s}>
+                {s}
+              </option>
+            ))}
+          </select>
 
-          <div>
-            <label className="block text-[11px] font-bold uppercase text-slate-500 mb-1">
-              Search
-            </label>
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Code, title, LGU..."
-              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs text-slate-800"
-            />
-          </div>
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Code, title, LGU..."
+            className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+          />
         </div>
       </div>
 
-      {/* Data Table */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-        <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
-          <h3 className="text-sm font-extrabold text-slate-900">
-            Extracted Projects ({filteredRecords.length.toLocaleString()})
-          </h3>
-          {selectedProvince !== 'ALL' || selectedMunicipality !== 'ALL' ? (
-            <span className="text-xs font-semibold text-blue-900">
-              Scope: {selectedProvince === 'ALL' ? 'All Provinces' : selectedProvince}
-              {selectedMunicipality !== 'ALL' ? ` • ${selectedMunicipality}` : ''}
-            </span>
-          ) : null}
-        </div>
-
-        {filteredRecords.length === 0 ? (
-          <div className="p-10 text-center text-sm text-slate-500">
-            {records.length === 0
-              ? 'Pag-upload og Subaybayan exported file (.xlsx / .csv) sa ibabaw aron makita ang extracted projects ug dashboard.'
-              : 'Walay record nga ni-match sa napili nga filters.'}
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-slate-200 text-xs">
-              <thead className="bg-slate-50 text-slate-600 uppercase text-[11px] font-bold">
+      <div className="rounded-xl border bg-white p-6 shadow-sm">
+        <h3 className="mb-4 text-sm font-bold text-slate-900">
+          Extracted Projects ({filteredRecords.length.toLocaleString()})
+        </h3>
+        <div className="overflow-x-auto">
+          <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
+            <thead className="bg-slate-50 font-semibold uppercase text-slate-600">
+              <tr>
+                <th className="px-3 py-2">Source</th>
+                <th className="px-3 py-2">Project Code</th>
+                <th className="px-3 py-2">Program / Type</th>
+                <th className="px-3 py-2">Project Title</th>
+                <th className="px-3 py-2">Province</th>
+                <th className="px-3 py-2">City / Municipality</th>
+                <th className="px-3 py-2">Year</th>
+                <th className="px-3 py-2">Status</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {filteredRecords.length === 0 ? (
                 <tr>
-                  <th className="px-4 py-3 text-left">Source</th>
-                  <th className="px-4 py-3 text-left">Project Code</th>
-                  <th className="px-4 py-3 text-left">Program / Type</th>
-                  <th className="px-4 py-3 text-left">Project Title</th>
-                  <th className="px-4 py-3 text-left">Province</th>
-                  <th className="px-4 py-3 text-left">City / Municipality</th>
-                  <th className="px-4 py-3 text-left">Year</th>
-                  <th className="px-4 py-3 text-left">Status</th>
-                  <th className="px-4 py-3 text-right">Original Subsidy</th>
-                  <th className="px-4 py-3 text-right">Total Project Cost</th>
-                  <th className="px-4 py-3 text-center">Func / Op</th>
+                  <td colSpan={8} className="px-3 py-6 text-center text-slate-500">
+                    Walay extracted records pa. Pag-upload og Subaybayan file (.xlsx / .csv) sa ibabaw.
+                  </td>
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 text-slate-800">
-                {filteredRecords.map((item) => (
-                  <tr key={item.id} className="hover:bg-slate-50/80">
-                    <td className="px-4 py-3 font-bold text-blue-950 whitespace-nowrap">
-                      {item.sourceType}
-                    </td>
-                    <td className="px-4 py-3 font-mono text-[11px] whitespace-nowrap">
-                      {item.projectCode || '-'}
-                    </td>
-                    <td className="px-4 py-3 whitespace-nowrap">{item.program}</td>
-                    <td className="px-4 py-3 min-w-[240px] font-medium">{item.projectTitle}</td>
-                    <td className="px-4 py-3 whitespace-nowrap">{item.province}</td>
-                    <td className="px-4 py-3 whitespace-nowrap">{item.municipality}</td>
-                    <td className="px-4 py-3 whitespace-nowrap">{item.fundingYear}</td>
-                    <td className="px-4 py-3 whitespace-nowrap">{item.status}</td>
-                    <td className="px-4 py-3 text-right whitespace-nowrap font-semibold">
-                      {formatPeso(item.originalSubsidy)}
-                    </td>
-                    <td className="px-4 py-3 text-right whitespace-nowrap font-semibold">
-                      {formatPeso(item.totalProjectCost)}
-                    </td>
-                    <td className="px-4 py-3 text-center whitespace-nowrap">
-                      {item.isFunctional || '-'} / {item.isOperational || '-'}
-                    </td>
+              ) : (
+                filteredRecords.slice(0, 200).map((r, idx) => (
+                  <tr key={`${r.projectCode}-${idx}`} className="hover:bg-slate-50">
+                    <td className="px-3 py-2 font-semibold">{r.source}</td>
+                    <td className="px-3 py-2">{r.projectCode}</td>
+                    <td className="px-3 py-2">{r.programType}</td>
+                    <td className="px-3 py-2">{r.projectTitle}</td>
+                    <td className="px-3 py-2">{r.province}</td>
+                    <td className="px-3 py-2">{r.cityMunicipality}</td>
+                    <td className="px-3 py-2">{r.year}</td>
+                    <td className="px-3 py-2">{r.status}</td>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
   );
