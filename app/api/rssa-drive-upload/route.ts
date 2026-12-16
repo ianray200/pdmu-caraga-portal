@@ -2,19 +2,22 @@ import { NextRequest, NextResponse } from 'next/server';
 
 const DEFAULT_FOLDER_ID = '113njC2hA3ZdottlfQF6TooJ2-okKkuaN';
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   try {
     const scriptUrl = process.env.RSSA_DRIVE_SCRIPT_URL?.trim();
     const token = process.env.RSSA_DRIVE_SCRIPT_TOKEN?.trim();
 
     if (!scriptUrl) {
       return NextResponse.json(
-        { ok: false, error: 'Missing RSSA_DRIVE_SCRIPT_URL in server environment' },
+        { ok: false, files: [], error: 'Missing RSSA_DRIVE_SCRIPT_URL in server environment' },
         { status: 500 }
       );
     }
 
+    const folderId =
+      req.nextUrl.searchParams.get('folderId')?.trim() || DEFAULT_FOLDER_ID;
     const url = new URL(scriptUrl);
+    url.searchParams.set('folderId', folderId);
     if (token) {
       url.searchParams.set('token', token);
     }
@@ -32,6 +35,7 @@ export async function GET() {
       return NextResponse.json(
         {
           ok: false,
+          files: [],
           error: `Invalid response from Google Apps Script: ${rawText.slice(0, 200)}`,
         },
         { status: 502 }
@@ -42,6 +46,7 @@ export async function GET() {
       return NextResponse.json(
         {
           ok: false,
+          files: [],
           error: String(parsed.error || `Apps Script fetch failed (${scriptRes.status})`),
         },
         { status: 502 }
@@ -50,15 +55,13 @@ export async function GET() {
 
     return NextResponse.json({
       ok: true,
-      records: Array.isArray(parsed.records) ? parsed.records : [],
-      uploadedFiles: Array.isArray(parsed.uploadedFiles) ? parsed.uploadedFiles : [],
-      statusBanner: String(parsed.statusBanner || ''),
-      exportedAt: String(parsed.exportedAt || ''),
+      files: Array.isArray(parsed.files) ? parsed.files : [],
     });
   } catch (err) {
     return NextResponse.json(
       {
         ok: false,
+        files: [],
         error: err instanceof Error ? err.message : 'Unexpected fetch error',
       },
       { status: 500 }
@@ -79,55 +82,6 @@ export async function POST(req: NextRequest) {
     }
 
     const body = await req.json();
-
-    // Sync / replace records in Google Sheet
-    if (body?.action === 'replaceRecords') {
-      const scriptRes = await fetch(scriptUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          token,
-          action: 'replaceRecords',
-          records: Array.isArray(body?.records) ? body.records : [],
-          uploadedFiles: Array.isArray(body?.uploadedFiles) ? body.uploadedFiles : [],
-          statusBanner: String(body?.statusBanner || ''),
-          exportedAt: String(body?.exportedAt || ''),
-        }),
-        cache: 'no-store',
-      });
-
-      const rawText = await scriptRes.text();
-      let parsed: Record<string, unknown> = {};
-      try {
-        parsed = JSON.parse(rawText);
-      } catch {
-        return NextResponse.json(
-          {
-            ok: false,
-            error: `Invalid response from Google Apps Script: ${rawText.slice(0, 200)}`,
-          },
-          { status: 502 }
-        );
-      }
-
-      if (!scriptRes.ok || parsed.ok === false) {
-        return NextResponse.json(
-          {
-            ok: false,
-            error: String(parsed.error || `Apps Script sync failed (${scriptRes.status})`),
-          },
-          { status: 502 }
-        );
-      }
-
-      return NextResponse.json({
-        ok: true,
-        syncedToSheet: Boolean(parsed.syncedToSheet ?? true),
-        rowCount: parsed.rowCount ?? 0,
-      });
-    }
-
-    // Upload file to Google Drive
     const fileName = String(body?.fileName || '').trim();
     const mimeType = String(
       body?.mimeType || 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
