@@ -630,9 +630,12 @@ export default function RssaExtractionDashboard() {
                   Date Exported: {dataExportedSummary}
                 </span>
               )}
-              {isLoadingDrive && (
-                <span className="text-xs font-medium text-slate-500">
-                  Fetching latest file from Google Drive...
+              {(isLoadingDrive || isProcessing) && (
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-blue-200 bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700">
+                  <span className="h-2 w-2 animate-ping rounded-full bg-blue-600" />
+                  {isProcessing
+                    ? 'Uploading & extracting file(s)...'
+                    : 'Fetching latest file from Google Drive...'}
                 </span>
               )}
             </div>
@@ -655,7 +658,7 @@ export default function RssaExtractionDashboard() {
             />
             <button
               type="button"
-              disabled={isProcessing}
+              disabled={isProcessing || isLoadingDrive}
               onClick={() => fileInputRef.current?.click()}
               className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
             >
@@ -663,10 +666,11 @@ export default function RssaExtractionDashboard() {
             </button>
             <button
               type="button"
+              disabled={isLoadingDrive || isProcessing}
               onClick={fetchLatestFromGoogleDrive}
-              className="rounded-lg border border-blue-200 bg-blue-50 px-4 py-2 text-sm font-medium text-blue-700 hover:bg-blue-100"
+              className="rounded-lg border border-blue-200 bg-blue-50 px-4 py-2 text-sm font-medium text-blue-700 hover:bg-blue-100 disabled:opacity-50"
             >
-              Sync Latest Drive File
+              {isLoadingDrive ? 'Fetching...' : 'Sync Latest Drive File'}
             </button>
             <button
               type="button"
@@ -678,7 +682,18 @@ export default function RssaExtractionDashboard() {
           </div>
         </div>
 
-        {statusBanner && (
+        {(isLoadingDrive || isProcessing) && (
+          <div className="mt-4 flex items-center gap-3 rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-sm font-medium text-blue-800">
+            <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-blue-700 border-t-transparent" />
+            <span>
+              {isProcessing
+                ? 'Nag-upload ug nag-extract sa imong file(s)... Palihug hulata kadiyot.'
+                : 'Nag-fetch pa sa pinakabag-ong data gikan sa Google Drive... Palihug hulata kadiyot.'}
+            </span>
+          </div>
+        )}
+
+        {!isLoadingDrive && !isProcessing && statusBanner && (
           <div className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">
             {statusBanner}
           </div>
@@ -725,39 +740,41 @@ export default function RssaExtractionDashboard() {
         <div className="rounded-xl border bg-white p-4 shadow-sm">
           <div className="text-xs font-semibold uppercase text-slate-500">Filtered Projects</div>
           <div className="mt-1 text-2xl font-bold text-slate-900">
-            {filteredRecords.length.toLocaleString()}
+            {isLoadingDrive ? 'Fetching...' : filteredRecords.length.toLocaleString()}
           </div>
         </div>
         <div className="rounded-xl border bg-white p-4 shadow-sm">
           <div className="text-xs font-semibold uppercase text-slate-500">Original Subsidy</div>
           <div className="mt-1 text-xl font-bold text-slate-900">
-            ₱
-            {totals.subsidy.toLocaleString(undefined, {
-              minimumFractionDigits: 2,
-              maximumFractionDigits: 2,
-            })}
+            {isLoadingDrive
+              ? 'Fetching...'
+              : `₱${totals.subsidy.toLocaleString(undefined, {
+                  minimumFractionDigits: 2,
+                  maximumFractionDigits: 2,
+                })}`}
           </div>
         </div>
         <div className="rounded-xl border bg-white p-4 shadow-sm">
           <div className="text-xs font-semibold uppercase text-slate-500">Total Project Cost</div>
           <div className="mt-1 text-xl font-bold text-slate-900">
-            ₱
-            {totals.cost.toLocaleString(undefined, {
-              minimumFractionDigits: 2,
-              maximumFractionDigits: 2,
-            })}
+            {isLoadingDrive
+              ? 'Fetching...'
+              : `₱${totals.cost.toLocaleString(undefined, {
+                  minimumFractionDigits: 2,
+                  maximumFractionDigits: 2,
+                })}`}
           </div>
         </div>
         <div className="rounded-xl border bg-white p-4 shadow-sm">
           <div className="text-xs font-semibold uppercase text-slate-500">Functional (Y)</div>
           <div className="mt-1 text-2xl font-bold text-emerald-600">
-            {totals.functional.toLocaleString()}
+            {isLoadingDrive ? 'Fetching...' : totals.functional.toLocaleString()}
           </div>
         </div>
         <div className="rounded-xl border bg-white p-4 shadow-sm">
           <div className="text-xs font-semibold uppercase text-slate-500">Operational (Y)</div>
           <div className="mt-1 text-2xl font-bold text-amber-600">
-            {totals.operational.toLocaleString()}
+            {isLoadingDrive ? 'Fetching...' : totals.operational.toLocaleString()}
           </div>
         </div>
       </div>
@@ -874,7 +891,7 @@ export default function RssaExtractionDashboard() {
             <h3 className="text-sm font-bold text-slate-900">
               Extracted Projects ({filteredRecords.length.toLocaleString()})
             </h3>
-            {filteredRecords.length > 0 && (
+            {!isLoadingDrive && filteredRecords.length > 0 && (
               <span className="text-xs text-slate-500">
                 Showing {(pageStartIndex + 1).toLocaleString()}–{pageEndIndex.toLocaleString()} of{' '}
                 {filteredRecords.length.toLocaleString()}
@@ -922,12 +939,19 @@ export default function RssaExtractionDashboard() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {paginatedRecords.length === 0 ? (
+              {isLoadingDrive ? (
+                <tr>
+                  <td colSpan={8} className="px-3 py-8 text-center text-blue-700">
+                    <div className="inline-flex items-center gap-2 font-medium">
+                      <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-blue-700 border-t-transparent" />
+                      <span>Nag-fetch sa latest file gikan sa Google Drive...</span>
+                    </div>
+                  </td>
+                </tr>
+              ) : paginatedRecords.length === 0 ? (
                 <tr>
                   <td colSpan={8} className="px-3 py-6 text-center text-slate-500">
-                    {isLoadingDrive
-                      ? 'Nag-fetch sa latest file gikan sa Google Drive...'
-                      : 'Walay extracted records pa. Pag-upload og Subaybayan file (.xlsx / .csv) sa ibabaw.'}
+                    Walay extracted records pa. Pag-upload og Subaybayan file (.xlsx / .csv) sa ibabaw.
                   </td>
                 </tr>
               ) : (
@@ -951,7 +975,7 @@ export default function RssaExtractionDashboard() {
           </table>
         </div>
 
-        {filteredRecords.length > 0 && (
+        {!isLoadingDrive && filteredRecords.length > 0 && (
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t pt-4 text-xs">
             <div className="text-slate-600">
               Page <strong className="text-slate-900">{safePage}</strong> of{' '}
