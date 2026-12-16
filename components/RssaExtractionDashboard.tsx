@@ -35,14 +35,7 @@ export interface UploadedFileStatus {
   uploadedAtLabel: string;
 }
 
-interface PersistedRssaState {
-  records: RssaProjectRecord[];
-  uploadedFiles: UploadedFileStatus[];
-  statusBanner: string;
-}
-
 const DRIVE_ROOT_FOLDER_ID = '113njC2hA3ZdottlfQF6TooJ2-okKkuaN';
-const STORAGE_KEY = 'subaybayan_rssa_latest_extraction_v1';
 
 function normalizeHeaderKey(key: string): string {
   return String(key || '')
@@ -305,6 +298,7 @@ export default function RssaExtractionDashboard() {
   const [uploadedFiles, setUploadedFiles] = useState<UploadedFileStatus[]>([]);
   const [statusBanner, setStatusBanner] = useState<string>('');
   const [isProcessing, setIsProcessing] = useState<boolean>(false);
+  const [isLoadingShared, setIsLoadingShared] = useState<boolean>(true);
 
   // Filters
   const [categoryFilter, setCategoryFilter] = useState<'ALL' | DatasetCategory>('ALL');
@@ -314,40 +308,6 @@ export default function RssaExtractionDashboard() {
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState<string>('');
 
-  // Restore latest extraction on page mount / refresh
-  useEffect(() => {
-    try {
-      const raw = window.localStorage.getItem(STORAGE_KEY);
-      if (!raw) return;
-      const parsed = JSON.parse(raw) as PersistedRssaState;
-      if (Array.isArray(parsed.records)) {
-        setRecords(parsed.records);
-      }
-      if (Array.isArray(parsed.uploadedFiles)) {
-        setUploadedFiles(parsed.uploadedFiles);
-      }
-      if (typeof parsed.statusBanner === 'string') {
-        setStatusBanner(parsed.statusBanner);
-      }
-    } catch (err) {
-      console.error('Failed to restore RSSA extraction from localStorage:', err);
-    }
-  }, []);
-
-  function saveLatestToStorage(payload: PersistedRssaState) {
-    try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
-    } catch (err) {
-      console.warn('Could not persist RSSA data to localStorage:', err);
-    }
-  }
-
-  function clearStorage() {
-    try {
-      window.localStorage.removeItem(STORAGE_KEY);
-    } catch {}
-  }
-
   function resetFilters() {
     setCategoryFilter('ALL');
     setProvinceFilter('ALL');
@@ -356,6 +316,36 @@ export default function RssaExtractionDashboard() {
     setStatusFilter('ALL');
     setSearchQuery('');
   }
+
+  async function loadLatestFromGoogleSheets() {
+    setIsLoadingShared(true);
+    try {
+      const res = await fetch('/api/rssa-drive-upload', {
+        method: 'GET',
+        cache: 'no-store',
+      });
+      const data = await res.json();
+      if (res.ok && data.ok) {
+        if (Array.isArray(data.records)) {
+          setRecords(data.records);
+        }
+        if (Array.isArray(data.uploadedFiles)) {
+          setUploadedFiles(data.uploadedFiles);
+        }
+        if (typeof data.statusBanner === 'string' && data.statusBanner) {
+          setStatusBanner(data.statusBanner);
+        }
+      }
+    } catch (err) {
+      console.error('Failed to load latest RSSA records from Google Sheets:', err);
+    } finally {
+      setIsLoadingShared(false);
+    }
+  }
+
+  useEffect(() => {
+    loadLatestFromGoogleSheets();
+  }, []);
 
   const dataExportedSummary = useMemo(() => {
     if (uploadedFiles.length === 0) return '';
@@ -446,29 +436,55 @@ export default function RssaExtractionDashboard() {
       }
 
       const nextBanner = `Na-extract na ang ${batchRecords.length.toLocaleString()} ka records gikan sa ${selected.length} ka file(s) • Drive archive: ${savedCount}/${selected.length} saved.`;
+      const nextExported = Array.from(
+        new Set(batchFileStatuses.map((f) => f.exportedAt).filter(Boolean))
+      ).join(' | ');
 
-      // Replace previous extraction with the latest upload
       setRecords(batchRecords);
       setUploadedFiles(batchFileStatuses);
       setStatusBanner(nextBanner);
       resetFilters();
 
-      saveLatestToStorage({
-        records: batchRecords,
-        uploadedFiles: batchFileStatuses,
-        statusBanner: nextBanner,
-      });
+      // Replace latest records in Google Sheets so any device can view them
+      try {
+        await fetch('/api/rssa-drive-upload', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'replaceRecords',
+            records: batchRecords,
+            uploadedFiles: batchFileStatuses,
+            statusBanner: nextBanner,
+            exportedAt: nextExported,
+          }),
+        });
+      } catch (err) {
+        console.error('Failed to sync latest records to Google Sheets:', err);
+      }
     } finally {
       setIsProcessing(false);
     }
   }
 
-  function handleClearData() {
+  async function handleClearData() {
     setRecords([]);
     setUploadedFiles([]);
     setStatusBanner('');
     resetFilters();
-    clearStorage();
+
+    try {
+      await fetch('/api/rssa-drive-upload', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'replaceRecords',
+          records: [],
+          uploadedFiles: [],
+          statusBanner: '',
+          exportedAt: '',
+        }),
+      });
+    } catch {}
   }
 
   const provinces = useMemo(
@@ -506,11 +522,11 @@ export default function RssaExtractionDashboard() {
       if (statusFilter !== 'ALL' && r.status !== statusFilter) return false;
       if (!q) return true;
       return (
-        r.projectCode.toLowerCase().includes(q) ||
-        r.projectTitle.toLowerCase().includes(q) ||
-        r.cityMunicipality.toLowerCase().includes(q) ||
-        r.province.toLowerCase().includes(q) ||
-        r.category.toLowerCase().includes(q)
+        String(r.projectCode || '').toLowerCase().includes(q) ||
+        String(r.projectTitle || '').toLowerCase().includes(q) ||
+        String(r.cityMunicipality || '').toLowerCase().includes(q) ||
+        String(r.province || '').toLowerCase().includes(q) ||
+        String(r.category || '').toLowerCase().includes(q)
       );
     });
   }, [records, categoryFilter, provinceFilter, cityFilter, yearFilter, statusFilter, searchQuery]);
@@ -522,15 +538,15 @@ export default function RssaExtractionDashboard() {
     let operational = 0;
 
     for (const r of filteredRecords) {
-      subsidy += r.originalSubsidy;
-      cost += r.totalProjectCost;
+      subsidy += Number(r.originalSubsidy || 0);
+      cost += Number(r.totalProjectCost || 0);
 
-      const fUpper = r.functionalFlag.toUpperCase();
+      const fUpper = String(r.functionalFlag || '').toUpperCase();
       if (fUpper === 'Y' || fUpper === 'YES' || fUpper === 'TRUE' || fUpper === '1') {
         functional += 1;
       }
 
-      const oUpper = r.operationalFlag.toUpperCase();
+      const oUpper = String(r.operationalFlag || '').toUpperCase();
       if (oUpper === 'Y' || oUpper === 'YES' || oUpper === 'TRUE' || oUpper === '1') {
         operational += 1;
       }
@@ -553,12 +569,17 @@ export default function RssaExtractionDashboard() {
                   Date Exported: {dataExportedSummary}
                 </span>
               )}
+              {isLoadingShared && (
+                <span className="text-xs font-medium text-slate-500">
+                  Loading latest shared records...
+                </span>
+              )}
             </div>
             <h2 className="mt-2 text-lg font-bold text-slate-900">
               Upload Exported Subaybayan File (.xlsx / .csv)
             </h2>
             <p className="text-sm text-slate-600">
-              Awtomatikong i-update ang dashboard sa browser (RLIP &amp; LFP categories) ug i-save ang kopya sa Google Drive date folder.
+              Awtomatikong i-save ang file sa Google Drive date folder ug i-sync ang latest records sa Google Sheets para ma-view sa bisan unsang device.
             </p>
           </div>
 
@@ -597,9 +618,9 @@ export default function RssaExtractionDashboard() {
 
         {uploadedFiles.length > 0 && (
           <div className="mt-4 flex flex-wrap gap-2">
-            {uploadedFiles.map((f) => (
+            {uploadedFiles.map((f, i) => (
               <div
-                key={`${f.fileName}-${f.uploadedAtLabel}`}
+                key={`${f.fileName}-${f.uploadedAtLabel}-${i}`}
                 className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700"
               >
                 <span className="font-semibold text-slate-900">{f.fileName}</span> •{' '}
@@ -792,7 +813,9 @@ export default function RssaExtractionDashboard() {
               {filteredRecords.length === 0 ? (
                 <tr>
                   <td colSpan={8} className="px-3 py-6 text-center text-slate-500">
-                    Walay extracted records pa. Pag-upload og Subaybayan file (.xlsx / .csv) sa ibabaw.
+                    {isLoadingShared
+                      ? 'Nag-load og latest shared records...'
+                      : 'Walay extracted records pa. Pag-upload og Subaybayan file (.xlsx / .csv) sa ibabaw.'}
                   </td>
                 </tr>
               ) : (
