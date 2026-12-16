@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import * as XLSX from 'xlsx';
 
 export interface RssaRecord {
   id: string;
