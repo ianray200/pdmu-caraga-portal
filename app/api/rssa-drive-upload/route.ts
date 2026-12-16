@@ -1,89 +1,90 @@
 import { NextRequest, NextResponse } from 'next/server';
 
-const RSSA_DRIVE_SCRIPT_URL = process.env.RSSA_DRIVE_SCRIPT_URL || '';
-const RSSA_DRIVE_SCRIPT_TOKEN = process.env.RSSA_DRIVE_SCRIPT_TOKEN || '';
+const DEFAULT_FOLDER_ID = '113njC2hA3ZdottlfQF6TooJ2-okKkuaN';
 
 export async function POST(req: NextRequest) {
   try {
-    const formData = await req.formData();
-    const file = formData.get('file');
+    const scriptUrl = process.env.RSSA_DRIVE_SCRIPT_URL?.trim();
+    const token = process.env.RSSA_DRIVE_SCRIPT_TOKEN?.trim();
 
-    if (!file || !(file instanceof File)) {
+    if (!scriptUrl) {
       return NextResponse.json(
-        { ok: false, savedToDrive: false, error: 'Walay file nga nadawat.' },
+        { ok: false, savedToDrive: false, error: 'Missing RSSA_DRIVE_SCRIPT_URL in server environment' },
+        { status: 500 }
+      );
+    }
+
+    const body = await req.json();
+    const fileName = String(body?.fileName || '').trim();
+    const mimeType = String(
+      body?.mimeType || 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    ).trim();
+    const base64Data = String(body?.base64Data || '').trim();
+    const folderId = String(body?.folderId || DEFAULT_FOLDER_ID).trim();
+    const extractedDate = String(body?.extractedDate || '').trim();
+
+    if (!fileName || !base64Data) {
+      return NextResponse.json(
+        { ok: false, savedToDrive: false, error: 'Missing fileName or base64Data' },
         { status: 400 }
       );
     }
 
-    if (!RSSA_DRIVE_SCRIPT_URL) {
-      return NextResponse.json(
-        {
-          ok: false,
-          savedToDrive: false,
-          error: 'Wala pa ma-set ang RSSA_DRIVE_SCRIPT_URL sa Vercel environment variables.',
-        },
-        { status: 501 }
-      );
-    }
-
-    const buffer = await file.arrayBuffer();
-    const base64Data = Buffer.from(buffer).toString('base64');
-
-    const gasRes = await fetch(RSSA_DRIVE_SCRIPT_URL, {
+    const scriptRes = await fetch(scriptUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        token: RSSA_DRIVE_SCRIPT_TOKEN,
-        fileName: file.name,
-        mimeType:
-          file.type || 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        token,
+        folderId,
+        fileName,
+        mimeType,
         base64Data,
+        extractedDate,
       }),
       cache: 'no-store',
     });
 
-    const rawText = await gasRes.text();
+    const rawText = await scriptRes.text();
     let parsed: Record<string, unknown> = {};
     try {
-      parsed = rawText ? JSON.parse(rawText) : {};
+      parsed = JSON.parse(rawText);
     } catch {
       return NextResponse.json(
         {
           ok: false,
           savedToDrive: false,
-          error: `Invalid response gikan sa RSSA Apps Script: ${rawText.slice(0, 200)}`,
+          error: `Invalid response from Google Apps Script: ${rawText.slice(0, 200)}`,
         },
         { status: 502 }
       );
     }
 
-    if (!gasRes.ok || parsed.ok === false) {
+    if (!scriptRes.ok || parsed.ok === false) {
       return NextResponse.json(
         {
           ok: false,
           savedToDrive: false,
-          error: String(parsed.error || 'Napakyas pag-save sa file sa Google Drive.'),
+          error: String(parsed.error || `Apps Script upload failed (${scriptRes.status})`),
         },
         { status: 502 }
       );
     }
 
-    return NextResponse.json(
-      {
-        ok: true,
-        savedToDrive: true,
-        fileId: parsed.fileId ?? null,
-        fileName: parsed.fileName ?? file.name,
-        fileUrl: parsed.fileUrl ?? null,
-      },
-      { status: 200 }
-    );
+    return NextResponse.json({
+      ok: true,
+      savedToDrive: Boolean(parsed.savedToDrive ?? true),
+      fileId: parsed.fileId ?? null,
+      fileName: parsed.fileName ?? fileName,
+      fileUrl: parsed.fileUrl ?? null,
+      dateFolder: parsed.dateFolder ?? extractedDate ?? null,
+      folderUrl: parsed.folderUrl ?? null,
+    });
   } catch (err) {
     return NextResponse.json(
       {
         ok: false,
         savedToDrive: false,
-        error: err instanceof Error ? err.message : 'Unexpected server error.',
+        error: err instanceof Error ? err.message : 'Unexpected upload error',
       },
       { status: 500 }
     );
