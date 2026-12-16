@@ -8,6 +8,7 @@ export type DatasetCategory = 'RLIP' | 'LFP';
 export interface RssaProjectRecord {
   category: DatasetCategory;
   sourceFileName: string;
+  exportedAt: string;
   projectCode: string;
   programType: string;
   projectTitle: string;
@@ -25,6 +26,7 @@ export interface UploadedFileStatus {
   fileName: string;
   category: DatasetCategory;
   rowCount: number;
+  exportedAt: string;
   extractedDate: string;
   savedToDrive: boolean;
   driveNote: string;
@@ -42,17 +44,13 @@ function normalizeHeaderKey(key: string): string {
     .toLowerCase();
 }
 
-function getFieldByAliases(
-  rowMap: Record<string, unknown>,
-  aliases: string[]
-): unknown {
+function getFieldByAliases(rowMap: Record<string, unknown>, aliases: string[]): unknown {
   for (const alias of aliases) {
     const norm = normalizeHeaderKey(alias);
     if (norm in rowMap && rowMap[norm] !== '') {
       return rowMap[norm];
     }
   }
-  // Partial / contains match fallback
   const keys = Object.keys(rowMap);
   for (const alias of aliases) {
     const norm = normalizeHeaderKey(alias);
@@ -73,6 +71,37 @@ function extractDateFromFileName(fileName: string): string {
   const mm = String(now.getMonth() + 1).padStart(2, '0');
   const dd = String(now.getDate()).padStart(2, '0');
   return `${yyyy}-${mm}-${dd}`;
+}
+
+function extractExportedLabelFromMatrix(matrix: unknown[][], fileName: string): {
+  exportedAt: string;
+  extractedDate: string;
+} {
+  // Look for "As of: ..." in top rows
+  for (let r = 0; r < Math.min(matrix.length, 15); r++) {
+    const row = matrix[r] || [];
+    for (let c = 0; c < row.length; c++) {
+      const text = String(row[c] ?? '').replace(/\s+/g, ' ').trim();
+      const asOfMatch = text.match(/as\s*of\s*:\s*(.+)$/i);
+      if (asOfMatch && asOfMatch[1]) {
+        const exportedAt = asOfMatch[1].trim();
+        const parsed = new Date(exportedAt);
+        if (!isNaN(parsed.getTime())) {
+          const yyyy = parsed.getFullYear();
+          const mm = String(parsed.getMonth() + 1).padStart(2, '0');
+          const dd = String(parsed.getDate()).padStart(2, '0');
+          return { exportedAt, extractedDate: `${yyyy}-${mm}-${dd}` };
+        }
+        return { exportedAt, extractedDate: extractDateFromFileName(fileName) };
+      }
+    }
+  }
+
+  const fallbackDate = extractDateFromFileName(fileName);
+  return {
+    exportedAt: fallbackDate,
+    extractedDate: fallbackDate,
+  };
 }
 
 function detectCategory(fileName: string, sampleTitleOrProgram = ''): DatasetCategory {
@@ -96,16 +125,24 @@ function parseNumber(val: unknown): number {
   return 0;
 }
 
-function extractRowsFromSheet(sheet: XLSX.WorkSheet): Record<string, unknown>[] {
+function extractRowsFromSheet(sheet: XLSX.WorkSheet, fileName: string): {
+  rows: Record<string, unknown>[];
+  exportedAt: string;
+  extractedDate: string;
+} {
   const matrix = XLSX.utils.sheet_to_json<unknown[]>(sheet, {
     header: 1,
     defval: '',
     blankrows: false,
   });
 
-  if (!Array.isArray(matrix) || matrix.length === 0) return [];
+  if (!Array.isArray(matrix) || matrix.length === 0) {
+    const fallbackDate = extractDateFromFileName(fileName);
+    return { rows: [], exportedAt: fallbackDate, extractedDate: fallbackDate };
+  }
 
-  // Find the row containing PROJECT CODE or PROJECT TITLE
+  const { exportedAt, extractedDate } = extractExportedLabelFromMatrix(matrix, fileName);
+
   let headerRowIndex = -1;
   for (let i = 0; i < Math.min(matrix.length, 30); i++) {
     const row = matrix[i] || [];
@@ -116,7 +153,9 @@ function extractRowsFromSheet(sheet: XLSX.WorkSheet): Record<string, unknown>[] 
     }
   }
 
-  if (headerRowIndex === -1) return [];
+  if (headerRowIndex === -1) {
+    return { rows: [], exportedAt, extractedDate };
+  }
 
   const rawHeaders = (matrix[headerRowIndex] || []).map((h, idx) => {
     const clean = String(h || '').replace(/\s+/g, ' ').trim();
@@ -137,7 +176,7 @@ function extractRowsFromSheet(sheet: XLSX.WorkSheet): Record<string, unknown>[] 
     dataRows.push(normalizedRow);
   }
 
-  return dataRows;
+  return { rows: dataRows, exportedAt, extractedDate };
 }
 
 function fileToBase64(file: File): Promise<string> {
@@ -156,23 +195,28 @@ function fileToBase64(file: File): Promise<string> {
 async function parseUploadedFile(file: File): Promise<{
   records: RssaProjectRecord[];
   category: DatasetCategory;
+  exportedAt: string;
   extractedDate: string;
 }> {
   const buffer = await file.arrayBuffer();
   const workbook = XLSX.read(buffer, { type: 'array' });
 
   let allRows: Record<string, unknown>[] = [];
+  let exportedAt = extractDateFromFileName(file.name);
+  let extractedDate = extractDateFromFileName(file.name);
+
   for (const sheetName of workbook.SheetNames) {
     const sheet = workbook.Sheets[sheetName];
     if (!sheet) continue;
-    const rows = extractRowsFromSheet(sheet);
-    if (rows.length > 0) {
-      allRows = rows;
+    const result = extractRowsFromSheet(sheet, file.name);
+    exportedAt = result.exportedAt;
+    extractedDate = result.extractedDate;
+    if (result.rows.length > 0) {
+      allRows = result.rows;
       break;
     }
   }
 
-  const extractedDate = extractDateFromFileName(file.name);
   const firstCode = String(
     allRows[0] ? getFieldByAliases(allRows[0], ['project code']) : ''
   );
@@ -180,14 +224,9 @@ async function parseUploadedFile(file: File): Promise<{
 
   const records: RssaProjectRecord[] = [];
   for (const row of allRows) {
-    const projectCode = String(
-      getFieldByAliases(row, ['project code', 'code'])
-    ).trim();
-    const projectTitle = String(
-      getFieldByAliases(row, ['project title', 'title'])
-    ).trim();
+    const projectCode = String(getFieldByAliases(row, ['project code', 'code'])).trim();
+    const projectTitle = String(getFieldByAliases(row, ['project title', 'title'])).trim();
 
-    // Skip non-project summary/footer rows
     if (!projectCode && !projectTitle) continue;
     if (/^total\b/i.test(projectCode) || /^total\b/i.test(projectTitle)) continue;
 
@@ -195,15 +234,14 @@ async function parseUploadedFile(file: File): Promise<{
     const typeOfProject = String(
       getFieldByAliases(row, ['type of project', 'program / type', 'project type'])
     ).trim();
-    const programType = [program, typeOfProject].filter(Boolean).join(' • ') || typeOfProject || program;
+    const programType =
+      [program, typeOfProject].filter(Boolean).join(' • ') || typeOfProject || program;
 
     const province = String(getFieldByAliases(row, ['province'])).trim();
     const cityMunicipality = String(
       getFieldByAliases(row, ['city/ municipality', 'city / municipality', 'municipality', 'city'])
     ).trim();
-    const year = String(
-      getFieldByAliases(row, ['funding year', 'year'])
-    ).trim();
+    const year = String(getFieldByAliases(row, ['funding year', 'year'])).trim();
     const status = String(getFieldByAliases(row, ['status'])).trim();
 
     const nationalSubsidy = parseNumber(
@@ -214,10 +252,7 @@ async function parseUploadedFile(file: File): Promise<{
       ])
     );
     const lguCounterpart = parseNumber(
-      getFieldByAliases(row, [
-        'lgu counterpart (original allocation)',
-        'lgu counterpart',
-      ])
+      getFieldByAliases(row, ['lgu counterpart (original allocation)', 'lgu counterpart'])
     );
     const explicitTotalCost = parseNumber(
       getFieldByAliases(row, ['total project cost', 'project cost'])
@@ -225,9 +260,7 @@ async function parseUploadedFile(file: File): Promise<{
     const totalProjectCost =
       explicitTotalCost > 0 ? explicitTotalCost : nationalSubsidy + lguCounterpart;
 
-    const functionalFlag = String(
-      getFieldByAliases(row, ['functional', 'is functional'])
-    ).trim();
+    const functionalFlag = String(getFieldByAliases(row, ['functional', 'is functional'])).trim();
     const operationalFlag = String(
       getFieldByAliases(row, ['operational', 'is operational'])
     ).trim();
@@ -235,6 +268,7 @@ async function parseUploadedFile(file: File): Promise<{
     records.push({
       category,
       sourceFileName: file.name,
+      exportedAt,
       projectCode,
       programType,
       projectTitle,
@@ -249,7 +283,7 @@ async function parseUploadedFile(file: File): Promise<{
     });
   }
 
-  return { records, category, extractedDate };
+  return { records, category, exportedAt, extractedDate };
 }
 
 export default function RssaExtractionDashboard() {
@@ -276,6 +310,14 @@ export default function RssaExtractionDashboard() {
     setStatusFilter('ALL');
     setSearchQuery('');
   }
+
+  const dataExportedSummary = useMemo(() => {
+    if (uploadedFiles.length === 0) return '';
+    const uniqueExported = Array.from(
+      new Set(uploadedFiles.map((f) => f.exportedAt).filter(Boolean))
+    );
+    return uniqueExported.join(' | ');
+  }, [uploadedFiles]);
 
   async function handleFilesChange(e: React.ChangeEvent<HTMLInputElement>) {
     const selected = e.target.files ? Array.from(e.target.files) : [];
@@ -323,6 +365,7 @@ export default function RssaExtractionDashboard() {
               fileName: file.name,
               category: parsed.category,
               rowCount: parsed.records.length,
+              exportedAt: parsed.exportedAt,
               extractedDate: parsed.extractedDate,
               savedToDrive: true,
               driveNote: `Saved to Google Drive (${resolvedFolder})`,
@@ -335,6 +378,7 @@ export default function RssaExtractionDashboard() {
               fileName: file.name,
               category: parsed.category,
               rowCount: parsed.records.length,
+              exportedAt: parsed.exportedAt,
               extractedDate: parsed.extractedDate,
               savedToDrive: false,
               driveNote: `Drive error: ${data.error || 'Upload failed'}`,
@@ -346,6 +390,7 @@ export default function RssaExtractionDashboard() {
             fileName: file.name,
             category: parsed.category,
             rowCount: parsed.records.length,
+            exportedAt: parsed.exportedAt,
             extractedDate: parsed.extractedDate,
             savedToDrive: false,
             driveNote: `Drive error: ${err instanceof Error ? err.message : 'Network error'}`,
@@ -444,11 +489,18 @@ export default function RssaExtractionDashboard() {
   return (
     <div className="space-y-6">
       <div className="rounded-xl border bg-white p-6 shadow-sm">
-        <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <span className="inline-block rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700">
-              SUBAYBAYAN LFP &amp; RLIP EXTRACTOR
-            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-block rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700">
+                SUBAYBAYAN LFP &amp; RLIP EXTRACTOR
+              </span>
+              {dataExportedSummary && (
+                <span className="inline-block rounded-full bg-amber-50 border border-amber-200 px-3 py-1 text-xs font-semibold text-amber-800">
+                  Date Exported: {dataExportedSummary}
+                </span>
+              )}
+            </div>
             <h2 className="mt-2 text-lg font-bold text-slate-900">
               Upload Exported Subaybayan File (.xlsx / .csv)
             </h2>
@@ -499,7 +551,7 @@ export default function RssaExtractionDashboard() {
               >
                 <span className="font-semibold text-slate-900">{f.fileName}</span> •{' '}
                 <span className="font-semibold text-blue-700">{f.category}</span> • {f.rowCount}{' '}
-                rows •{' '}
+                rows • <span className="font-medium text-amber-800">Exported: {f.exportedAt}</span> •{' '}
                 <span
                   className={
                     f.savedToDrive ? 'font-medium text-emerald-700' : 'font-medium text-red-600'
@@ -659,9 +711,16 @@ export default function RssaExtractionDashboard() {
       </div>
 
       <div className="rounded-xl border bg-white p-6 shadow-sm">
-        <h3 className="mb-4 text-sm font-bold text-slate-900">
-          Extracted Projects ({filteredRecords.length.toLocaleString()})
-        </h3>
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-sm font-bold text-slate-900">
+            Extracted Projects ({filteredRecords.length.toLocaleString()})
+          </h3>
+          {dataExportedSummary && (
+            <span className="text-xs font-medium text-slate-500">
+              Data Exported: <strong className="text-slate-700">{dataExportedSummary}</strong>
+            </span>
+          )}
+        </div>
         <div className="overflow-x-auto">
           <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
             <thead className="bg-slate-50 font-semibold uppercase text-slate-600">
