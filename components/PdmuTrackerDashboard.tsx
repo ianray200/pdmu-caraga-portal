@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 
 export type TrackerRow = Record<string, string | number | unknown> & {
   _rowNumber?: number;
+  _sheetName?: string;
 };
 
 type LetterTemplateType = 'FALGU_STANDARD' | 'FALGU_FINDINGS' | 'GEF_BARANGAY' | 'MULTI_PROGRAM';
@@ -12,6 +13,16 @@ interface PdmuTrackerDashboardProps {
   assignedProvince?: string;
   focalUsername?: string;
 }
+
+const DEFAULT_PROGRAM_TABS = [
+  'RDP',
+  'SBDP 2026',
+  'SBDP 2025',
+  'FALGU 2026',
+  'FALGU 2025',
+  'GEF 2026',
+  'GEF 2025',
+];
 
 const EXPECTED_HEADERS = [
   'PROJECT CODE',
@@ -190,6 +201,8 @@ export default function PdmuTrackerDashboard({
   assignedProvince,
   focalUsername,
 }: PdmuTrackerDashboardProps) {
+  const [programTabs, setProgramTabs] = useState<string[]>(DEFAULT_PROGRAM_TABS);
+  const [selectedProgram, setSelectedProgram] = useState<string>('ALL');
   const [headers, setHeaders] = useState<string[]>(EXPECTED_HEADERS);
   const [rows, setRows] = useState<TrackerRow[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
@@ -207,6 +220,7 @@ export default function PdmuTrackerDashboard({
   // Add/Edit Modal
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
   const [editingRowNumber, setEditingRowNumber] = useState<number | null>(null);
+  const [editingSheetName, setEditingSheetName] = useState<string>('');
   const [formData, setFormData] = useState<Record<string, string>>({});
 
   // Reminder Letter Modal
@@ -246,19 +260,44 @@ export default function PdmuTrackerDashboard({
     }
   }, [assignedProvince]);
 
-  async function fetchTracker(silent = false) {
+  async function fetchTracker(silent = false, targetProgram = selectedProgram) {
     if (!silent) setIsLoading(true);
     setErrorMsg('');
     try {
-      const res = await fetch('/api/pdmu-tracker', { method: 'GET', cache: 'no-store' });
+      const endpoint = `/api/pdmu-tracker?sheet=${encodeURIComponent(targetProgram)}`;
+      const res = await fetch(endpoint, { method: 'GET', cache: 'no-store' });
       const data = await res.json();
       if (!res.ok || data.ok === false) {
         throw new Error(data.error || `Failed to fetch (${res.status})`);
       }
-      if (Array.isArray(data.headers) && data.headers.length > 0) {
-        setHeaders(data.headers.map((h: unknown) => String(h ?? '').trim()));
+
+      if (Array.isArray(data.sheets) && data.sheets.length > 0) {
+        const cleanSheets = data.sheets.map((s: unknown) => String(s ?? '').trim()).filter(Boolean);
+        if (cleanSheets.length > 0) {
+          setProgramTabs(cleanSheets);
+        }
       }
-      setRows(Array.isArray(data.rows) ? data.rows : []);
+
+      if (Array.isArray(data.headers) && data.headers.length > 0) {
+        const cleanHeaders = data.headers
+          .map((h: unknown) => String(h ?? '').trim())
+          .filter((h: string) => h && h !== 'Program / Sheet');
+        if (cleanHeaders.length > 0) {
+          setHeaders(cleanHeaders);
+        }
+      }
+
+      const loadedRows: TrackerRow[] = Array.isArray(data.rows)
+        ? data.rows.map((r: TrackerRow) => ({
+            ...r,
+            _sheetName:
+              r._sheetName ||
+              (typeof r['Program / Sheet'] === 'string' ? r['Program / Sheet'] : '') ||
+              (targetProgram !== 'ALL' ? targetProgram : data.sheetName || 'RDP'),
+          }))
+        : [];
+
+      setRows(loadedRows);
       setLastSyncedAt(
         new Date().toLocaleTimeString([], {
           hour: 'numeric',
@@ -274,12 +313,14 @@ export default function PdmuTrackerDashboard({
   }
 
   useEffect(() => {
-    fetchTracker(false);
+    setCityFilter('ALL');
+    setStatusFilter('ALL');
+    fetchTracker(false, selectedProgram);
     const interval = setInterval(() => {
-      fetchTracker(true);
+      fetchTracker(true, selectedProgram);
     }, 30000);
     return () => clearInterval(interval);
-  }, []);
+  }, [selectedProgram]);
 
   const cities = useMemo(
     () =>
@@ -309,6 +350,7 @@ export default function PdmuTrackerDashboard({
       return (
         getVal(r, 'project code', headers).toLowerCase().includes(q) ||
         getVal(r, 'project name', headers).toLowerCase().includes(q) ||
+        String(r._sheetName || '').toLowerCase().includes(q) ||
         city.toLowerCase().includes(q) ||
         getVal(r, 'lacking documents', headers).toLowerCase().includes(q) ||
         getVal(r, 'remarks', headers).toLowerCase().includes(q)
@@ -329,8 +371,11 @@ export default function PdmuTrackerDashboard({
       const cityHeader = headers.find((h) => normalizeKey(h).includes('city'));
       if (cityHeader) empty[cityHeader] = cityFilter;
     }
+    const targetSheet =
+      selectedProgram !== 'ALL' ? selectedProgram : programTabs[0] || 'RDP';
     setFormData(empty);
     setEditingRowNumber(null);
+    setEditingSheetName(targetSheet);
     setIsModalOpen(true);
   }
 
@@ -341,6 +386,9 @@ export default function PdmuTrackerDashboard({
     });
     setFormData(draft);
     setEditingRowNumber(Number(row._rowNumber || 0));
+    setEditingSheetName(
+      String(row._sheetName || (selectedProgram !== 'ALL' ? selectedProgram : programTabs[0] || 'RDP'))
+    );
     setIsModalOpen(true);
   }
 
@@ -357,6 +405,7 @@ export default function PdmuTrackerDashboard({
         body: JSON.stringify({
           action,
           rowNumber: editingRowNumber,
+          sheetName: editingSheetName,
           record: formData,
         }),
       });
@@ -366,11 +415,11 @@ export default function PdmuTrackerDashboard({
       }
       setStatusMsg(
         action === 'add'
-          ? 'New entry saved to Google Sheet in real time.'
-          : `Row #${editingRowNumber} updated in Google Sheet in real time.`
+          ? `New entry saved to ${editingSheetName} in real time.`
+          : `Row #${editingRowNumber} in ${editingSheetName} updated in real time.`
       );
       setIsModalOpen(false);
-      await fetchTracker(true);
+      await fetchTracker(true, selectedProgram);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Save error');
     } finally {
@@ -380,6 +429,8 @@ export default function PdmuTrackerDashboard({
 
   function openLetterModal(targetRows: TrackerRow[], template: LetterTemplateType) {
     const firstCity = targetRows[0] ? getVal(targetRows[0], 'city/municipality', headers) : '';
+    const activeProg =
+      targetRows[0]?._sheetName || (selectedProgram !== 'ALL' ? selectedProgram : '');
     setLetterRows(targetRows);
     setLetterTemplate(template);
     setLetterMeta((prev) => ({
@@ -391,7 +442,9 @@ export default function PdmuTrackerDashboard({
       recipientTitle:
         template === 'GEF_BARANGAY' ? 'Punong Barangay' : 'Municipal / City Mayor',
       programName:
-        template === 'GEF_BARANGAY'
+        activeProg
+          ? `${activeProg} — DILG Monitoring & Follow-Up`
+          : template === 'GEF_BARANGAY'
           ? 'FY 2023 Local Government Support Fund - Growth Equity Fund'
           : template === 'FALGU_FINDINGS'
           ? 'LGSF-FALGU FY 2023'
@@ -415,7 +468,9 @@ export default function PdmuTrackerDashboard({
     if (letterTemplate === 'MULTI_PROGRAM') {
       const programBlocks = letterRows
         .map((r, idx) => {
-          const prog = getVal(r, 'project name', headers) || `Program / Project #${idx + 1}`;
+          const prog =
+            getVal(r, 'project name', headers) ||
+            String(r._sheetName || `Program / Project #${idx + 1}`);
           const status = getVal(r, 'status in subaybayan', headers) || 'Pending Review';
           const lacking = getVal(r, 'lacking documents', headers) || 'None';
           const remarks = getVal(r, 'remarks', headers) || 'For compliance and regular updating.';
@@ -561,6 +616,9 @@ ${letterMeta.signatoryTitle}`;
               <span className="inline-block rounded-full bg-[#061534] px-3 py-1 text-xs font-semibold text-amber-300">
                 PDMU MONITORING &amp; FOLLOW-UP TRACKER
               </span>
+              <span className="inline-block rounded-full bg-amber-100 border border-amber-300 px-3 py-1 text-xs font-bold text-[#061534]">
+                Program: {selectedProgram === 'ALL' ? 'All Programs' : selectedProgram}
+              </span>
               {assignedProvince && (
                 <span className="inline-block rounded-full bg-amber-50 border border-amber-300 px-3 py-1 text-xs font-semibold text-[#061534]">
                   Focal Province: {assignedProvince}
@@ -595,7 +653,7 @@ ${letterMeta.signatoryTitle}`;
             <button
               type="button"
               disabled={isLoading}
-              onClick={() => fetchTracker(false)}
+              onClick={() => fetchTracker(false, selectedProgram)}
               className="rounded-xl border border-amber-400 bg-amber-50 px-4 py-2 text-sm font-semibold text-[#061534] hover:bg-amber-100 disabled:opacity-50 cursor-pointer"
             >
               {isLoading ? 'Syncing...' : 'Sync Now'}
@@ -609,6 +667,38 @@ ${letterMeta.signatoryTitle}`;
               Generate LGU Letter ({filteredRows.length})
             </button>
           </div>
+        </div>
+
+        {/* Program / Sheet Tab Switcher */}
+        <div className="mt-4 pt-4 border-t border-slate-200 flex flex-wrap items-center gap-2">
+          <span className="text-xs font-bold uppercase tracking-wider text-slate-600 mr-1">
+            Program Tabs:
+          </span>
+          <button
+            type="button"
+            onClick={() => setSelectedProgram('ALL')}
+            className={`rounded-lg px-3 py-1.5 text-xs font-bold transition cursor-pointer ${
+              selectedProgram === 'ALL'
+                ? 'bg-[#061534] text-amber-300'
+                : 'bg-slate-100 text-slate-800 hover:bg-slate-200'
+            }`}
+          >
+            All Programs
+          </button>
+          {programTabs.map((tab) => (
+            <button
+              key={tab}
+              type="button"
+              onClick={() => setSelectedProgram(tab)}
+              className={`rounded-lg px-3 py-1.5 text-xs font-bold transition cursor-pointer ${
+                selectedProgram === tab
+                  ? 'bg-[#061534] text-amber-300'
+                  : 'bg-slate-100 text-slate-800 hover:bg-slate-200'
+              }`}
+            >
+              {tab}
+            </button>
+          ))}
         </div>
 
         {statusMsg && (
@@ -686,7 +776,7 @@ ${letterMeta.signatoryTitle}`;
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search code, project, lacking docs..."
+            placeholder="Search code, project, program, docs..."
             className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-900 placeholder:text-slate-500 focus:border-[#061534] focus:outline-none"
           />
 
@@ -708,6 +798,7 @@ ${letterMeta.signatoryTitle}`;
           <table className="min-w-full divide-y divide-slate-200 text-left text-xs text-slate-900">
             <thead className="bg-[#061534] font-semibold uppercase text-amber-300">
               <tr>
+                {selectedProgram === 'ALL' && <th className="px-3 py-2.5">Program</th>}
                 <th className="px-3 py-2.5">Project Code</th>
                 <th className="px-3 py-2.5">City/Municipality</th>
                 <th className="px-3 py-2.5">Project Name</th>
@@ -721,19 +812,30 @@ ${letterMeta.signatoryTitle}`;
             <tbody className="divide-y divide-slate-200 bg-white text-slate-900">
               {isLoading ? (
                 <tr>
-                  <td colSpan={8} className="px-3 py-8 text-center font-medium text-[#061534]">
+                  <td
+                    colSpan={selectedProgram === 'ALL' ? 9 : 8}
+                    className="px-3 py-8 text-center font-medium text-[#061534]"
+                  >
                     Fetching live tracker data from Google Sheet...
                   </td>
                 </tr>
               ) : filteredRows.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="px-3 py-6 text-center font-medium text-slate-700">
+                  <td
+                    colSpan={selectedProgram === 'ALL' ? 9 : 8}
+                    className="px-3 py-6 text-center font-medium text-slate-700"
+                  >
                     No tracker entries found. Click &quot;+ Add Entry&quot; or adjust filters.
                   </td>
                 </tr>
               ) : (
                 filteredRows.map((row, idx) => (
-                  <tr key={row._rowNumber || idx} className="hover:bg-amber-50/50">
+                  <tr key={`${row._sheetName || 'row'}-${row._rowNumber || idx}`} className="hover:bg-amber-50/50">
+                    {selectedProgram === 'ALL' && (
+                      <td className="px-3 py-2.5 font-bold text-[#061534] whitespace-nowrap">
+                        {row._sheetName || '—'}
+                      </td>
+                    )}
                     <td className="px-3 py-2.5 font-semibold text-[#061534] whitespace-nowrap">
                       {getVal(row, 'project code', headers) || '—'}
                     </td>
@@ -785,8 +887,8 @@ ${letterMeta.signatoryTitle}`;
           <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-xl bg-white p-6 text-slate-900 shadow-xl">
             <h3 className="text-lg font-bold text-[#061534]">
               {editingRowNumber
-                ? `Edit Entry (Sheet Row #${editingRowNumber})`
-                : 'Add New Tracker Entry'}
+                ? `Edit Entry — ${editingSheetName} (Row #${editingRowNumber})`
+                : `Add New Tracker Entry — ${editingSheetName}`}
             </h3>
             <form onSubmit={handleSaveEntry} className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
               {headers.map((header) => (
