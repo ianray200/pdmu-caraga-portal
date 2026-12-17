@@ -272,7 +272,9 @@ export default function PdmuTrackerDashboard({
       }
 
       if (Array.isArray(data.sheets) && data.sheets.length > 0) {
-        const cleanSheets = data.sheets.map((s: unknown) => String(s ?? '').trim()).filter(Boolean);
+        const cleanSheets = data.sheets
+          .map((s: unknown) => String(s ?? '').trim())
+          .filter(Boolean);
         if (cleanSheets.length > 0) {
           setProgramTabs(cleanSheets);
         }
@@ -830,7 +832,10 @@ ${letterMeta.signatoryTitle}`;
                 </tr>
               ) : (
                 filteredRows.map((row, idx) => (
-                  <tr key={`${row._sheetName || 'row'}-${row._rowNumber || idx}`} className="hover:bg-amber-50/50">
+                  <tr
+                    key={`${row._sheetName || 'row'}-${row._rowNumber || idx}`}
+                    className="hover:bg-amber-50/50"
+                  >
                     {selectedProgram === 'ALL' && (
                       <td className="px-3 py-2.5 font-bold text-[#061534] whitespace-nowrap">
                         {row._sheetName || '—'}
