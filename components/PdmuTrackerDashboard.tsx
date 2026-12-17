@@ -29,24 +29,109 @@ const EXPECTED_HEADERS = [
   'COUNTERPART',
 ];
 
+function normalizeKey(str: string): string {
+  return str
+    .toLowerCase()
+    .replace(/[_/]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+const KEY_ALIASES: Record<string, string[]> = {
+  'project code': ['project code', 'project code/id', 'project id', 'code', 'id'],
+  'city/municipality': [
+    'city/municipality',
+    'municipality',
+    'city',
+    'lgu',
+    'municipality/city',
+  ],
+  'project name': [
+    'project name',
+    'project title',
+    'title',
+    'name of project',
+    'project',
+  ],
+  'national subsidy': [
+    'national subsidy',
+    'allocation',
+    'subsidy',
+    'amount',
+    'fund allocation',
+  ],
+  'contract amount': [
+    'contract amount',
+    'contract cost',
+    'obligation',
+    'contract amount/obligation',
+  ],
+  disbursements: [
+    'disbursements',
+    'disbursement',
+    'financial accomplishment',
+    'financial accomplishment 2',
+  ],
+  'status in subaybayan': [
+    'status in subaybayan',
+    'status',
+    'project status',
+    'implementation status',
+    'subaybayan status',
+  ],
+  'lacking documents': [
+    'lacking documents in subaybayan portal',
+    'lacking documents',
+    'lacking docs',
+    'lacking',
+    'findings',
+    'pending requirements',
+  ],
+  remarks: ['remarks', 'remark', 'notes', 'recommendation', 'recommendations'],
+};
+
 function getVal(row: TrackerRow, keyMatch: string): string {
-  const target = keyMatch.toLowerCase().trim();
-  const foundKey =
-    Object.keys(row).find((k) => k.toLowerCase().replace(/\s+/g, ' ').trim() === target) ||
-    Object.keys(row).find((k) => k.toLowerCase().includes(target));
-  return foundKey ? String(row[foundKey] ?? '').trim() : '';
+  const targetNorm = normalizeKey(keyMatch);
+  const candidates = KEY_ALIASES[targetNorm] || [keyMatch];
+  const rowEntries = Object.keys(row).map((origKey) => ({
+    origKey,
+    norm: normalizeKey(origKey),
+  }));
+
+  for (const cand of candidates) {
+    const cNorm = normalizeKey(cand);
+    const exact = rowEntries.find((e) => e.norm === cNorm);
+    if (exact && String(row[exact.origKey] ?? '').trim() !== '') {
+      return String(row[exact.origKey]).trim();
+    }
+  }
+
+  for (const cand of candidates) {
+    const cNorm = normalizeKey(cand);
+    const partial = rowEntries.find(
+      (e) => e.norm.includes(cNorm) || cNorm.includes(e.norm)
+    );
+    if (partial && String(row[partial.origKey] ?? '').trim() !== '') {
+      return String(row[partial.origKey]).trim();
+    }
+  }
+
+  return '';
 }
 
 function formatPeso(raw: string): string {
   const cleaned = String(raw || '').replace(/[₱,\s]/g, '');
   const num = Number(cleaned);
   if (!cleaned || isNaN(num)) return raw || 'Php 0.00';
-  return `Php ${num.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  return `Php ${num.toLocaleString(undefined, {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`;
 }
 
 function hasLackingDocs(row: TrackerRow): boolean {
   const l = getVal(row, 'lacking documents').toLowerCase();
-  return Boolean(l && l !== 'none' && l !== '-' && l !== 'n/a' && l !== 'complete');
+  return Boolean(l && l !== 'none' && l !== '-' && l !== '—' && l !== 'n/a' && l !== 'complete');
 }
 
 export default function PdmuTrackerDashboard({
@@ -77,7 +162,11 @@ export default function PdmuTrackerDashboard({
   const [letterTemplate, setLetterTemplate] = useState<LetterTemplateType>('FALGU_STANDARD');
   const [letterRows, setLetterRows] = useState<TrackerRow[]>([]);
   const [letterMeta, setLetterMeta] = useState({
-    date: new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }),
+    date: new Date().toLocaleDateString('en-US', {
+      month: 'long',
+      day: 'numeric',
+      year: 'numeric',
+    }),
     recipientName: 'HON. [MAYOR / PUNONG BARANGAY NAME]',
     recipientTitle: 'Municipal / City Mayor',
     lguName: '',
@@ -119,7 +208,11 @@ export default function PdmuTrackerDashboard({
       }
       setRows(Array.isArray(data.rows) ? data.rows : []);
       setLastSyncedAt(
-        new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' })
+        new Date().toLocaleTimeString([], {
+          hour: 'numeric',
+          minute: '2-digit',
+          second: '2-digit',
+        })
       );
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Unable to sync with Google Sheet.');
@@ -137,11 +230,18 @@ export default function PdmuTrackerDashboard({
   }, []);
 
   const cities = useMemo(
-    () => Array.from(new Set(rows.map((r) => getVal(r, 'city/municipality')).filter(Boolean))).sort(),
+    () =>
+      Array.from(
+        new Set(rows.map((r) => getVal(r, 'city/municipality')).filter(Boolean))
+      ).sort(),
     [rows]
   );
+
   const statuses = useMemo(
-    () => Array.from(new Set(rows.map((r) => getVal(r, 'status in subaybayan')).filter(Boolean))).sort(),
+    () =>
+      Array.from(
+        new Set(rows.map((r) => getVal(r, 'status in subaybayan')).filter(Boolean))
+      ).sort(),
     [rows]
   );
 
@@ -174,7 +274,7 @@ export default function PdmuTrackerDashboard({
     const empty: Record<string, string> = {};
     headers.forEach((h) => (empty[h] = ''));
     if (cityFilter !== 'ALL') {
-      const cityHeader = headers.find((h) => h.toLowerCase().includes('city'));
+      const cityHeader = headers.find((h) => normalizeKey(h).includes('city'));
       if (cityHeader) empty[cityHeader] = cityFilter;
     }
     setFormData(empty);
@@ -232,9 +332,12 @@ export default function PdmuTrackerDashboard({
     setLetterTemplate(template);
     setLetterMeta((prev) => ({
       ...prev,
-      lguName: firstCity ? `Municipality of ${firstCity.replace(/^Municipality of\s+/i, '')}` : prev.lguName,
+      lguName: firstCity
+        ? `Municipality of ${firstCity.replace(/^Municipality of\s+/i, '')}`
+        : prev.lguName,
       thruOffice: firstCity ? `DILG - ${firstCity}` : prev.thruOffice,
-      recipientTitle: template === 'GEF_BARANGAY' ? 'Punong Barangay' : 'Municipal / City Mayor',
+      recipientTitle:
+        template === 'GEF_BARANGAY' ? 'Punong Barangay' : 'Municipal / City Mayor',
       programName:
         template === 'GEF_BARANGAY'
           ? 'FY 2023 Local Government Support Fund - Growth Equity Fund'
@@ -248,7 +351,12 @@ export default function PdmuTrackerDashboard({
   }
 
   const generatedLetterText = useMemo(() => {
-    const lastWord = letterMeta.recipientName.replace(/^HON\.\s*/i, '').trim().split(/\s+/).slice(-1)[0] || '';
+    const lastWord =
+      letterMeta.recipientName
+        .replace(/^HON\.\s*/i, '')
+        .trim()
+        .split(/\s+/)
+        .slice(-1)[0] || '';
     const salutation =
       letterTemplate === 'GEF_BARANGAY' ? `Dear PB ${lastWord}:` : `Dear Mayor ${lastWord}:`;
 
@@ -394,15 +502,15 @@ ${letterMeta.signatoryTitle}`;
   return (
     <div className="space-y-6">
       {/* Header & Controls */}
-      <div className="rounded-xl border bg-white p-6 shadow-sm">
+      <div className="rounded-2xl border border-slate-200 border-t-4 border-t-[#061534] bg-white p-6 shadow-sm">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-block rounded-full bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700">
+              <span className="inline-block rounded-full bg-[#061534] px-3 py-1 text-xs font-semibold text-amber-300">
                 PDMU MONITORING &amp; FOLLOW-UP TRACKER
               </span>
               {assignedProvince && (
-                <span className="inline-block rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700">
+                <span className="inline-block rounded-full bg-amber-50 border border-amber-300 px-3 py-1 text-xs font-semibold text-[#061534]">
                   Focal Province: {assignedProvince}
                 </span>
               )}
@@ -412,7 +520,7 @@ ${letterMeta.signatoryTitle}`;
                 </span>
               )}
             </div>
-            <h2 className="mt-2 text-lg font-bold text-slate-900">
+            <h2 className="mt-2 text-lg font-bold text-[#061534]">
               Two-Way Google Sheet Sync &amp; Reminder Letter Generator
             </h2>
             <p className="text-sm text-slate-600">
@@ -426,7 +534,7 @@ ${letterMeta.signatoryTitle}`;
             <button
               type="button"
               onClick={openAddModal}
-              className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+              className="rounded-xl bg-[#061534] px-4 py-2 text-sm font-medium text-white hover:bg-[#0d2558] cursor-pointer"
             >
               + Add Entry
             </button>
@@ -434,7 +542,7 @@ ${letterMeta.signatoryTitle}`;
               type="button"
               disabled={isLoading}
               onClick={() => fetchTracker(false)}
-              className="rounded-lg border border-blue-200 bg-blue-50 px-4 py-2 text-sm font-medium text-blue-700 hover:bg-blue-100 disabled:opacity-50"
+              className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-2 text-sm font-medium text-[#061534] hover:bg-amber-100 disabled:opacity-50 cursor-pointer"
             >
               {isLoading ? 'Syncing...' : 'Sync Now'}
             </button>
@@ -442,7 +550,7 @@ ${letterMeta.signatoryTitle}`;
               type="button"
               disabled={filteredRows.length === 0}
               onClick={() => openLetterModal(filteredRows, 'FALGU_STANDARD')}
-              className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2 text-sm font-medium text-emerald-800 hover:bg-emerald-100 disabled:opacity-50"
+              className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2 text-sm font-medium text-emerald-800 hover:bg-emerald-100 disabled:opacity-50 cursor-pointer"
             >
               Generate LGU Letter ({filteredRows.length})
             </button>
@@ -450,12 +558,12 @@ ${letterMeta.signatoryTitle}`;
         </div>
 
         {statusMsg && (
-          <div className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm text-emerald-800">
+          <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm text-emerald-800">
             {statusMsg}
           </div>
         )}
         {errorMsg && (
-          <div className="mt-4 rounded-lg border border-rose-200 bg-rose-50 px-4 py-2.5 text-sm text-rose-700">
+          <div className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-sm text-rose-700">
             {errorMsg}
           </div>
         )}
@@ -463,20 +571,24 @@ ${letterMeta.signatoryTitle}`;
 
       {/* Summary Cards */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <div className="rounded-xl border bg-white p-4 shadow-sm">
+        <div className="rounded-2xl border border-slate-200 border-t-4 border-t-[#061534] bg-white p-4 shadow-sm">
           <div className="text-xs font-semibold uppercase text-slate-500">Total Projects</div>
-          <div className="mt-1 text-2xl font-bold text-slate-900">
+          <div className="mt-1 text-2xl font-bold text-[#061534]">
             {isLoading ? 'Loading...' : summary.total}
           </div>
         </div>
-        <div className="rounded-xl border bg-white p-4 shadow-sm">
-          <div className="text-xs font-semibold uppercase text-slate-500">With Lacking Documents</div>
+        <div className="rounded-2xl border border-slate-200 border-t-4 border-t-amber-500 bg-white p-4 shadow-sm">
+          <div className="text-xs font-semibold uppercase text-slate-500">
+            With Lacking Documents
+          </div>
           <div className="mt-1 text-2xl font-bold text-rose-600">
             {isLoading ? 'Loading...' : summary.withLacking}
           </div>
         </div>
-        <div className="rounded-xl border bg-white p-4 shadow-sm">
-          <div className="text-xs font-semibold uppercase text-slate-500">Complete / No Lacking</div>
+        <div className="rounded-2xl border border-slate-200 border-t-4 border-t-emerald-600 bg-white p-4 shadow-sm">
+          <div className="text-xs font-semibold uppercase text-slate-500">
+            Complete / No Lacking
+          </div>
           <div className="mt-1 text-2xl font-bold text-emerald-600">
             {isLoading ? 'Loading...' : summary.complete}
           </div>
@@ -484,12 +596,12 @@ ${letterMeta.signatoryTitle}`;
       </div>
 
       {/* Filters */}
-      <div className="rounded-xl border bg-white p-4 shadow-sm">
+      <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
           <select
             value={cityFilter}
             onChange={(e) => setCityFilter(e.target.value)}
-            className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+            className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
           >
             <option value="ALL">All Cities / Municipalities</option>
             {cities.map((c) => (
@@ -502,7 +614,7 @@ ${letterMeta.signatoryTitle}`;
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+            className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
           >
             <option value="ALL">All Statuses</option>
             {statuses.map((s) => (
@@ -517,10 +629,10 @@ ${letterMeta.signatoryTitle}`;
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search code, project, lacking docs..."
-            className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+            className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
           />
 
-          <label className="flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-700">
+          <label className="flex items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-700 cursor-pointer">
             <input
               type="checkbox"
               checked={lackingOnly}
@@ -532,25 +644,25 @@ ${letterMeta.signatoryTitle}`;
       </div>
 
       {/* Table */}
-      <div className="rounded-xl border bg-white p-4 shadow-sm">
+      <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
         <div className="overflow-x-auto">
           <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
-            <thead className="bg-slate-50 font-semibold uppercase text-slate-600">
+            <thead className="bg-[#061534] font-semibold uppercase text-amber-300">
               <tr>
-                <th className="px-3 py-2">Project Code</th>
-                <th className="px-3 py-2">City/Municipality</th>
-                <th className="px-3 py-2">Project Name</th>
-                <th className="px-3 py-2">National Subsidy</th>
-                <th className="px-3 py-2">Status in Subaybayan</th>
-                <th className="px-3 py-2">Lacking Documents</th>
-                <th className="px-3 py-2">Remarks</th>
-                <th className="px-3 py-2">Actions</th>
+                <th className="px-3 py-2.5">Project Code</th>
+                <th className="px-3 py-2.5">City/Municipality</th>
+                <th className="px-3 py-2.5">Project Name</th>
+                <th className="px-3 py-2.5">National Subsidy</th>
+                <th className="px-3 py-2.5">Status in Subaybayan</th>
+                <th className="px-3 py-2.5">Lacking Documents</th>
+                <th className="px-3 py-2.5">Remarks</th>
+                <th className="px-3 py-2.5">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {isLoading ? (
                 <tr>
-                  <td colSpan={8} className="px-3 py-8 text-center text-blue-700">
+                  <td colSpan={8} className="px-3 py-8 text-center text-[#061534]">
                     Fetching live tracker data from Google Sheet...
                   </td>
                 </tr>
@@ -562,12 +674,18 @@ ${letterMeta.signatoryTitle}`;
                 </tr>
               ) : (
                 filteredRows.map((row, idx) => (
-                  <tr key={row._rowNumber || idx} className="hover:bg-slate-50">
-                    <td className="px-3 py-2 font-medium">{getVal(row, 'project code')}</td>
-                    <td className="px-3 py-2">{getVal(row, 'city/municipality')}</td>
-                    <td className="px-3 py-2">{getVal(row, 'project name')}</td>
-                    <td className="px-3 py-2">{getVal(row, 'national subsidy')}</td>
-                    <td className="px-3 py-2">{getVal(row, 'status in subaybayan')}</td>
+                  <tr key={row._rowNumber || idx} className="hover:bg-amber-50/40">
+                    <td className="px-3 py-2 font-medium text-[#061534]">
+                      {getVal(row, 'project code') || '—'}
+                    </td>
+                    <td className="px-3 py-2">{getVal(row, 'city/municipality') || '—'}</td>
+                    <td className="px-3 py-2 font-medium text-slate-900">
+                      {getVal(row, 'project name') || '—'}
+                    </td>
+                    <td className="px-3 py-2">{getVal(row, 'national subsidy') || '—'}</td>
+                    <td className="px-3 py-2">
+                      {getVal(row, 'status in subaybayan') || '—'}
+                    </td>
                     <td className="whitespace-pre-line px-3 py-2 text-rose-700">
                       {getVal(row, 'lacking documents') || '—'}
                     </td>
@@ -576,14 +694,14 @@ ${letterMeta.signatoryTitle}`;
                       <button
                         type="button"
                         onClick={() => openEditModal(row)}
-                        className="font-medium text-blue-600 hover:underline"
+                        className="font-medium text-[#061534] hover:underline cursor-pointer"
                       >
                         Edit
                       </button>
                       <button
                         type="button"
                         onClick={() => openLetterModal([row], 'FALGU_STANDARD')}
-                        className="font-medium text-emerald-700 hover:underline"
+                        className="font-medium text-amber-700 hover:underline cursor-pointer"
                       >
                         Letter
                       </button>
@@ -600,35 +718,43 @@ ${letterMeta.signatoryTitle}`;
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
           <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-xl bg-white p-6 shadow-xl">
-            <h3 className="text-lg font-bold text-slate-900">
-              {editingRowNumber ? `Edit Entry (Sheet Row #${editingRowNumber})` : 'Add New Tracker Entry'}
+            <h3 className="text-lg font-bold text-[#061534]">
+              {editingRowNumber
+                ? `Edit Entry (Sheet Row #${editingRowNumber})`
+                : 'Add New Tracker Entry'}
             </h3>
             <form onSubmit={handleSaveEntry} className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
               {headers.map((header) => (
                 <div
                   key={header}
                   className={
-                    header.toLowerCase().includes('lacking') ||
-                    header.toLowerCase().includes('name') ||
-                    header.toLowerCase().includes('remarks')
+                    normalizeKey(header).includes('lacking') ||
+                    normalizeKey(header).includes('name') ||
+                    normalizeKey(header).includes('remarks')
                       ? 'sm:col-span-2'
                       : ''
                   }
                 >
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">{header}</label>
-                  {header.toLowerCase().includes('lacking') ||
-                  header.toLowerCase().includes('remarks') ? (
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                    {header}
+                  </label>
+                  {normalizeKey(header).includes('lacking') ||
+                  normalizeKey(header).includes('remarks') ? (
                     <textarea
                       rows={3}
                       value={formData[header] || ''}
-                      onChange={(e) => setFormData((prev) => ({ ...prev, [header]: e.target.value }))}
+                      onChange={(e) =>
+                        setFormData((prev) => ({ ...prev, [header]: e.target.value }))
+                      }
                       className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     />
                   ) : (
                     <input
                       type="text"
                       value={formData[header] || ''}
-                      onChange={(e) => setFormData((prev) => ({ ...prev, [header]: e.target.value }))}
+                      onChange={(e) =>
+                        setFormData((prev) => ({ ...prev, [header]: e.target.value }))
+                      }
                       className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     />
                   )}
@@ -638,14 +764,14 @@ ${letterMeta.signatoryTitle}`;
                 <button
                   type="button"
                   onClick={() => setIsModalOpen(false)}
-                  className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700"
+                  className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={isSaving}
-                  className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+                  className="rounded-lg bg-[#061534] px-4 py-2 text-sm font-medium text-white disabled:opacity-50 cursor-pointer"
                 >
                   {isSaving ? 'Saving to Sheet...' : 'Save to Google Sheet'}
                 </button>
@@ -660,11 +786,11 @@ ${letterMeta.signatoryTitle}`;
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
           <div className="max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-xl bg-white p-6 shadow-xl">
             <div className="flex items-center justify-between">
-              <h3 className="text-lg font-bold text-slate-900">Reminder Letter Generator</h3>
+              <h3 className="text-lg font-bold text-[#061534]">Reminder Letter Generator</h3>
               <button
                 type="button"
                 onClick={() => setIsLetterOpen(false)}
-                className="text-sm font-medium text-slate-500 hover:text-slate-800"
+                className="text-sm font-medium text-slate-500 hover:text-slate-800 cursor-pointer"
               >
                 Close
               </button>
@@ -687,10 +813,14 @@ ${letterMeta.signatoryTitle}`;
                 </select>
               </div>
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">Recipient Name</label>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  Recipient Name
+                </label>
                 <input
                   value={letterMeta.recipientName}
-                  onChange={(e) => setLetterMeta((p) => ({ ...p, recipientName: e.target.value }))}
+                  onChange={(e) =>
+                    setLetterMeta((p) => ({ ...p, recipientName: e.target.value }))
+                  }
                   className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                 />
               </div>
@@ -710,7 +840,9 @@ ${letterMeta.signatoryTitle}`;
                 </label>
                 <input
                   value={letterMeta.engineerName}
-                  onChange={(e) => setLetterMeta((p) => ({ ...p, engineerName: e.target.value }))}
+                  onChange={(e) =>
+                    setLetterMeta((p) => ({ ...p, engineerName: e.target.value }))
+                  }
                   className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                 />
               </div>
@@ -720,15 +852,21 @@ ${letterMeta.signatoryTitle}`;
                 </label>
                 <input
                   value={letterMeta.engineerContact}
-                  onChange={(e) => setLetterMeta((p) => ({ ...p, engineerContact: e.target.value }))}
+                  onChange={(e) =>
+                    setLetterMeta((p) => ({ ...p, engineerContact: e.target.value }))
+                  }
                   className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">Signatory</label>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  Signatory
+                </label>
                 <input
                   value={letterMeta.signatoryName}
-                  onChange={(e) => setLetterMeta((p) => ({ ...p, signatoryName: e.target.value }))}
+                  onChange={(e) =>
+                    setLetterMeta((p) => ({ ...p, signatoryName: e.target.value }))
+                  }
                   className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                 />
               </div>
@@ -750,14 +888,14 @@ ${letterMeta.signatoryTitle}`;
               <button
                 type="button"
                 onClick={handleCopyLetter}
-                className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+                className="rounded-lg bg-[#061534] px-4 py-2 text-sm font-medium text-white hover:bg-[#0d2558] cursor-pointer"
               >
                 Copy Letter
               </button>
               <button
                 type="button"
                 onClick={() => window.print()}
-                className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
               >
                 Print / Save PDF
               </button>
