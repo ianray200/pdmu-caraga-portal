@@ -29,6 +29,7 @@ const otherLinks = [
   { label: 'PROJECT SPOTLIGHT', href: '/others/project-spotlight' },
   { label: 'ISSUANCES AND GUIDELINES', href: '/others/issuances-and-guidelines' },
   { label: 'ADMIN', href: '/admin' },
+  { label: 'USER LOGIN', href: '/user-login' },
 ];
 
 export default function Navbar() {
