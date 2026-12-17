@@ -28,6 +28,8 @@ export default function PdmuPortalAuth() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [session, setSession] = useState<SessionUser | null>(null);
+  const [activeNav, setActiveNav] = useState<'workspace' | 'lacking' | 'letters'>('workspace');
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
   async function handleLogin(e: React.FormEvent) {
     e.preventDefault();
@@ -63,80 +65,221 @@ export default function PdmuPortalAuth() {
     }
   }
 
+  function handleSignOut() {
+    setSession(null);
+    setPassword('');
+    setActiveNav('workspace');
+    setMobileNavOpen(false);
+  }
+
   if (session) {
-    return (
-      <div className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
-          <div className="text-xs text-slate-600">
-            Signed in as <strong className="text-slate-900">{session.username}</strong> (
-            <span className="font-semibold text-blue-700">
-              {session.role === 'ADMIN'
-                ? 'Admin'
-                : `PDMU Focal • ${session.assignedProvince}`}
+    const isAdmin = session.role === 'ADMIN';
+    const scopeLabel = isAdmin
+      ? 'Caraga Region (All Areas)'
+      : session.assignedProvince || 'Assigned Area';
+
+    const sidebarContent = (
+      <div className="flex h-full flex-col justify-between bg-[#061534] text-white">
+        <div className="p-4 space-y-5">
+          <div className="border-b border-white/10 pb-4">
+            <span className="inline-block rounded-full bg-amber-500 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-slate-950">
+              DILG Caraga • PDMU
             </span>
-            )
+            <h2 className="mt-2 text-base font-black tracking-tight text-white">
+              {isAdmin ? 'Admin Drive' : 'Focal Drive'}
+            </h2>
+            <p className="mt-0.5 text-[11px] text-slate-300 truncate">{scopeLabel}</p>
           </div>
+
+          <nav className="space-y-1" aria-label="Portal workspace navigation">
+            <button
+              type="button"
+              onClick={() => {
+                setActiveNav('workspace');
+                setMobileNavOpen(false);
+              }}
+              className={`w-full flex items-center justify-between rounded-xl px-3 py-2.5 text-left text-xs font-bold transition cursor-pointer ${
+                activeNav === 'workspace'
+                  ? 'bg-white/15 text-amber-300 border-l-4 border-amber-400'
+                  : 'text-slate-200 hover:bg-white/10'
+              }`}
+            >
+              <span>All Tracker Records</span>
+              <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] text-amber-200">
+                {isAdmin ? 'ADMIN' : 'FOCAL'}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setActiveNav('lacking');
+                setMobileNavOpen(false);
+              }}
+              className={`w-full flex items-center justify-between rounded-xl px-3 py-2.5 text-left text-xs font-bold transition cursor-pointer ${
+                activeNav === 'lacking'
+                  ? 'bg-white/15 text-amber-300 border-l-4 border-amber-400'
+                  : 'text-slate-200 hover:bg-white/10'
+              }`}
+            >
+              <span>Lacking Docs Focus</span>
+              <span className="rounded-full bg-amber-500/20 px-2 py-0.5 text-[10px] text-amber-300">
+                VIEW
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setActiveNav('letters');
+                setMobileNavOpen(false);
+              }}
+              className={`w-full flex items-center justify-between rounded-xl px-3 py-2.5 text-left text-xs font-bold transition cursor-pointer ${
+                activeNav === 'letters'
+                  ? 'bg-white/15 text-amber-300 border-l-4 border-amber-400'
+                  : 'text-slate-200 hover:bg-white/10'
+              }`}
+            >
+              <span>LGU Follow-Up Letters</span>
+              <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] text-slate-200">
+                DOC
+              </span>
+            </button>
+          </nav>
+
+          <div className="rounded-xl border border-white/10 bg-white/5 p-3 text-[11px] space-y-1">
+            <div className="font-bold text-amber-300 uppercase tracking-wider text-[10px]">
+              Session Details
+            </div>
+            <div className="text-slate-200 truncate">User: {session.username}</div>
+            <div className="text-slate-300 truncate">
+              Role: {isAdmin ? 'Administrator' : `PDMU Focal (${scopeLabel})`}
+            </div>
+          </div>
+        </div>
+
+        <div className="p-4 border-t border-white/10 bg-[#041028] space-y-2">
           <button
             type="button"
-            onClick={() => {
-              setSession(null);
-              setPassword('');
-            }}
-            className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            onClick={handleSignOut}
+            className="w-full rounded-xl bg-rose-600 hover:bg-rose-500 px-3 py-2 text-xs font-extrabold uppercase tracking-wider text-white transition cursor-pointer"
           >
             Sign Out
           </button>
         </div>
+      </div>
+    );
 
-        <PdmuTrackerDashboard
-          assignedProvince={session.assignedProvince}
-          focalUsername={session.username}
-        />
+    return (
+      <div className="min-h-[780px] w-full rounded-2xl border border-slate-200 bg-[#f4f6fb] shadow-md overflow-hidden flex">
+        {/* Desktop Sidebar */}
+        <aside className="hidden md:block w-64 shrink-0 border-r border-[#061534]/20">
+          {sidebarContent}
+        </aside>
+
+        {/* Mobile Drawer */}
+        {mobileNavOpen && (
+          <div className="fixed inset-0 z-50 flex md:hidden">
+            <div className="w-64 max-w-[80vw] h-full shadow-xl">{sidebarContent}</div>
+            <button
+              type="button"
+              aria-label="Close sidebar"
+              onClick={() => setMobileNavOpen(false)}
+              className="flex-1 bg-slate-950/50 cursor-pointer"
+            />
+          </div>
+        )}
+
+        {/* Main Workspace */}
+        <div className="flex-1 min-w-0 flex flex-col">
+          <header className="bg-white border-b border-slate-200 px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => setMobileNavOpen(true)}
+                className="md:hidden rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs font-bold text-[#061534]"
+              >
+                Menu
+              </button>
+              <div>
+                <div className="text-xs sm:text-sm font-black text-[#061534]">
+                  PDMU Monitoring &amp; Follow-Up Workspace
+                </div>
+                <div className="text-[11px] text-slate-500">
+                  Signed in as <strong className="text-slate-900">{session.username}</strong> •{' '}
+                  <span className="font-bold text-amber-700">
+                    {isAdmin ? 'Admin' : `PDMU Focal • ${session.assignedProvince}`}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <span className="rounded-full bg-[#061534] px-3 py-1 text-[11px] font-extrabold uppercase tracking-wide text-amber-300">
+                {isAdmin ? 'ADMIN VIEW' : 'FOCAL VIEW'}
+              </span>
+              <button
+                type="button"
+                onClick={handleSignOut}
+                className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50 cursor-pointer"
+              >
+                Sign Out
+              </button>
+            </div>
+          </header>
+
+          <div className="p-3 sm:p-5 flex-1">
+            <PdmuTrackerDashboard
+              assignedProvince={session.assignedProvince}
+              focalUsername={session.username}
+            />
+          </div>
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="mx-auto w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+    <div className="mx-auto w-full max-w-md rounded-2xl border border-slate-200 border-t-4 border-t-[#061534] bg-white p-6 shadow-md">
       <div className="text-center">
-        <span className="inline-block rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700">
+        <span className="inline-block rounded-full bg-[#061534] px-3 py-1 text-[11px] font-extrabold tracking-wide text-amber-300">
           DILG CARAGA • PDMU WEBPORTAL
         </span>
-        <h2 className="mt-2 text-xl font-bold text-slate-900">Portal Login</h2>
+        <h2 className="mt-2.5 text-xl font-black text-[#061534]">Portal Login</h2>
         <p className="mt-1 text-xs text-slate-500">
           Selected mode:{' '}
-          <strong className="text-slate-800">
+          <strong className="text-[#061534]">
             {role === 'ADMIN' ? 'Admin Login' : 'User Login (PDMU Focal)'}
           </strong>
         </p>
       </div>
 
-      <form onSubmit={handleLogin} className="mt-5 space-y-3" autoComplete="off">
+      <form onSubmit={handleLogin} className="mt-5 space-y-3.5" autoComplete="off">
         <div>
-          <label className="mb-1 block text-xs font-semibold text-slate-700">Username</label>
+          <label className="mb-1 block text-xs font-bold text-slate-700">Username</label>
           <input
             type="text"
             value={username}
             onChange={(e) => setUsername(e.target.value)}
             placeholder={role === 'ADMIN' ? 'Enter admin username' : 'Enter PDMU focal username'}
-            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-slate-900 focus:outline-none"
+            className="w-full rounded-xl border border-slate-300 bg-slate-50 focus:bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-[#061534] focus:outline-none"
           />
         </div>
 
         <div>
-          <label className="mb-1 block text-xs font-semibold text-slate-700">Password</label>
+          <label className="mb-1 block text-xs font-bold text-slate-700">Password</label>
           <div className="relative">
             <input
               type={showPassword ? 'text' : 'password'}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="Enter password"
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 pr-12 text-sm focus:border-slate-900 focus:outline-none"
+              className="w-full rounded-xl border border-slate-300 bg-slate-50 focus:bg-white px-3.5 py-2 pr-12 text-sm text-slate-900 focus:border-[#061534] focus:outline-none"
             />
             <button
               type="button"
               onClick={() => setShowPassword((prev) => !prev)}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-500 hover:text-slate-800"
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-500 hover:text-[#061534] cursor-pointer"
             >
               {showPassword ? 'Hide' : 'Show'}
             </button>
@@ -145,13 +288,13 @@ export default function PdmuPortalAuth() {
 
         {role === 'USER' && (
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">
+            <label className="mb-1 block text-xs font-bold text-slate-700">
               Assigned Province
             </label>
             <select
               value={province}
               onChange={(e) => setProvince(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-700 focus:outline-none"
+              className="w-full rounded-xl border border-slate-300 bg-slate-50 focus:bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-[#061534] focus:outline-none"
             >
               {PROVINCES.map((prov) => (
                 <option key={prov} value={prov}>
@@ -163,7 +306,7 @@ export default function PdmuPortalAuth() {
         )}
 
         {error && (
-          <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
+          <div className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-semibold text-rose-700">
             {error}
           </div>
         )}
@@ -171,23 +314,23 @@ export default function PdmuPortalAuth() {
         <button
           type="submit"
           disabled={loading}
-          className="w-full rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
+          className="w-full rounded-xl bg-[#061534] hover:bg-[#0d2558] px-4 py-2.5 text-xs font-extrabold uppercase tracking-wider text-white shadow-sm transition cursor-pointer disabled:opacity-50"
         >
           {loading ? 'Verifying...' : role === 'ADMIN' ? 'Admin Login' : 'User Login'}
         </button>
       </form>
 
       {/* USER LOGIN directly below ADMIN */}
-      <div className="mt-4 space-y-2 border-t pt-4">
+      <div className="mt-4 space-y-2 border-t border-slate-200 pt-4">
         <button
           type="button"
           onClick={() => {
             setRole('ADMIN');
             setError('');
           }}
-          className={`w-full rounded-lg border px-4 py-2 text-xs font-semibold transition ${
+          className={`w-full rounded-xl border px-4 py-2 text-xs font-extrabold uppercase tracking-wider transition cursor-pointer ${
             role === 'ADMIN'
-              ? 'border-slate-900 bg-slate-100 text-slate-900'
+              ? 'border-[#061534] bg-[#061534] text-amber-300'
               : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
           }`}
         >
@@ -200,9 +343,9 @@ export default function PdmuPortalAuth() {
             setRole('USER');
             setError('');
           }}
-          className={`w-full rounded-lg border px-4 py-2 text-xs font-semibold transition ${
+          className={`w-full rounded-xl border px-4 py-2 text-xs font-extrabold uppercase tracking-wider transition cursor-pointer ${
             role === 'USER'
-              ? 'border-blue-700 bg-blue-50 text-blue-800'
+              ? 'border-amber-500 bg-amber-50 text-[#061534]'
               : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
           }`}
         >
