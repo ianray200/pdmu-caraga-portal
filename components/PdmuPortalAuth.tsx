@@ -171,7 +171,7 @@ export default function PdmuPortalAuth() {
     );
 
     return (
-      <div className="min-h-[780px] w-full rounded-2xl border border-slate-200 bg-[#f4f6fb] shadow-md overflow-hidden flex">
+      <div className="min-h-screen w-full max-w-none rounded-none border-0 bg-[#f4f6fb] flex">
         {/* Desktop Sidebar */}
         <aside className="hidden md:block w-64 shrink-0 border-r border-[#061534]/20">
           {sidebarContent}
@@ -190,7 +190,7 @@ export default function PdmuPortalAuth() {
           </div>
         )}
 
-        {/* Main Workspace */}
+        {/* Main Full-Width Workspace */}
         <div className="flex-1 min-w-0 flex flex-col">
           <header className="bg-white border-b border-slate-200 px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
@@ -240,7 +240,7 @@ export default function PdmuPortalAuth() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-md rounded-2xl border border-slate-200 border-t-4 border-t-[#061534] bg-white p-6 shadow-md">
+    <div className="mx-auto my-8 w-full max-w-md rounded-2xl border border-slate-200 border-t-4 border-t-[#061534] bg-white p-6 shadow-md">
       <div className="text-center">
         <span className="inline-block rounded-full bg-[#061534] px-3 py-1 text-[11px] font-extrabold tracking-wide text-amber-300">
           DILG CARAGA • PDMU WEBPORTAL
