@@ -1,0 +1,666 @@
+'use client';
+
+import React, { useEffect, useMemo, useState } from 'react';
+
+export type TrackerRow = Record<string, string | number> & {
+  _rowNumber?: number;
+};
+
+type LetterTemplateType = 'FALGU_STANDARD' | 'FALGU_FINDINGS' | 'GEF_BARANGAY' | 'MULTI_PROGRAM';
+
+const EXPECTED_HEADERS = [
+  'PROJECT CODE',
+  'City/Municipality',
+  'Project Name',
+  'National Subsidy',
+  'Contract Amount',
+  'Disbursements',
+  'Reverted Allocation',
+  'Disbursement Percentage',
+  'Status in Subaybayan',
+  'Lacking Documents in SUBAYBAYAN PORTAL',
+  'AIIF MONITORING',
+  'Remarks',
+  'COUNTERPART',
+];
+
+function getVal(row: TrackerRow, keyMatch: string): string {
+  const target = keyMatch.toLowerCase().trim();
+  const foundKey = Object.keys(row).find((k) => k.toLowerCase().replace(/\s+/g, ' ').trim() === target)
+    || Object.keys(row).find((k) => k.toLowerCase().includes(target));
+  return foundKey ? String(row[foundKey] ?? '').trim() : '';
+}
+
+function formatPeso(raw: string): string {
+  const cleaned = String(raw || '').replace(/[₱,\s]/g, '');
+  const num = Number(cleaned);
+  if (!cleaned || isNaN(num)) return raw || 'Php 0.00';
+  return `Php ${num.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
+
+export default function PdmuTrackerDashboard() {
+  const [headers, setHeaders] = useState<string[]>(EXPECTED_HEADERS);
+  const [rows, setRows] = useState<TrackerRow[]>([]);
+  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [isSaving, setIsSaving] = useState<boolean>(false);
+  const [statusMsg, setStatusMsg] = useState<string>('');
+  const [errorMsg, setErrorMsg] = useState<string>('');
+  const [lastSyncedAt, setLastSyncedAt] = useState<string>('');
+
+  // Filters
+  const [cityFilter, setCityFilter] = useState<string>('ALL');
+  const [statusFilter, setStatusFilter] = useState<string>('ALL');
+  const [lackingOnly, setLackingOnly] = useState<boolean>(false);
+  const [searchQuery, setSearchQuery] = useState<string>('');
+
+  // Add/Edit Modal
+  const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
+  const [editingRowNumber, setEditingRowNumber] = useState<number | null>(null);
+  const [formData, setFormData] = useState<Record<string, string>>({});
+
+  // Reminder Letter Modal
+  const [isLetterOpen, setIsLetterOpen] = useState<boolean>(false);
+  const [letterTemplate, setLetterTemplate] = useState<LetterTemplateType>('FALGU_STANDARD');
+  const [letterRows, setLetterRows] = useState<TrackerRow[]>([]);
+  const [letterMeta, setLetterMeta] = useState({
+    date: new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }),
+    recipientName: 'HON. [MAYOR / PUNONG BARANGAY NAME]',
+    recipientTitle: 'Municipal / City Mayor',
+    lguName: '',
+    province: 'Province of Surigao del Norte',
+    thruLine: 'MLGOO / CLGOO [NAME]',
+    thruOffice: 'DILG - [City/Municipality]',
+    attnLine: 'Municipal Engineering Office\nMunicipal Planning and Development Office',
+    programName: 'FY 2024 Local Government Support Fund - Financial Assistance to Local Government Unit (LGSF-FALGU)',
+    deadline: 'January 31, 2027',
+    engineerName: 'Engr. [Assigned Engineer Name]',
+    engineerContact: '09XX-XXX-XXXX',
+    engineerEmail: 'dilgsdnengr@gmail.com',
+    signatoryName: 'DOMINGO E. BULABOG',
+    signatoryTitle: 'Provincial Director',
+    letterOfFindingsDate: '[Date]',
+  });
+
+  async function fetchTracker(silent = false) {
+    if (!silent) setIsLoading(true);
+    setErrorMsg('');
+    try {
+      const res = await fetch('/api/pdmu-tracker', { method: 'GET', cache: 'no-store' });
+      const data = await res.json();
+      if (!res.ok || data.ok === false) {
+        throw new Error(data.error || `Failed to fetch (${res.status})`);
+      }
+      if (Array.isArray(data.headers) && data.headers.length > 0) {
+        setHeaders(data.headers);
+      }
+      setRows(Array.isArray(data.rows) ? data.rows : []);
+      setLastSyncedAt(
+        new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' })
+      );
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Unable to sync with Google Sheet.');
+    } finally {
+      if (!silent) setIsLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    fetchTracker(false);
+    const interval = setInterval(() => {
+      fetchTracker(true);
+    }, 30000); // Auto-sync every 30s
+    return () => clearInterval(interval);
+  }, []);
+
+  const cities = useMemo(
+    () => Array.from(new Set(rows.map((r) => getVal(r, 'city/municipality')).filter(Boolean))).sort(),
+    [rows]
+  );
+  const statuses = useMemo(
+    () => Array.from(new Set(rows.map((r) => getVal(r, 'status in subaybayan')).filter(Boolean))).sort(),
+    [rows]
+  );
+
+  const filteredRows = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return rows.filter((r) => {
+      const city = getVal(r, 'city/municipality');
+      const status = getVal(r, 'status in subaybayan');
+      const lacking = getVal(r, 'lacking documents');
+      if (cityFilter !== 'ALL' && city !== cityFilter) return false;
+      if (statusFilter !== 'ALL' && status !== statusFilter) return false;
+      if (lackingOnly && (!lacking || lacking.toLowerCase() === 'none' || lacking === '-')) return false;
+      if (!q) return true;
+      return (
+        getVal(r, 'project code').toLowerCase().includes(q) ||
+        getVal(r, 'project name').toLowerCase().includes(q) ||
+        city.toLowerCase().includes(q) ||
+        lacking.toLowerCase().includes(q) ||
+        getVal(r, 'remarks').toLowerCase().includes(q)
+      );
+    });
+  }, [rows, cityFilter, statusFilter, lackingOnly, searchQuery]);
+
+  const summary = useMemo(() => {
+    const total = filteredRows.length;
+    const withLacking = filteredRows.filter((r) => {
+      const l = getVal(r, 'lacking documents').toLowerCase();
+      return l && l !== 'none' && l !== '-' && l !== 'complete';
+    }).length;
+    return { total, withLacking, complete: Math.max(0, total - withLacking) };
+  }, [filteredRows]);
+
+  function openAddModal() {
+    const empty: Record<string, string> = {};
+    headers.forEach((h) => (empty[h] = ''));
+    setFormData(empty);
+    setEditingRowNumber(null);
+    setIsModalOpen(true);
+  }
+
+  function openEditModal(row: TrackerRow) {
+    const draft: Record<string, string> = {};
+    headers.forEach((h) => {
+      draft[h] = row[h] !== undefined ? String(row[h]) : '';
+    });
+    setFormData(draft);
+    setEditingRowNumber(Number(row._rowNumber || 0));
+    setIsModalOpen(true);
+  }
+
+  async function handleSaveEntry(e: React.FormEvent) {
+    e.preventDefault();
+    setIsSaving(true);
+    setErrorMsg('');
+    setStatusMsg('');
+    try {
+      const action = editingRowNumber ? 'update' : 'add';
+      const res = await fetch('/api/pdmu-tracker', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action,
+          rowNumber: editingRowNumber,
+          record: formData,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || data.ok === false) {
+        throw new Error(data.error || 'Failed to save entry to Google Sheet');
+      }
+      setStatusMsg(
+        action === 'add'
+          ? 'New entry saved to Google Sheet in real time.'
+          : `Row #${editingRowNumber} updated in Google Sheet in real time.`
+      );
+      setIsModalOpen(false);
+      await fetchTracker(true);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Save error');
+    } finally {
+      setIsSaving(false);
+    }
+  }
+
+  function openLetterModal(targetRows: TrackerRow[], template: LetterTemplateType) {
+    const firstCity = targetRows[0] ? getVal(targetRows[0], 'city/municipality') : '';
+    setLetterRows(targetRows);
+    setLetterTemplate(template);
+    setLetterMeta((prev) => ({
+      ...prev,
+      lguName: firstCity || prev.lguName,
+      thruOffice: firstCity ? `DILG - ${firstCity}` : prev.thruOffice,
+      recipientTitle: template === 'GEF_BARANGAY' ? 'Punong Barangay' : 'Municipal / City Mayor',
+      programName:
+        template === 'GEF_BARANGAY'
+          ? 'FY 2023 Local Government Support Fund - Growth Equity Fund'
+          : template === 'FALGU_FINDINGS'
+          ? 'LGSF-FALGU FY 2023'
+          : 'FY 2024 Local Government Support Fund - Financial Assistance to Local Government Unit (LGSF-FALGU)',
+    }));
+    setIsLetterOpen(true);
+  }
+
+  const generatedLetterText = useMemo(() => {
+    const salutation =
+      letterTemplate === 'GEF_BARANGAY'
+        ? `Dear PB ${letterMeta.recipientName.replace(/^HON\.\s*/i, '').split(' ').slice(-1)[0] || ''}:`
+        : `Dear Mayor ${letterMeta.recipientName.replace(/^HON\.\s*/i, '').split(' ').slice(-1)[0] || ''}:`;
+
+    if (letterTemplate === 'FALGU_FINDINGS') {
+      const details = letterRows
+        .map((r) => {
+          return [
+            `Project Title: ${getVal(r, 'project name')}`,
+            `Allocation: ${formatPeso(getVal(r, 'national subsidy'))}`,
+            `Contract Cost: ${formatPeso(getVal(r, 'contract amount'))}`,
+            `Disbursement: ${formatPeso(getVal(r, 'disbursements'))}`,
+            `Status (Actual): ${getVal(r, 'status in subaybayan')}`,
+            `FINDINGS / LACKING DOCUMENTS:\n${getVal(r, 'lacking documents') || '-'}`,
+            `REMARKS / RECOMMENDATIONS:\n${getVal(r, 'remarks') || '-'}`,
+          ].join('\n');
+        })
+        .join('\n\n----------------------------------------\n\n');
+
+      return `${letterMeta.date}
+
+${letterMeta.recipientName}
+${letterMeta.recipientTitle}
+${letterMeta.lguName}
+${letterMeta.province}
+
+Thru: ${letterMeta.thruLine}
+      ${letterMeta.thruOffice}
+
+Subject: FOLLOW-UP LETTER ON SUBMISSION OF LACKING DOCUMENTS AND TO FAST-TRACK PROJECT IMPLEMENTATION
+
+${salutation}
+
+We hope this letter finds you well.
+
+This is to respectfully remind your office to submit the lacking documents and provide an update on the implementation as stated in the Letter of Findings dated ${letterMeta.letterOfFindingsDate}, based on the monitoring and evaluation conducted for the ${letterMeta.programName} projects implemented by your LGU. Please see the details below:
+
+${details}
+
+We kindly request that you provide the necessary updates and ensure the submission of the required documents on or before ${letterMeta.deadline}. Delays in submission may affect your compliance with reporting requirements.
+
+Should you have any concerns or require further clarification, please do not hesitate to coordinate with our office through ${letterMeta.engineerName} on ${letterMeta.engineerContact} or via email at ${letterMeta.engineerEmail}.
+
+Thank you and best regards.
+
+Truly yours,
+
+${letterMeta.signatoryName}
+${letterMeta.signatoryTitle}`;
+    }
+
+    const projectLines = letterRows
+      .map((r, i) => {
+        const title = getVal(r, 'project name') || 'N/A';
+        const alloc = formatPeso(getVal(r, 'national subsidy'));
+        const status = getVal(r, 'status in subaybayan') || 'N/A';
+        const lacking = getVal(r, 'lacking documents') || 'None specified';
+        return `${i + 1}. Project Title: ${title}\n   Allocation: ${alloc}\n   Project Status: ${status}\n   Lacking Documentary Requirements:\n   ${lacking}`;
+      })
+      .join('\n\n');
+
+    return `${letterMeta.date}
+
+${letterMeta.recipientName}
+${letterMeta.recipientTitle}
+${letterMeta.lguName}
+${letterMeta.province}
+
+Thru: ${letterMeta.thruLine}
+      ${letterMeta.thruOffice}
+
+Attn: ${letterMeta.attnLine}
+
+${salutation}
+
+We hope this letter finds you well.
+
+This pertains to the implementation of the ${letterMeta.programName}:
+
+${projectLines}
+
+The documents listed above will be used for the monitoring and evaluation of the project to ensure it is implemented effectively and in accordance with national standards.
+
+In line with this, we kindly request your office to submit the necessary documents, along with a commitment letter addressing the submission of the remaining documents not later than ${letterMeta.deadline}.
+
+For any concerns or clarifications, please contact ${letterMeta.engineerName} at ${letterMeta.engineerContact} or via email at ${letterMeta.engineerEmail}.
+
+Thank you and best regards.
+
+Truly yours,
+
+${letterMeta.signatoryName}
+${letterMeta.signatoryTitle}`;
+  }, [letterMeta, letterRows, letterTemplate]);
+
+  function handleCopyLetter() {
+    navigator.clipboard.writeText(generatedLetterText);
+    setStatusMsg('Reminder letter copied to clipboard.');
+  }
+
+  return (
+    <div className="space-y-6">
+      {/* Header & Controls */}
+      <div className="rounded-xl border bg-white p-6 shadow-sm">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <span className="inline-block rounded-full bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700">
+              PDMU MONITORING &amp; FOLLOW-UP TRACKER
+            </span>
+            <h2 className="mt-2 text-lg font-bold text-slate-900">
+              Two-Way Google Sheet Sync &amp; Reminder Letter Generator
+            </h2>
+            <p className="text-sm text-slate-600">
+              Entries added or updated here save directly to your Google Sheet in real time.
+              {lastSyncedAt && (
+                <span className="ml-2 text-xs text-slate-500">Last synced: {lastSyncedAt}</span>
+              )}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={openAddModal}
+              className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+            >
+              + Add Entry
+            </button>
+            <button
+              type="button"
+              disabled={isLoading}
+              onClick={() => fetchTracker(false)}
+              className="rounded-lg border border-blue-200 bg-blue-50 px-4 py-2 text-sm font-medium text-blue-700 hover:bg-blue-100 disabled:opacity-50"
+            >
+              {isLoading ? 'Syncing...' : 'Sync Now'}
+            </button>
+            <button
+              type="button"
+              disabled={filteredRows.length === 0}
+              onClick={() => openLetterModal(filteredRows, 'FALGU_STANDARD')}
+              className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2 text-sm font-medium text-emerald-800 hover:bg-emerald-100 disabled:opacity-50"
+            >
+              Generate LGU Letter ({filteredRows.length})
+            </button>
+          </div>
+        </div>
+
+        {statusMsg && (
+          <div className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm text-emerald-800">
+            {statusMsg}
+          </div>
+        )}
+        {errorMsg && (
+          <div className="mt-4 rounded-lg border border-rose-200 bg-rose-50 px-4 py-2.5 text-sm text-rose-700">
+            {errorMsg}
+          </div>
+        )}
+      </div>
+
+      {/* Summary Cards */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <div className="rounded-xl border bg-white p-4 shadow-sm">
+          <div className="text-xs font-semibold uppercase text-slate-500">Total Projects</div>
+          <div className="mt-1 text-2xl font-bold text-slate-900">
+            {isLoading ? 'Loading...' : summary.total}
+          </div>
+        </div>
+        <div className="rounded-xl border bg-white p-4 shadow-sm">
+          <div className="text-xs font-semibold uppercase text-slate-500">With Lacking Documents</div>
+          <div className="mt-1 text-2xl font-bold text-rose-600">
+            {isLoading ? 'Loading...' : summary.withLacking}
+          </div>
+        </div>
+        <div className="rounded-xl border bg-white p-4 shadow-sm">
+          <div className="text-xs font-semibold uppercase text-slate-500">Complete / No Lacking</div>
+          <div className="mt-1 text-2xl font-bold text-emerald-600">
+            {isLoading ? 'Loading...' : summary.complete}
+          </div>
+        </div>
+      </div>
+
+      {/* Filters */}
+      <div className="rounded-xl border bg-white p-4 shadow-sm">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
+          <select
+            value={cityFilter}
+            onChange={(e) => setCityFilter(e.target.value)}
+            className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+          >
+            <option value="ALL">All Cities / Municipalities</option>
+            {cities.map((c) => (
+              <option key={c} value={c}>{c}</option>
+            ))}
+          </select>
+
+          <select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+          >
+            <option value="ALL">All Statuses</option>
+            {statuses.map((s) => (
+              <option key={s} value={s}>{s}</option>
+            ))}
+          </select>
+
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search code, project, lacking docs..."
+            className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+          />
+
+          <label className="flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-700">
+            <input
+              type="checkbox"
+              checked={lackingOnly}
+              onChange={(e) => setLackingOnly(e.target.checked)}
+            />
+            Show Lacking Docs Only
+          </label>
+        </div>
+      </div>
+
+      {/* Table */}
+      <div className="rounded-xl border bg-white p-4 shadow-sm">
+        <div className="overflow-x-auto">
+          <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
+            <thead className="bg-slate-50 font-semibold uppercase text-slate-600">
+              <tr>
+                <th className="px-3 py-2">Project Code</th>
+                <th className="px-3 py-2">City/Municipality</th>
+                <th className="px-3 py-2">Project Name</th>
+                <th className="px-3 py-2">National Subsidy</th>
+                <th className="px-3 py-2">Status in Subaybayan</th>
+                <th className="px-3 py-2">Lacking Documents</th>
+                <th className="px-3 py-2">Remarks</th>
+                <th className="px-3 py-2">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {isLoading ? (
+                <tr>
+                  <td colSpan={8} className="px-3 py-8 text-center text-blue-700">
+                    Fetching live tracker data from Google Sheet...
+                  </td>
+                </tr>
+              ) : filteredRows.length === 0 ? (
+                <tr>
+                  <td colSpan={8} className="px-3 py-6 text-center text-slate-500">
+                    No tracker entries found. Click &quot;+ Add Entry&quot; or adjust filters.
+                  </td>
+                </tr>
+              ) : (
+                filteredRows.map((row, idx) => (
+                  <tr key={row._rowNumber || idx} className="hover:bg-slate-50">
+                    <td className="px-3 py-2 font-medium">{getVal(row, 'project code')}</td>
+                    <td className="px-3 py-2">{getVal(row, 'city/municipality')}</td>
+                    <td className="px-3 py-2">{getVal(row, 'project name')}</td>
+                    <td className="px-3 py-2">{getVal(row, 'national subsidy')}</td>
+                    <td className="px-3 py-2">{getVal(row, 'status in subaybayan')}</td>
+                    <td className="px-3 py-2 whitespace-pre-line text-rose-700">
+                      {getVal(row, 'lacking documents') || '—'}
+                    </td>
+                    <td className="px-3 py-2">{getVal(row, 'remarks') || '—'}</td>
+                    <td className="px-3 py-2 whitespace-nowrap space-x-2">
+                      <button
+                        type="button"
+                        onClick={() => openEditModal(row)}
+                        className="text-blue-600 font-medium hover:underline"
+                      >
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => openLetterModal([row], 'FALGU_STANDARD')}
+                        className="text-emerald-700 font-medium hover:underline"
+                      >
+                        Letter
+                      </button>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* Add / Edit Entry Modal */}
+      {isModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-xl bg-white p-6 shadow-xl">
+            <h3 className="text-lg font-bold text-slate-900">
+              {editingRowNumber ? `Edit Entry (Sheet Row #${editingRowNumber})` : 'Add New Tracker Entry'}
+            </h3>
+            <form onSubmit={handleSaveEntry} className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {headers.map((header) => (
+                <div key={header} className={header.toLowerCase().includes('lacking') || header.toLowerCase().includes('name') || header.toLowerCase().includes('remarks') ? 'sm:col-span-2' : ''}>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">{header}</label>
+                  {header.toLowerCase().includes('lacking') || header.toLowerCase().includes('remarks') ? (
+                    <textarea
+                      rows={3}
+                      value={formData[header] || ''}
+                      onChange={(e) => setFormData((prev) => ({ ...prev, [header]: e.target.value }))}
+                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    />
+                  ) : (
+                    <input
+                      type="text"
+                      value={formData[header] || ''}
+                      onChange={(e) => setFormData((prev) => ({ ...prev, [header]: e.target.value }))}
+                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    />
+                  )}
+                </div>
+              ))}
+              <div className="mt-4 flex justify-end gap-2 sm:col-span-2">
+                <button
+                  type="button"
+                  onClick={() => setIsModalOpen(false)}
+                  className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSaving}
+                  className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+                >
+                  {isSaving ? 'Saving to Sheet...' : 'Save to Google Sheet'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Reminder Letter Generator Modal */}
+      {isLetterOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-xl bg-white p-6 shadow-xl">
+            <div className="flex items-center justify-between">
+              <h3 className="text-lg font-bold text-slate-900">Reminder Letter Generator</h3>
+              <button
+                type="button"
+                onClick={() => setIsLetterOpen(false)}
+                className="text-sm font-medium text-slate-500 hover:text-slate-800"
+              >
+                Close
+              </button>
+            </div>
+
+            <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">Template (Per Program)</label>
+                <select
+                  value={letterTemplate}
+                  onChange={(e) => setLetterTemplate(e.target.value as LetterTemplateType)}
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                >
+                  <option value="FALGU_STANDARD">LGSF-FALGU Standard / Multiple Projects</option>
+                  <option value="FALGU_FINDINGS">LGSF-FALGU Follow-up (Findings)</option>
+                  <option value="GEF_BARANGAY">LGSF-GEF (Barangay Level)</option>
+                  <option value="MULTI_PROGRAM">Multi-Program Compliance (MLGU)</option>
+                </select>
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">Recipient Name</label>
+                <input
+                  value={letterMeta.recipientName}
+                  onChange={(e) => setLetterMeta((p) => ({ ...p, recipientName: e.target.value }))}
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">Submission Deadline</label>
+                <input
+                  value={letterMeta.deadline}
+                  onChange={(e) => setLetterMeta((p) => ({ ...p, deadline: e.target.value }))}
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">Assigned Engineer</label>
+                <input
+                  value={letterMeta.engineerName}
+                  onChange={(e) => setLetterMeta((p) => ({ ...p, engineerName: e.target.value }))}
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">Engineer Contact</label>
+                <input
+                  value={letterMeta.engineerContact}
+                  onChange={(e) => setLetterMeta((p) => ({ ...p, engineerContact: e.target.value }))}
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">Signatory</label>
+                <input
+                  value={letterMeta.signatoryName}
+                  onChange={(e) => setLetterMeta((p) => ({ ...p, signatoryName: e.target.value }))}
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                />
+              </div>
+            </div>
+
+            <div className="mt-4">
+              <label className="mb-1 block text-xs font-semibold text-slate-700">Generated Letter Preview</label>
+              <textarea
+                readOnly
+                rows={16}
+                value={generatedLetterText}
+                className="w-full rounded-lg border border-slate-300 bg-slate-50 p-4 font-mono text-xs text-slate-800"
+              />
+            </div>
+
+            <div className="mt-4 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={handleCopyLetter}
+                className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+              >
+                Copy Letter
+              </button>
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+              >
+                Print / Save PDF
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
