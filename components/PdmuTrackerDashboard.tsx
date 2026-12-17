@@ -8,6 +8,11 @@ export type TrackerRow = Record<string, string | number> & {
 
 type LetterTemplateType = 'FALGU_STANDARD' | 'FALGU_FINDINGS' | 'GEF_BARANGAY' | 'MULTI_PROGRAM';
 
+interface PdmuTrackerDashboardProps {
+  assignedProvince?: string;
+  focalUsername?: string;
+}
+
 const EXPECTED_HEADERS = [
   'PROJECT CODE',
   'City/Municipality',
@@ -26,8 +31,9 @@ const EXPECTED_HEADERS = [
 
 function getVal(row: TrackerRow, keyMatch: string): string {
   const target = keyMatch.toLowerCase().trim();
-  const foundKey = Object.keys(row).find((k) => k.toLowerCase().replace(/\s+/g, ' ').trim() === target)
-    || Object.keys(row).find((k) => k.toLowerCase().includes(target));
+  const foundKey =
+    Object.keys(row).find((k) => k.toLowerCase().replace(/\s+/g, ' ').trim() === target) ||
+    Object.keys(row).find((k) => k.toLowerCase().includes(target));
   return foundKey ? String(row[foundKey] ?? '').trim() : '';
 }
 
@@ -38,7 +44,15 @@ function formatPeso(raw: string): string {
   return `Php ${num.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
-export default function PdmuTrackerDashboard() {
+function hasLackingDocs(row: TrackerRow): boolean {
+  const l = getVal(row, 'lacking documents').toLowerCase();
+  return Boolean(l && l !== 'none' && l !== '-' && l !== 'n/a' && l !== 'complete');
+}
+
+export default function PdmuTrackerDashboard({
+  assignedProvince,
+  focalUsername,
+}: PdmuTrackerDashboardProps) {
   const [headers, setHeaders] = useState<string[]>(EXPECTED_HEADERS);
   const [rows, setRows] = useState<TrackerRow[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
@@ -67,11 +81,12 @@ export default function PdmuTrackerDashboard() {
     recipientName: 'HON. [MAYOR / PUNONG BARANGAY NAME]',
     recipientTitle: 'Municipal / City Mayor',
     lguName: '',
-    province: 'Province of Surigao del Norte',
+    province: assignedProvince ? `Province of ${assignedProvince}` : 'Province of Surigao del Norte',
     thruLine: 'MLGOO / CLGOO [NAME]',
     thruOffice: 'DILG - [City/Municipality]',
     attnLine: 'Municipal Engineering Office\nMunicipal Planning and Development Office',
-    programName: 'FY 2024 Local Government Support Fund - Financial Assistance to Local Government Unit (LGSF-FALGU)',
+    programName:
+      'FY 2024 Local Government Support Fund - Financial Assistance to Local Government Unit (LGSF-FALGU)',
     deadline: 'January 31, 2027',
     engineerName: 'Engr. [Assigned Engineer Name]',
     engineerContact: '09XX-XXX-XXXX',
@@ -80,6 +95,15 @@ export default function PdmuTrackerDashboard() {
     signatoryTitle: 'Provincial Director',
     letterOfFindingsDate: '[Date]',
   });
+
+  useEffect(() => {
+    if (assignedProvince) {
+      setLetterMeta((prev) => ({
+        ...prev,
+        province: `Province of ${assignedProvince}`,
+      }));
+    }
+  }, [assignedProvince]);
 
   async function fetchTracker(silent = false) {
     if (!silent) setIsLoading(true);
@@ -108,7 +132,7 @@ export default function PdmuTrackerDashboard() {
     fetchTracker(false);
     const interval = setInterval(() => {
       fetchTracker(true);
-    }, 30000); // Auto-sync every 30s
+    }, 30000);
     return () => clearInterval(interval);
   }, []);
 
@@ -126,16 +150,15 @@ export default function PdmuTrackerDashboard() {
     return rows.filter((r) => {
       const city = getVal(r, 'city/municipality');
       const status = getVal(r, 'status in subaybayan');
-      const lacking = getVal(r, 'lacking documents');
       if (cityFilter !== 'ALL' && city !== cityFilter) return false;
       if (statusFilter !== 'ALL' && status !== statusFilter) return false;
-      if (lackingOnly && (!lacking || lacking.toLowerCase() === 'none' || lacking === '-')) return false;
+      if (lackingOnly && !hasLackingDocs(r)) return false;
       if (!q) return true;
       return (
         getVal(r, 'project code').toLowerCase().includes(q) ||
         getVal(r, 'project name').toLowerCase().includes(q) ||
         city.toLowerCase().includes(q) ||
-        lacking.toLowerCase().includes(q) ||
+        getVal(r, 'lacking documents').toLowerCase().includes(q) ||
         getVal(r, 'remarks').toLowerCase().includes(q)
       );
     });
@@ -143,16 +166,17 @@ export default function PdmuTrackerDashboard() {
 
   const summary = useMemo(() => {
     const total = filteredRows.length;
-    const withLacking = filteredRows.filter((r) => {
-      const l = getVal(r, 'lacking documents').toLowerCase();
-      return l && l !== 'none' && l !== '-' && l !== 'complete';
-    }).length;
+    const withLacking = filteredRows.filter((r) => hasLackingDocs(r)).length;
     return { total, withLacking, complete: Math.max(0, total - withLacking) };
   }, [filteredRows]);
 
   function openAddModal() {
     const empty: Record<string, string> = {};
     headers.forEach((h) => (empty[h] = ''));
+    if (cityFilter !== 'ALL') {
+      const cityHeader = headers.find((h) => h.toLowerCase().includes('city'));
+      if (cityHeader) empty[cityHeader] = cityFilter;
+    }
     setFormData(empty);
     setEditingRowNumber(null);
     setIsModalOpen(true);
@@ -208,7 +232,7 @@ export default function PdmuTrackerDashboard() {
     setLetterTemplate(template);
     setLetterMeta((prev) => ({
       ...prev,
-      lguName: firstCity || prev.lguName,
+      lguName: firstCity ? `Municipality of ${firstCity.replace(/^Municipality of\s+/i, '')}` : prev.lguName,
       thruOffice: firstCity ? `DILG - ${firstCity}` : prev.thruOffice,
       recipientTitle: template === 'GEF_BARANGAY' ? 'Punong Barangay' : 'Municipal / City Mayor',
       programName:
@@ -216,21 +240,65 @@ export default function PdmuTrackerDashboard() {
           ? 'FY 2023 Local Government Support Fund - Growth Equity Fund'
           : template === 'FALGU_FINDINGS'
           ? 'LGSF-FALGU FY 2023'
+          : template === 'MULTI_PROGRAM'
+          ? 'Various Programs Monitored by the Department'
           : 'FY 2024 Local Government Support Fund - Financial Assistance to Local Government Unit (LGSF-FALGU)',
     }));
     setIsLetterOpen(true);
   }
 
   const generatedLetterText = useMemo(() => {
+    const lastWord = letterMeta.recipientName.replace(/^HON\.\s*/i, '').trim().split(/\s+/).slice(-1)[0] || '';
     const salutation =
-      letterTemplate === 'GEF_BARANGAY'
-        ? `Dear PB ${letterMeta.recipientName.replace(/^HON\.\s*/i, '').split(' ').slice(-1)[0] || ''}:`
-        : `Dear Mayor ${letterMeta.recipientName.replace(/^HON\.\s*/i, '').split(' ').slice(-1)[0] || ''}:`;
+      letterTemplate === 'GEF_BARANGAY' ? `Dear PB ${lastWord}:` : `Dear Mayor ${lastWord}:`;
+
+    if (letterTemplate === 'MULTI_PROGRAM') {
+      const programBlocks = letterRows
+        .map((r, idx) => {
+          const prog = getVal(r, 'project name') || `Program / Project #${idx + 1}`;
+          const status = getVal(r, 'status in subaybayan') || 'Pending Review';
+          const lacking = getVal(r, 'lacking documents') || 'None';
+          const remarks = getVal(r, 'remarks') || 'For compliance and regular updating.';
+          return [
+            `${idx + 1}. Program / Item: ${prog}`,
+            `   Status / Rating: ${status}`,
+            `   Pending Requirements / Areas for Attention: ${lacking}`,
+            `   Remarks: ${remarks}`,
+          ].join('\n');
+        })
+        .join('\n\n');
+
+      return `${letterMeta.date}
+
+${letterMeta.recipientName}
+${letterMeta.recipientTitle}
+${letterMeta.lguName}
+${letterMeta.province}
+
+${salutation}
+
+This pertains to the various programs implemented by your LGU and monitored by the Department.
+
+As part of our continuing monitoring and assessment, we have reviewed your LGU's current compliance status and identified areas requiring timely attention as of ${letterMeta.date}:
+
+${programBlocks}
+
+In view of the foregoing, we respectfully request your assistance in facilitating the completion and submission of the outstanding requirements on or before ${letterMeta.deadline}, as well as ensuring regular updating of relevant program records.
+
+Should your concerned personnel need technical guidance or clarification, they may coordinate with ${letterMeta.engineerName} (${letterMeta.engineerContact} / ${letterMeta.engineerEmail}).
+
+Thank you.
+
+Very truly yours,
+
+${letterMeta.signatoryName}
+${letterMeta.signatoryTitle}`;
+    }
 
     if (letterTemplate === 'FALGU_FINDINGS') {
       const details = letterRows
-        .map((r) => {
-          return [
+        .map((r) =>
+          [
             `Project Title: ${getVal(r, 'project name')}`,
             `Allocation: ${formatPeso(getVal(r, 'national subsidy'))}`,
             `Contract Cost: ${formatPeso(getVal(r, 'contract amount'))}`,
@@ -238,8 +306,8 @@ export default function PdmuTrackerDashboard() {
             `Status (Actual): ${getVal(r, 'status in subaybayan')}`,
             `FINDINGS / LACKING DOCUMENTS:\n${getVal(r, 'lacking documents') || '-'}`,
             `REMARKS / RECOMMENDATIONS:\n${getVal(r, 'remarks') || '-'}`,
-          ].join('\n');
-        })
+          ].join('\n')
+        )
         .join('\n\n----------------------------------------\n\n');
 
       return `${letterMeta.date}
@@ -329,9 +397,21 @@ ${letterMeta.signatoryTitle}`;
       <div className="rounded-xl border bg-white p-6 shadow-sm">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <span className="inline-block rounded-full bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700">
-              PDMU MONITORING &amp; FOLLOW-UP TRACKER
-            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-block rounded-full bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700">
+                PDMU MONITORING &amp; FOLLOW-UP TRACKER
+              </span>
+              {assignedProvince && (
+                <span className="inline-block rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700">
+                  Focal Province: {assignedProvince}
+                </span>
+              )}
+              {focalUsername && (
+                <span className="inline-block rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-700">
+                  User: {focalUsername}
+                </span>
+              )}
+            </div>
             <h2 className="mt-2 text-lg font-bold text-slate-900">
               Two-Way Google Sheet Sync &amp; Reminder Letter Generator
             </h2>
@@ -413,7 +493,9 @@ ${letterMeta.signatoryTitle}`;
           >
             <option value="ALL">All Cities / Municipalities</option>
             {cities.map((c) => (
-              <option key={c} value={c}>{c}</option>
+              <option key={c} value={c}>
+                {c}
+              </option>
             ))}
           </select>
 
@@ -424,7 +506,9 @@ ${letterMeta.signatoryTitle}`;
           >
             <option value="ALL">All Statuses</option>
             {statuses.map((s) => (
-              <option key={s} value={s}>{s}</option>
+              <option key={s} value={s}>
+                {s}
+              </option>
             ))}
           </select>
 
@@ -484,22 +568,22 @@ ${letterMeta.signatoryTitle}`;
                     <td className="px-3 py-2">{getVal(row, 'project name')}</td>
                     <td className="px-3 py-2">{getVal(row, 'national subsidy')}</td>
                     <td className="px-3 py-2">{getVal(row, 'status in subaybayan')}</td>
-                    <td className="px-3 py-2 whitespace-pre-line text-rose-700">
+                    <td className="whitespace-pre-line px-3 py-2 text-rose-700">
                       {getVal(row, 'lacking documents') || '—'}
                     </td>
                     <td className="px-3 py-2">{getVal(row, 'remarks') || '—'}</td>
-                    <td className="px-3 py-2 whitespace-nowrap space-x-2">
+                    <td className="space-x-2 whitespace-nowrap px-3 py-2">
                       <button
                         type="button"
                         onClick={() => openEditModal(row)}
-                        className="text-blue-600 font-medium hover:underline"
+                        className="font-medium text-blue-600 hover:underline"
                       >
                         Edit
                       </button>
                       <button
                         type="button"
                         onClick={() => openLetterModal([row], 'FALGU_STANDARD')}
-                        className="text-emerald-700 font-medium hover:underline"
+                        className="font-medium text-emerald-700 hover:underline"
                       >
                         Letter
                       </button>
@@ -521,9 +605,19 @@ ${letterMeta.signatoryTitle}`;
             </h3>
             <form onSubmit={handleSaveEntry} className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
               {headers.map((header) => (
-                <div key={header} className={header.toLowerCase().includes('lacking') || header.toLowerCase().includes('name') || header.toLowerCase().includes('remarks') ? 'sm:col-span-2' : ''}>
+                <div
+                  key={header}
+                  className={
+                    header.toLowerCase().includes('lacking') ||
+                    header.toLowerCase().includes('name') ||
+                    header.toLowerCase().includes('remarks')
+                      ? 'sm:col-span-2'
+                      : ''
+                  }
+                >
                   <label className="mb-1 block text-xs font-semibold text-slate-700">{header}</label>
-                  {header.toLowerCase().includes('lacking') || header.toLowerCase().includes('remarks') ? (
+                  {header.toLowerCase().includes('lacking') ||
+                  header.toLowerCase().includes('remarks') ? (
                     <textarea
                       rows={3}
                       value={formData[header] || ''}
@@ -578,7 +672,9 @@ ${letterMeta.signatoryTitle}`;
 
             <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">Template (Per Program)</label>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  Template (Per Program)
+                </label>
                 <select
                   value={letterTemplate}
                   onChange={(e) => setLetterTemplate(e.target.value as LetterTemplateType)}
@@ -599,7 +695,9 @@ ${letterMeta.signatoryTitle}`;
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">Submission Deadline</label>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  Submission Deadline
+                </label>
                 <input
                   value={letterMeta.deadline}
                   onChange={(e) => setLetterMeta((p) => ({ ...p, deadline: e.target.value }))}
@@ -607,7 +705,9 @@ ${letterMeta.signatoryTitle}`;
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">Assigned Engineer</label>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  Assigned Engineer
+                </label>
                 <input
                   value={letterMeta.engineerName}
                   onChange={(e) => setLetterMeta((p) => ({ ...p, engineerName: e.target.value }))}
@@ -615,7 +715,9 @@ ${letterMeta.signatoryTitle}`;
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">Engineer Contact</label>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  Engineer Contact
+                </label>
                 <input
                   value={letterMeta.engineerContact}
                   onChange={(e) => setLetterMeta((p) => ({ ...p, engineerContact: e.target.value }))}
@@ -633,7 +735,9 @@ ${letterMeta.signatoryTitle}`;
             </div>
 
             <div className="mt-4">
-              <label className="mb-1 block text-xs font-semibold text-slate-700">Generated Letter Preview</label>
+              <label className="mb-1 block text-xs font-semibold text-slate-700">
+                Generated Letter Preview
+              </label>
               <textarea
                 readOnly
                 rows={16}
