@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 
-export type TrackerRow = Record<string, string | number> & {
+export type TrackerRow = Record<string, string | number | unknown> & {
   _rowNumber?: number;
 };
 
@@ -32,19 +32,32 @@ const EXPECTED_HEADERS = [
 function normalizeKey(str: string): string {
   return str
     .toLowerCase()
-    .replace(/[_/]+/g, ' ')
-    .replace(/\s+/g, ' ')
+    .replace(/[^a-z0-9]+/g, ' ')
     .trim();
 }
 
 const KEY_ALIASES: Record<string, string[]> = {
-  'project code': ['project code', 'project code/id', 'project id', 'code', 'id'],
+  'project code': [
+    'project code',
+    'project code id',
+    'project id',
+    'code',
+    'id',
+    'projectcode',
+    'project_code',
+    'col 0',
+    'col0',
+  ],
   'city/municipality': [
+    'city municipality',
     'city/municipality',
     'municipality',
     'city',
     'lgu',
-    'municipality/city',
+    'citymunicipality',
+    'city_municipality',
+    'col 1',
+    'col1',
   ],
   'project name': [
     'project name',
@@ -52,6 +65,10 @@ const KEY_ALIASES: Record<string, string[]> = {
     'title',
     'name of project',
     'project',
+    'projectname',
+    'project_name',
+    'col 2',
+    'col2',
   ],
   'national subsidy': [
     'national subsidy',
@@ -59,12 +76,18 @@ const KEY_ALIASES: Record<string, string[]> = {
     'subsidy',
     'amount',
     'fund allocation',
+    'nationalsubsidy',
+    'national_subsidy',
+    'col 3',
+    'col3',
   ],
   'contract amount': [
     'contract amount',
     'contract cost',
     'obligation',
-    'contract amount/obligation',
+    'contract amount obligation',
+    'contractamount',
+    'contract_amount',
   ],
   disbursements: [
     'disbursements',
@@ -78,6 +101,8 @@ const KEY_ALIASES: Record<string, string[]> = {
     'project status',
     'implementation status',
     'subaybayan status',
+    'statusinsubaybayan',
+    'status_in_subaybayan',
   ],
   'lacking documents': [
     'lacking documents in subaybayan portal',
@@ -86,33 +111,61 @@ const KEY_ALIASES: Record<string, string[]> = {
     'lacking',
     'findings',
     'pending requirements',
+    'lackingdocuments',
+    'lacking_documents',
   ],
   remarks: ['remarks', 'remark', 'notes', 'recommendation', 'recommendations'],
 };
 
-function getVal(row: TrackerRow, keyMatch: string): string {
+function getVal(row: TrackerRow, keyMatch: string, headersList?: string[]): string {
   const targetNorm = normalizeKey(keyMatch);
   const candidates = KEY_ALIASES[targetNorm] || [keyMatch];
-  const rowEntries = Object.keys(row).map((origKey) => ({
-    origKey,
-    norm: normalizeKey(origKey),
-  }));
+  const entries = Object.entries(row).filter(([k]) => !k.startsWith('_'));
 
   for (const cand of candidates) {
     const cNorm = normalizeKey(cand);
-    const exact = rowEntries.find((e) => e.norm === cNorm);
-    if (exact && String(row[exact.origKey] ?? '').trim() !== '') {
-      return String(row[exact.origKey]).trim();
+    const exact = entries.find(([k]) => normalizeKey(k) === cNorm);
+    if (exact && exact[1] !== undefined && exact[1] !== null && String(exact[1]).trim() !== '') {
+      return String(exact[1]).trim();
     }
   }
 
   for (const cand of candidates) {
     const cNorm = normalizeKey(cand);
-    const partial = rowEntries.find(
-      (e) => e.norm.includes(cNorm) || cNorm.includes(e.norm)
-    );
-    if (partial && String(row[partial.origKey] ?? '').trim() !== '') {
-      return String(row[partial.origKey]).trim();
+    if (!cNorm) continue;
+    const partial = entries.find(([k]) => {
+      const kNorm = normalizeKey(k);
+      return kNorm.includes(cNorm) || cNorm.includes(kNorm);
+    });
+    if (partial && partial[1] !== undefined && partial[1] !== null && String(partial[1]).trim() !== '') {
+      return String(partial[1]).trim();
+    }
+  }
+
+  // Fallback kon naka-match ang header index sa headersList
+  if (Array.isArray(headersList) && headersList.length > 0) {
+    const matchedHeaderIdx = headersList.findIndex((h) => {
+      const hNorm = normalizeKey(h);
+      return candidates.some((c) => {
+        const cNorm = normalizeKey(c);
+        return hNorm === cNorm || hNorm.includes(cNorm) || cNorm.includes(hNorm);
+      });
+    });
+
+    if (matchedHeaderIdx >= 0) {
+      const byHeaderName = row[headersList[matchedHeaderIdx]];
+      if (byHeaderName !== undefined && byHeaderName !== null && String(byHeaderName).trim() !== '') {
+        return String(byHeaderName).trim();
+      }
+      const positionalEntry = entries[matchedHeaderIdx];
+      if (
+        positionalEntry &&
+        positionalEntry[1] !== undefined &&
+        positionalEntry[1] !== null &&
+        String(positionalEntry[1]).trim() !== ''
+      ) {
+        return String(positionalEntry[1]).trim();
+      }
     }
   }
 
@@ -129,8 +182,8 @@ function formatPeso(raw: string): string {
   })}`;
 }
 
-function hasLackingDocs(row: TrackerRow): boolean {
-  const l = getVal(row, 'lacking documents').toLowerCase();
+function hasLackingDocs(row: TrackerRow, headersList?: string[]): boolean {
+  const l = getVal(row, 'lacking documents', headersList).toLowerCase();
   return Boolean(l && l !== 'none' && l !== '-' && l !== '—' && l !== 'n/a' && l !== 'complete');
 }
 
@@ -204,7 +257,7 @@ export default function PdmuTrackerDashboard({
         throw new Error(data.error || `Failed to fetch (${res.status})`);
       }
       if (Array.isArray(data.headers) && data.headers.length > 0) {
-        setHeaders(data.headers);
+        setHeaders(data.headers.map((h: unknown) => String(h ?? '').trim()));
       }
       setRows(Array.isArray(data.rows) ? data.rows : []);
       setLastSyncedAt(
@@ -232,43 +285,43 @@ export default function PdmuTrackerDashboard({
   const cities = useMemo(
     () =>
       Array.from(
-        new Set(rows.map((r) => getVal(r, 'city/municipality')).filter(Boolean))
+        new Set(rows.map((r) => getVal(r, 'city/municipality', headers)).filter(Boolean))
       ).sort(),
-    [rows]
+    [rows, headers]
   );
 
   const statuses = useMemo(
     () =>
       Array.from(
-        new Set(rows.map((r) => getVal(r, 'status in subaybayan')).filter(Boolean))
+        new Set(rows.map((r) => getVal(r, 'status in subaybayan', headers)).filter(Boolean))
       ).sort(),
-    [rows]
+    [rows, headers]
   );
 
   const filteredRows = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return rows.filter((r) => {
-      const city = getVal(r, 'city/municipality');
-      const status = getVal(r, 'status in subaybayan');
+      const city = getVal(r, 'city/municipality', headers);
+      const status = getVal(r, 'status in subaybayan', headers);
       if (cityFilter !== 'ALL' && city !== cityFilter) return false;
       if (statusFilter !== 'ALL' && status !== statusFilter) return false;
-      if (lackingOnly && !hasLackingDocs(r)) return false;
+      if (lackingOnly && !hasLackingDocs(r, headers)) return false;
       if (!q) return true;
       return (
-        getVal(r, 'project code').toLowerCase().includes(q) ||
-        getVal(r, 'project name').toLowerCase().includes(q) ||
+        getVal(r, 'project code', headers).toLowerCase().includes(q) ||
+        getVal(r, 'project name', headers).toLowerCase().includes(q) ||
         city.toLowerCase().includes(q) ||
-        getVal(r, 'lacking documents').toLowerCase().includes(q) ||
-        getVal(r, 'remarks').toLowerCase().includes(q)
+        getVal(r, 'lacking documents', headers).toLowerCase().includes(q) ||
+        getVal(r, 'remarks', headers).toLowerCase().includes(q)
       );
     });
-  }, [rows, cityFilter, statusFilter, lackingOnly, searchQuery]);
+  }, [rows, headers, cityFilter, statusFilter, lackingOnly, searchQuery]);
 
   const summary = useMemo(() => {
     const total = filteredRows.length;
-    const withLacking = filteredRows.filter((r) => hasLackingDocs(r)).length;
+    const withLacking = filteredRows.filter((r) => hasLackingDocs(r, headers)).length;
     return { total, withLacking, complete: Math.max(0, total - withLacking) };
-  }, [filteredRows]);
+  }, [filteredRows, headers]);
 
   function openAddModal() {
     const empty: Record<string, string> = {};
@@ -285,7 +338,7 @@ export default function PdmuTrackerDashboard({
   function openEditModal(row: TrackerRow) {
     const draft: Record<string, string> = {};
     headers.forEach((h) => {
-      draft[h] = row[h] !== undefined ? String(row[h]) : '';
+      draft[h] = row[h] !== undefined && row[h] !== null ? String(row[h]) : '';
     });
     setFormData(draft);
     setEditingRowNumber(Number(row._rowNumber || 0));
@@ -327,7 +380,7 @@ export default function PdmuTrackerDashboard({
   }
 
   function openLetterModal(targetRows: TrackerRow[], template: LetterTemplateType) {
-    const firstCity = targetRows[0] ? getVal(targetRows[0], 'city/municipality') : '';
+    const firstCity = targetRows[0] ? getVal(targetRows[0], 'city/municipality', headers) : '';
     setLetterRows(targetRows);
     setLetterTemplate(template);
     setLetterMeta((prev) => ({
@@ -363,10 +416,10 @@ export default function PdmuTrackerDashboard({
     if (letterTemplate === 'MULTI_PROGRAM') {
       const programBlocks = letterRows
         .map((r, idx) => {
-          const prog = getVal(r, 'project name') || `Program / Project #${idx + 1}`;
-          const status = getVal(r, 'status in subaybayan') || 'Pending Review';
-          const lacking = getVal(r, 'lacking documents') || 'None';
-          const remarks = getVal(r, 'remarks') || 'For compliance and regular updating.';
+          const prog = getVal(r, 'project name', headers) || `Program / Project #${idx + 1}`;
+          const status = getVal(r, 'status in subaybayan', headers) || 'Pending Review';
+          const lacking = getVal(r, 'lacking documents', headers) || 'None';
+          const remarks = getVal(r, 'remarks', headers) || 'For compliance and regular updating.';
           return [
             `${idx + 1}. Program / Item: ${prog}`,
             `   Status / Rating: ${status}`,
@@ -407,13 +460,13 @@ ${letterMeta.signatoryTitle}`;
       const details = letterRows
         .map((r) =>
           [
-            `Project Title: ${getVal(r, 'project name')}`,
-            `Allocation: ${formatPeso(getVal(r, 'national subsidy'))}`,
-            `Contract Cost: ${formatPeso(getVal(r, 'contract amount'))}`,
-            `Disbursement: ${formatPeso(getVal(r, 'disbursements'))}`,
-            `Status (Actual): ${getVal(r, 'status in subaybayan')}`,
-            `FINDINGS / LACKING DOCUMENTS:\n${getVal(r, 'lacking documents') || '-'}`,
-            `REMARKS / RECOMMENDATIONS:\n${getVal(r, 'remarks') || '-'}`,
+            `Project Title: ${getVal(r, 'project name', headers)}`,
+            `Allocation: ${formatPeso(getVal(r, 'national subsidy', headers))}`,
+            `Contract Cost: ${formatPeso(getVal(r, 'contract amount', headers))}`,
+            `Disbursement: ${formatPeso(getVal(r, 'disbursements', headers))}`,
+            `Status (Actual): ${getVal(r, 'status in subaybayan', headers)}`,
+            `FINDINGS / LACKING DOCUMENTS:\n${getVal(r, 'lacking documents', headers) || '-'}`,
+            `REMARKS / RECOMMENDATIONS:\n${getVal(r, 'remarks', headers) || '-'}`,
           ].join('\n')
         )
         .join('\n\n----------------------------------------\n\n');
@@ -452,10 +505,10 @@ ${letterMeta.signatoryTitle}`;
 
     const projectLines = letterRows
       .map((r, i) => {
-        const title = getVal(r, 'project name') || 'N/A';
-        const alloc = formatPeso(getVal(r, 'national subsidy'));
-        const status = getVal(r, 'status in subaybayan') || 'N/A';
-        const lacking = getVal(r, 'lacking documents') || 'None specified';
+        const title = getVal(r, 'project name', headers) || 'N/A';
+        const alloc = formatPeso(getVal(r, 'national subsidy', headers));
+        const status = getVal(r, 'status in subaybayan', headers) || 'N/A';
+        const lacking = getVal(r, 'lacking documents', headers) || 'None specified';
         return `${i + 1}. Project Title: ${title}\n   Allocation: ${alloc}\n   Project Status: ${status}\n   Lacking Documentary Requirements:\n   ${lacking}`;
       })
       .join('\n\n');
@@ -492,7 +545,7 @@ Truly yours,
 
 ${letterMeta.signatoryName}
 ${letterMeta.signatoryTitle}`;
-  }, [letterMeta, letterRows, letterTemplate]);
+  }, [letterMeta, letterRows, letterTemplate, headers]);
 
   function handleCopyLetter() {
     navigator.clipboard.writeText(generatedLetterText);
@@ -676,20 +729,20 @@ ${letterMeta.signatoryTitle}`;
                 filteredRows.map((row, idx) => (
                   <tr key={row._rowNumber || idx} className="hover:bg-amber-50/40">
                     <td className="px-3 py-2 font-medium text-[#061534]">
-                      {getVal(row, 'project code') || '—'}
+                      {getVal(row, 'project code', headers) || '—'}
                     </td>
-                    <td className="px-3 py-2">{getVal(row, 'city/municipality') || '—'}</td>
+                    <td className="px-3 py-2">{getVal(row, 'city/municipality', headers) || '—'}</td>
                     <td className="px-3 py-2 font-medium text-slate-900">
-                      {getVal(row, 'project name') || '—'}
+                      {getVal(row, 'project name', headers) || '—'}
                     </td>
-                    <td className="px-3 py-2">{getVal(row, 'national subsidy') || '—'}</td>
+                    <td className="px-3 py-2">{getVal(row, 'national subsidy', headers) || '—'}</td>
                     <td className="px-3 py-2">
-                      {getVal(row, 'status in subaybayan') || '—'}
+                      {getVal(row, 'status in subaybayan', headers) || '—'}
                     </td>
                     <td className="whitespace-pre-line px-3 py-2 text-rose-700">
-                      {getVal(row, 'lacking documents') || '—'}
+                      {getVal(row, 'lacking documents', headers) || '—'}
                     </td>
-                    <td className="px-3 py-2">{getVal(row, 'remarks') || '—'}</td>
+                    <td className="px-3 py-2">{getVal(row, 'remarks', headers) || '—'}</td>
                     <td className="space-x-2 whitespace-nowrap px-3 py-2">
                       <button
                         type="button"
