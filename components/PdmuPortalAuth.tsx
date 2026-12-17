@@ -23,6 +23,7 @@ export default function PdmuPortalAuth() {
   const [role, setRole] = useState<Role>('ADMIN');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [province, setProvince] = useState(PROVINCES[0]);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -103,7 +104,7 @@ export default function PdmuPortalAuth() {
         </span>
         <h2 className="mt-2 text-xl font-bold text-slate-900">Portal Login</h2>
         <p className="mt-1 text-xs text-slate-500">
-          Active mode:{' '}
+          Selected mode:{' '}
           <strong className="text-slate-800">
             {role === 'ADMIN' ? 'Admin Login' : 'User Login (PDMU Focal)'}
           </strong>
@@ -124,13 +125,22 @@ export default function PdmuPortalAuth() {
 
         <div>
           <label className="mb-1 block text-xs font-semibold text-slate-700">Password</label>
-          <input
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder="Enter password"
-            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-slate-900 focus:outline-none"
-          />
+          <div className="relative">
+            <input
+              type={showPassword ? 'text' : 'password'}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="Enter password"
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 pr-12 text-sm focus:border-slate-900 focus:outline-none"
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((prev) => !prev)}
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-500 hover:text-slate-800"
+            >
+              {showPassword ? 'Hide' : 'Show'}
+            </button>
+          </div>
         </div>
 
         {role === 'USER' && (
