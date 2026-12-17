@@ -448,16 +448,15 @@ export default function PdmuTrackerDashboard({
       thruOffice: firstCity ? `DILG - ${firstCity}` : prev.thruOffice,
       recipientTitle:
         template === 'GEF_BARANGAY' ? 'Punong Barangay' : 'Municipal / City Mayor',
-      programName:
-        activeProg
-          ? `${activeProg} — DILG Monitoring & Follow-Up`
-          : template === 'GEF_BARANGAY'
-          ? 'FY 2023 Local Government Support Fund - Growth Equity Fund'
-          : template === 'FALGU_FINDINGS'
-          ? 'LGSF-FALGU FY 2023'
-          : template === 'MULTI_PROGRAM'
-          ? 'Various Programs Monitored by the Department'
-          : 'FY 2024 Local Government Support Fund - Financial Assistance to Local Government Unit (LGSF-FALGU)',
+      programName: activeProg
+        ? `${activeProg} — DILG Monitoring & Follow-Up`
+        : template === 'GEF_BARANGAY'
+        ? 'FY 2023 Local Government Support Fund - Growth Equity Fund'
+        : template === 'FALGU_FINDINGS'
+        ? 'LGSF-FALGU FY 2023'
+        : template === 'MULTI_PROGRAM'
+        ? 'Various Programs Monitored by the Department'
+        : 'FY 2024 Local Government Support Fund - Financial Assistance to Local Government Unit (LGSF-FALGU)',
     }));
     setIsLetterOpen(true);
   }
@@ -681,7 +680,7 @@ ${letterMeta.signatoryTitle}`;
           </div>
         </div>
 
-        {/* Program / Sheet Tab Switcher */}
+        {/* Program / Sheet Tab Switcher + Dropdown */}
         <div className="mt-4 pt-4 border-t border-slate-200 flex flex-wrap items-center gap-2">
           <span className="text-xs font-bold uppercase tracking-wider text-slate-600 mr-1">
             Program Tabs:
@@ -711,6 +710,30 @@ ${letterMeta.signatoryTitle}`;
               {tab}
             </button>
           ))}
+
+          <div className="ml-auto flex items-center gap-2">
+            <label
+              htmlFor="program-sheet-dropdown"
+              className="text-xs font-bold uppercase tracking-wider text-slate-600"
+            >
+              Select Program:
+            </label>
+            <select
+              id="program-sheet-dropdown"
+              value={selectedProgram}
+              onChange={(e) => setSelectedProgram(e.target.value)}
+              className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-[#061534] focus:border-[#061534] focus:outline-none cursor-pointer"
+            >
+              <option value="ALL" className="text-slate-900 bg-white">
+                All Programs
+              </option>
+              {programTabs.map((tab) => (
+                <option key={tab} value={tab} className="text-slate-900 bg-white">
+                  {tab}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
 
         {statusMsg && (
@@ -906,6 +929,22 @@ ${letterMeta.signatoryTitle}`;
                 : `Add New Tracker Entry — ${editingSheetName}`}
             </h3>
             <form onSubmit={handleSaveEntry} className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="sm:col-span-2">
+                <label className="mb-1 block text-xs font-bold text-slate-800">
+                  Target Program / Sheet
+                </label>
+                <select
+                  value={editingSheetName}
+                  onChange={(e) => setEditingSheetName(e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-900"
+                >
+                  {programTabs.map((tab) => (
+                    <option key={tab} value={tab}>
+                      {tab}
+                    </option>
+                  ))}
+                </select>
+              </div>
               {headers.map((header) => (
                 <div
                   key={header}
