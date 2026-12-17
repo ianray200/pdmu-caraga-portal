@@ -172,12 +172,10 @@ export default function PdmuPortalAuth() {
 
     return (
       <div className="min-h-screen w-full max-w-none rounded-none border-0 bg-[#f4f6fb] flex">
-        {/* Desktop Sidebar */}
         <aside className="hidden md:block w-64 shrink-0 border-r border-[#061534]/20">
           {sidebarContent}
         </aside>
 
-        {/* Mobile Drawer */}
         {mobileNavOpen && (
           <div className="fixed inset-0 z-50 flex md:hidden">
             <div className="w-64 max-w-[80vw] h-full shadow-xl">{sidebarContent}</div>
@@ -190,7 +188,6 @@ export default function PdmuPortalAuth() {
           </div>
         )}
 
-        {/* Main Full-Width Workspace */}
         <div className="flex-1 min-w-0 flex flex-col">
           <header className="bg-white border-b border-slate-200 px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
@@ -240,117 +237,130 @@ export default function PdmuPortalAuth() {
   }
 
   return (
-    <div className="mx-auto my-8 w-full max-w-md rounded-2xl border border-slate-200 border-t-4 border-t-[#061534] bg-white p-6 shadow-md">
-      <div className="text-center">
-        <span className="inline-block rounded-full bg-[#061534] px-3 py-1 text-[11px] font-extrabold tracking-wide text-amber-300">
-          DILG CARAGA • PDMU WEBPORTAL
+    <div className="flex-1 w-full bg-[#f4f6fb] flex flex-col">
+      <div className="w-full bg-[#061534] text-white border-b-4 border-amber-500 px-4 sm:px-6 py-3 flex items-center justify-between">
+        <div className="text-xs sm:text-sm font-black tracking-wide">
+          DILG CARAGA • PDMU WEBPORTAL ACCESS
+        </div>
+        <span className="rounded-full bg-amber-500 px-2.5 py-0.5 text-[10px] font-black uppercase text-slate-950">
+          {role === 'ADMIN' ? 'ADMIN MODE' : 'FOCAL MODE'}
         </span>
-        <h2 className="mt-2.5 text-xl font-black text-[#061534]">Portal Login</h2>
-        <p className="mt-1 text-xs text-slate-500">
-          Selected mode:{' '}
-          <strong className="text-[#061534]">
-            {role === 'ADMIN' ? 'Admin Login' : 'User Login (PDMU Focal)'}
-          </strong>
-        </p>
       </div>
 
-      <form onSubmit={handleLogin} className="mt-5 space-y-3.5" autoComplete="off">
-        <div>
-          <label className="mb-1 block text-xs font-bold text-slate-700">Username</label>
-          <input
-            type="text"
-            value={username}
-            onChange={(e) => setUsername(e.target.value)}
-            placeholder={role === 'ADMIN' ? 'Enter admin username' : 'Enter PDMU focal username'}
-            className="w-full rounded-xl border border-slate-300 bg-slate-50 focus:bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-[#061534] focus:outline-none"
-          />
-        </div>
+      <div className="flex-1 flex items-center justify-center px-4 py-8">
+        <div className="w-full max-w-md rounded-2xl border border-slate-200 border-t-4 border-t-[#061534] bg-white p-6 shadow-md">
+          <div className="text-center">
+            <span className="inline-block rounded-full bg-[#061534] px-3 py-1 text-[11px] font-extrabold tracking-wide text-amber-300">
+              DILG CARAGA • PDMU WEBPORTAL
+            </span>
+            <h2 className="mt-2.5 text-xl font-black text-[#061534]">Portal Login</h2>
+            <p className="mt-1 text-xs text-slate-500">
+              Selected mode:{' '}
+              <strong className="text-[#061534]">
+                {role === 'ADMIN' ? 'Admin Login' : 'User Login (PDMU Focal)'}
+              </strong>
+            </p>
+          </div>
 
-        <div>
-          <label className="mb-1 block text-xs font-bold text-slate-700">Password</label>
-          <div className="relative">
-            <input
-              type={showPassword ? 'text' : 'password'}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="Enter password"
-              className="w-full rounded-xl border border-slate-300 bg-slate-50 focus:bg-white px-3.5 py-2 pr-12 text-sm text-slate-900 focus:border-[#061534] focus:outline-none"
-            />
+          <form onSubmit={handleLogin} className="mt-5 space-y-3.5" autoComplete="off">
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-700">Username</label>
+              <input
+                type="text"
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                placeholder={role === 'ADMIN' ? 'Enter admin username' : 'Enter PDMU focal username'}
+                className="w-full rounded-xl border border-slate-300 bg-slate-50 focus:bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-[#061534] focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-700">Password</label>
+              <div className="relative">
+                <input
+                  type={showPassword ? 'text' : 'password'}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Enter password"
+                  className="w-full rounded-xl border border-slate-300 bg-slate-50 focus:bg-white px-3.5 py-2 pr-12 text-sm text-slate-900 focus:border-[#061534] focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-500 hover:text-[#061534] cursor-pointer"
+                >
+                  {showPassword ? 'Hide' : 'Show'}
+                </button>
+              </div>
+            </div>
+
+            {role === 'USER' && (
+              <div>
+                <label className="mb-1 block text-xs font-bold text-slate-700">
+                  Assigned Province
+                </label>
+                <select
+                  value={province}
+                  onChange={(e) => setProvince(e.target.value)}
+                  className="w-full rounded-xl border border-slate-300 bg-slate-50 focus:bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-[#061534] focus:outline-none"
+                >
+                  {PROVINCES.map((prov) => (
+                    <option key={prov} value={prov}>
+                      {prov}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            {error && (
+              <div className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-semibold text-rose-700">
+                {error}
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full rounded-xl bg-[#061534] hover:bg-[#0d2558] px-4 py-2.5 text-xs font-extrabold uppercase tracking-wider text-white shadow-sm transition cursor-pointer disabled:opacity-50"
+            >
+              {loading ? 'Verifying...' : role === 'ADMIN' ? 'Admin Login' : 'User Login'}
+            </button>
+          </form>
+
+          {/* USER LOGIN directly below ADMIN */}
+          <div className="mt-4 space-y-2 border-t border-slate-200 pt-4">
             <button
               type="button"
-              onClick={() => setShowPassword((prev) => !prev)}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-500 hover:text-[#061534] cursor-pointer"
+              onClick={() => {
+                setRole('ADMIN');
+                setError('');
+              }}
+              className={`w-full rounded-xl border px-4 py-2 text-xs font-extrabold uppercase tracking-wider transition cursor-pointer ${
+                role === 'ADMIN'
+                  ? 'border-[#061534] bg-[#061534] text-amber-300'
+                  : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+              }`}
             >
-              {showPassword ? 'Hide' : 'Show'}
+              ADMIN
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setRole('USER');
+                setError('');
+              }}
+              className={`w-full rounded-xl border px-4 py-2 text-xs font-extrabold uppercase tracking-wider transition cursor-pointer ${
+                role === 'USER'
+                  ? 'border-amber-500 bg-amber-50 text-[#061534]'
+                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+              }`}
+            >
+              USER LOGIN
             </button>
           </div>
         </div>
-
-        {role === 'USER' && (
-          <div>
-            <label className="mb-1 block text-xs font-bold text-slate-700">
-              Assigned Province
-            </label>
-            <select
-              value={province}
-              onChange={(e) => setProvince(e.target.value)}
-              className="w-full rounded-xl border border-slate-300 bg-slate-50 focus:bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-[#061534] focus:outline-none"
-            >
-              {PROVINCES.map((prov) => (
-                <option key={prov} value={prov}>
-                  {prov}
-                </option>
-              ))}
-            </select>
-          </div>
-        )}
-
-        {error && (
-          <div className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-semibold text-rose-700">
-            {error}
-          </div>
-        )}
-
-        <button
-          type="submit"
-          disabled={loading}
-          className="w-full rounded-xl bg-[#061534] hover:bg-[#0d2558] px-4 py-2.5 text-xs font-extrabold uppercase tracking-wider text-white shadow-sm transition cursor-pointer disabled:opacity-50"
-        >
-          {loading ? 'Verifying...' : role === 'ADMIN' ? 'Admin Login' : 'User Login'}
-        </button>
-      </form>
-
-      {/* USER LOGIN directly below ADMIN */}
-      <div className="mt-4 space-y-2 border-t border-slate-200 pt-4">
-        <button
-          type="button"
-          onClick={() => {
-            setRole('ADMIN');
-            setError('');
-          }}
-          className={`w-full rounded-xl border px-4 py-2 text-xs font-extrabold uppercase tracking-wider transition cursor-pointer ${
-            role === 'ADMIN'
-              ? 'border-[#061534] bg-[#061534] text-amber-300'
-              : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
-          }`}
-        >
-          ADMIN
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            setRole('USER');
-            setError('');
-          }}
-          className={`w-full rounded-xl border px-4 py-2 text-xs font-extrabold uppercase tracking-wider transition cursor-pointer ${
-            role === 'USER'
-              ? 'border-amber-500 bg-amber-50 text-[#061534]'
-              : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-          }`}
-        >
-          USER LOGIN
-        </button>
       </div>
     </div>
   );
