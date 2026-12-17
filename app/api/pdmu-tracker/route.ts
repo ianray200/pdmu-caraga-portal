@@ -1,140 +1,109 @@
 import { NextRequest, NextResponse } from 'next/server';
 
-function normalizeRowsPayload(rawPayload: Record<string, unknown>) {
-  const headers: string[] = Array.isArray(rawPayload.headers)
-    ? rawPayload.headers.map((h) => String(h ?? '').trim())
-    : [];
+const DEFAULT_TOKEN = process.env.PDMU_TRACKER_SCRIPT_TOKEN || 'PDMU_CARAGA_TRACKER_2026';
 
-  const sourceRows = Array.isArray(rawPayload.rows)
-    ? rawPayload.rows
-    : Array.isArray(rawPayload.data)
-    ? rawPayload.data
-    : [];
-
-  const normalizedRows = sourceRows.map((item, idx) => {
-    // Kung array of cell values ang gi-return sa Apps Script
-    if (Array.isArray(item)) {
-      const obj: Record<string, string | number> = { _rowNumber: idx + 2 };
-      item.forEach((cellVal, colIdx) => {
-        const headerKey = headers[colIdx] || `Column ${colIdx + 1}`;
-        obj[headerKey] = cellVal ?? '';
-      });
-      return obj;
-    }
-
-    // Kung object ang gi-return sa Apps Script
-    if (item && typeof item === 'object') {
-      const recordObj = { ...(item as Record<string, unknown>) };
-
-      // Kung may nested `values` o `cells` array sulod sa row object
-      const nestedArray = Array.isArray(recordObj.values)
-        ? recordObj.values
-        : Array.isArray(recordObj.cells)
-        ? recordObj.cells
-        : null;
-
-      if (nestedArray && headers.length > 0) {
-        nestedArray.forEach((cellVal, colIdx) => {
-          const headerKey = headers[colIdx];
-          if (headerKey && recordObj[headerKey] === undefined) {
-            recordObj[headerKey] = cellVal ?? '';
-          }
-        });
-      }
-
-      if (recordObj._rowNumber === undefined) {
-        recordObj._rowNumber = idx + 2;
-      }
-
-      return recordObj;
-    }
-
-    return { _rowNumber: idx + 2 };
-  });
-
-  return {
-    ...rawPayload,
-    headers,
-    rows: normalizedRows,
-  };
+function getScriptUrl(): string {
+  return (process.env.PDMU_TRACKER_SCRIPT_URL || '').trim();
 }
 
-export async function GET() {
-  try {
-    const scriptUrl = process.env.PDMU_TRACKER_SCRIPT_URL?.trim();
-    const token = process.env.PDMU_TRACKER_SCRIPT_TOKEN?.trim();
+export async function GET(req: NextRequest) {
+  const scriptUrl = getScriptUrl();
+  if (!scriptUrl) {
+    return NextResponse.json(
+      { ok: false, error: 'Missing PDMU_TRACKER_SCRIPT_URL in environment variables' },
+      { status: 500 }
+    );
+  }
 
-    if (!scriptUrl) {
-      return NextResponse.json(
-        { ok: false, error: 'Missing PDMU_TRACKER_SCRIPT_URL in server environment' },
-        { status: 500 }
-      );
+  try {
+    const requestedSheet = req.nextUrl.searchParams.get('sheet')?.trim() || '';
+    const url = new URL(scriptUrl);
+    if (DEFAULT_TOKEN) {
+      url.searchParams.set('token', DEFAULT_TOKEN);
+    }
+    if (requestedSheet) {
+      url.searchParams.set('sheet', requestedSheet);
     }
 
-    const url = new URL(scriptUrl);
-    if (token) url.searchParams.set('token', token);
+    const res = await fetch(url.toString(), {
+      method: 'GET',
+      cache: 'no-store',
+      redirect: 'follow',
+    });
 
-    const res = await fetch(url.toString(), { method: 'GET', cache: 'no-store' });
-    const data = await res.json();
-
-    if (!res.ok || data.ok === false) {
+    const rawText = await res.text();
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(rawText);
+    } catch {
       return NextResponse.json(
-        { ok: false, error: String(data.error || `Fetch failed (${res.status})`) },
+        {
+          ok: false,
+          error: 'Apps Script returned non-JSON response. Check Web App access (Anyone).',
+          preview: rawText.slice(0, 200),
+        },
         { status: 502 }
       );
     }
 
-    const normalizedData =
-      data && typeof data === 'object'
-        ? normalizeRowsPayload(data as Record<string, unknown>)
-        : data;
-
-    return NextResponse.json(normalizedData);
+    return NextResponse.json(parsed, { status: res.ok ? 200 : res.status });
   } catch (err) {
     return NextResponse.json(
-      { ok: false, error: err instanceof Error ? err.message : 'Unexpected fetch error' },
+      {
+        ok: false,
+        error: err instanceof Error ? err.message : 'Failed to fetch tracker data',
+      },
       { status: 500 }
     );
   }
 }
 
 export async function POST(req: NextRequest) {
+  const scriptUrl = getScriptUrl();
+  if (!scriptUrl) {
+    return NextResponse.json(
+      { ok: false, error: 'Missing PDMU_TRACKER_SCRIPT_URL in environment variables' },
+      { status: 500 }
+    );
+  }
+
   try {
-    const scriptUrl = process.env.PDMU_TRACKER_SCRIPT_URL?.trim();
-    const token = process.env.PDMU_TRACKER_SCRIPT_TOKEN?.trim();
-
-    if (!scriptUrl) {
-      return NextResponse.json(
-        { ok: false, error: 'Missing PDMU_TRACKER_SCRIPT_URL in server environment' },
-        { status: 500 }
-      );
-    }
-
     const body = await req.json();
+    const payload = {
+      ...body,
+      token: body.token || DEFAULT_TOKEN,
+    };
+
     const res = await fetch(scriptUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        token,
-        action: body?.action, // 'add' or 'update'
-        rowNumber: body?.rowNumber,
-        record: body?.record,
-      }),
+      body: JSON.stringify(payload),
       cache: 'no-store',
+      redirect: 'follow',
     });
 
-    const data = await res.json();
-    if (!res.ok || data.ok === false) {
+    const rawText = await res.text();
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(rawText);
+    } catch {
       return NextResponse.json(
-        { ok: false, error: String(data.error || `Save failed (${res.status})`) },
+        {
+          ok: false,
+          error: 'Apps Script returned non-JSON response on POST.',
+          preview: rawText.slice(0, 200),
+        },
         { status: 502 }
       );
     }
 
-    return NextResponse.json(data);
+    return NextResponse.json(parsed, { status: res.ok ? 200 : res.status });
   } catch (err) {
     return NextResponse.json(
-      { ok: false, error: err instanceof Error ? err.message : 'Unexpected save error' },
+      {
+        ok: false,
+        error: err instanceof Error ? err.message : 'Failed to save tracker entry',
+      },
       { status: 500 }
     );
   }
