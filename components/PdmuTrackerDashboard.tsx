@@ -203,6 +203,7 @@ export default function PdmuTrackerDashboard({
 }: PdmuTrackerDashboardProps) {
   const [programTabs, setProgramTabs] = useState<string[]>(DEFAULT_PROGRAM_TABS);
   const [selectedProgram, setSelectedProgram] = useState<string>('ALL');
+  const [activeSheetFromApi, setActiveSheetFromApi] = useState<string>('');
   const [headers, setHeaders] = useState<string[]>(EXPECTED_HEADERS);
   const [rows, setRows] = useState<TrackerRow[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
@@ -269,6 +270,10 @@ export default function PdmuTrackerDashboard({
       const data = await res.json();
       if (!res.ok || data.ok === false) {
         throw new Error(data.error || `Failed to fetch (${res.status})`);
+      }
+
+      if (typeof data.sheetName === 'string') {
+        setActiveSheetFromApi(data.sheetName);
       }
 
       if (Array.isArray(data.sheets) && data.sheets.length > 0) {
@@ -621,6 +626,11 @@ ${letterMeta.signatoryTitle}`;
               <span className="inline-block rounded-full bg-amber-100 border border-amber-300 px-3 py-1 text-xs font-bold text-[#061534]">
                 Program: {selectedProgram === 'ALL' ? 'All Programs' : selectedProgram}
               </span>
+              {activeSheetFromApi && (
+                <span className="inline-block rounded-full bg-slate-100 border border-slate-300 px-3 py-1 text-xs font-semibold text-slate-800">
+                  Source Sheet: {activeSheetFromApi}
+                </span>
+              )}
               {assignedProvince && (
                 <span className="inline-block rounded-full bg-amber-50 border border-amber-300 px-3 py-1 text-xs font-semibold text-[#061534]">
                   Focal Province: {assignedProvince}
