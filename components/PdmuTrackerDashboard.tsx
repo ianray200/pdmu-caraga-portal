@@ -434,6 +434,50 @@ export default function PdmuTrackerDashboard({
     }
   }
 
+  async function handleDeleteEntry(row: TrackerRow) {
+    const rowNumber = Number(row._rowNumber || 0);
+    const targetSheet = String(
+      row._sheetName || (selectedProgram !== 'ALL' ? selectedProgram : programTabs[0] || 'RDP')
+    );
+    const codeLabel = getVal(row, 'project code', headers) || `Row #${rowNumber}`;
+
+    if (!rowNumber) {
+      setErrorMsg('Cannot delete entry: missing row number.');
+      return;
+    }
+
+    const confirmed = window.confirm(
+      `Delete entry "${codeLabel}" (Row #${rowNumber}) from ${targetSheet}?`
+    );
+    if (!confirmed) return;
+
+    setIsSaving(true);
+    setErrorMsg('');
+    setStatusMsg('');
+    try {
+      const res = await fetch('/api/pdmu-tracker', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'delete',
+          rowNumber,
+          sheetName: targetSheet,
+          record: row,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || data.ok === false) {
+        throw new Error(data.error || 'Failed to delete entry from Google Sheet');
+      }
+      setStatusMsg(`Row #${rowNumber} deleted from ${targetSheet} in real time.`);
+      await fetchTracker(true, selectedProgram);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Delete error');
+    } finally {
+      setIsSaving(false);
+    }
+  }
+
   function openLetterModal(targetRows: TrackerRow[], template: LetterTemplateType) {
     const firstCity = targetRows[0] ? getVal(targetRows[0], 'city/municipality', headers) : '';
     const activeProg =
@@ -909,6 +953,14 @@ ${letterMeta.signatoryTitle}`;
                         className="text-amber-700 hover:underline cursor-pointer"
                       >
                         Letter
+                      </button>
+                      <button
+                        type="button"
+                        disabled={isSaving}
+                        onClick={() => handleDeleteEntry(row)}
+                        className="text-rose-700 hover:underline disabled:opacity-50 cursor-pointer"
+                      >
+                        Delete
                       </button>
                     </td>
                   </tr>
