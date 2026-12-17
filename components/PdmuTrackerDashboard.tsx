@@ -142,7 +142,6 @@ function getVal(row: TrackerRow, keyMatch: string, headersList?: string[]): stri
     }
   }
 
-  // Fallback kon naka-match ang header index sa headersList
   if (Array.isArray(headersList) && headersList.length > 0) {
     const matchedHeaderIdx = headersList.findIndex((h) => {
       const hNorm = normalizeKey(h);
@@ -553,7 +552,7 @@ ${letterMeta.signatoryTitle}`;
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 text-slate-900">
       {/* Header & Controls */}
       <div className="rounded-2xl border border-slate-200 border-t-4 border-t-[#061534] bg-white p-6 shadow-sm">
         <div className="flex flex-wrap items-start justify-between gap-4">
@@ -568,7 +567,7 @@ ${letterMeta.signatoryTitle}`;
                 </span>
               )}
               {focalUsername && (
-                <span className="inline-block rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-700">
+                <span className="inline-block rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-800">
                   User: {focalUsername}
                 </span>
               )}
@@ -576,10 +575,12 @@ ${letterMeta.signatoryTitle}`;
             <h2 className="mt-2 text-lg font-bold text-[#061534]">
               Two-Way Google Sheet Sync &amp; Reminder Letter Generator
             </h2>
-            <p className="text-sm text-slate-600">
+            <p className="text-sm text-slate-700">
               Entries added or updated here save directly to your Google Sheet in real time.
               {lastSyncedAt && (
-                <span className="ml-2 text-xs text-slate-500">Last synced: {lastSyncedAt}</span>
+                <span className="ml-2 text-xs font-medium text-slate-600">
+                  Last synced: {lastSyncedAt}
+                </span>
               )}
             </p>
           </div>
@@ -595,7 +596,7 @@ ${letterMeta.signatoryTitle}`;
               type="button"
               disabled={isLoading}
               onClick={() => fetchTracker(false)}
-              className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-2 text-sm font-medium text-[#061534] hover:bg-amber-100 disabled:opacity-50 cursor-pointer"
+              className="rounded-xl border border-amber-400 bg-amber-50 px-4 py-2 text-sm font-semibold text-[#061534] hover:bg-amber-100 disabled:opacity-50 cursor-pointer"
             >
               {isLoading ? 'Syncing...' : 'Sync Now'}
             </button>
@@ -603,7 +604,7 @@ ${letterMeta.signatoryTitle}`;
               type="button"
               disabled={filteredRows.length === 0}
               onClick={() => openLetterModal(filteredRows, 'FALGU_STANDARD')}
-              className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2 text-sm font-medium text-emerald-800 hover:bg-emerald-100 disabled:opacity-50 cursor-pointer"
+              className="rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-2 text-sm font-semibold text-emerald-900 hover:bg-emerald-100 disabled:opacity-50 cursor-pointer"
             >
               Generate LGU Letter ({filteredRows.length})
             </button>
@@ -611,12 +612,12 @@ ${letterMeta.signatoryTitle}`;
         </div>
 
         {statusMsg && (
-          <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm text-emerald-800">
+          <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm font-medium text-emerald-900">
             {statusMsg}
           </div>
         )}
         {errorMsg && (
-          <div className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-sm text-rose-700">
+          <div className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-sm font-medium text-rose-800">
             {errorMsg}
           </div>
         )}
@@ -625,24 +626,24 @@ ${letterMeta.signatoryTitle}`;
       {/* Summary Cards */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <div className="rounded-2xl border border-slate-200 border-t-4 border-t-[#061534] bg-white p-4 shadow-sm">
-          <div className="text-xs font-semibold uppercase text-slate-500">Total Projects</div>
+          <div className="text-xs font-bold uppercase text-slate-600">Total Projects</div>
           <div className="mt-1 text-2xl font-bold text-[#061534]">
             {isLoading ? 'Loading...' : summary.total}
           </div>
         </div>
         <div className="rounded-2xl border border-slate-200 border-t-4 border-t-amber-500 bg-white p-4 shadow-sm">
-          <div className="text-xs font-semibold uppercase text-slate-500">
+          <div className="text-xs font-bold uppercase text-slate-600">
             With Lacking Documents
           </div>
-          <div className="mt-1 text-2xl font-bold text-rose-600">
+          <div className="mt-1 text-2xl font-bold text-rose-700">
             {isLoading ? 'Loading...' : summary.withLacking}
           </div>
         </div>
         <div className="rounded-2xl border border-slate-200 border-t-4 border-t-emerald-600 bg-white p-4 shadow-sm">
-          <div className="text-xs font-semibold uppercase text-slate-500">
+          <div className="text-xs font-bold uppercase text-slate-600">
             Complete / No Lacking
           </div>
-          <div className="mt-1 text-2xl font-bold text-emerald-600">
+          <div className="mt-1 text-2xl font-bold text-emerald-700">
             {isLoading ? 'Loading...' : summary.complete}
           </div>
         </div>
@@ -654,11 +655,13 @@ ${letterMeta.signatoryTitle}`;
           <select
             value={cityFilter}
             onChange={(e) => setCityFilter(e.target.value)}
-            className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
+            className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-900 focus:border-[#061534] focus:outline-none"
           >
-            <option value="ALL">All Cities / Municipalities</option>
+            <option value="ALL" className="text-slate-900 bg-white">
+              All Cities / Municipalities
+            </option>
             {cities.map((c) => (
-              <option key={c} value={c}>
+              <option key={c} value={c} className="text-slate-900 bg-white">
                 {c}
               </option>
             ))}
@@ -667,11 +670,13 @@ ${letterMeta.signatoryTitle}`;
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
+            className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-900 focus:border-[#061534] focus:outline-none"
           >
-            <option value="ALL">All Statuses</option>
+            <option value="ALL" className="text-slate-900 bg-white">
+              All Statuses
+            </option>
             {statuses.map((s) => (
-              <option key={s} value={s}>
+              <option key={s} value={s} className="text-slate-900 bg-white">
                 {s}
               </option>
             ))}
@@ -682,16 +687,17 @@ ${letterMeta.signatoryTitle}`;
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search code, project, lacking docs..."
-            className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
+            className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-900 placeholder:text-slate-500 focus:border-[#061534] focus:outline-none"
           />
 
-          <label className="flex items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-700 cursor-pointer">
+          <label className="flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-900 cursor-pointer">
             <input
               type="checkbox"
               checked={lackingOnly}
               onChange={(e) => setLackingOnly(e.target.checked)}
+              className="accent-[#061534]"
             />
-            Show Lacking Docs Only
+            <span>Show Lacking Docs Only</span>
           </label>
         </div>
       </div>
@@ -699,7 +705,7 @@ ${letterMeta.signatoryTitle}`;
       {/* Table */}
       <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
         <div className="overflow-x-auto">
-          <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
+          <table className="min-w-full divide-y divide-slate-200 text-left text-xs text-slate-900">
             <thead className="bg-[#061534] font-semibold uppercase text-amber-300">
               <tr>
                 <th className="px-3 py-2.5">Project Code</th>
@@ -712,49 +718,55 @@ ${letterMeta.signatoryTitle}`;
                 <th className="px-3 py-2.5">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-slate-200 bg-white text-slate-900">
               {isLoading ? (
                 <tr>
-                  <td colSpan={8} className="px-3 py-8 text-center text-[#061534]">
+                  <td colSpan={8} className="px-3 py-8 text-center font-medium text-[#061534]">
                     Fetching live tracker data from Google Sheet...
                   </td>
                 </tr>
               ) : filteredRows.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="px-3 py-6 text-center text-slate-500">
+                  <td colSpan={8} className="px-3 py-6 text-center font-medium text-slate-700">
                     No tracker entries found. Click &quot;+ Add Entry&quot; or adjust filters.
                   </td>
                 </tr>
               ) : (
                 filteredRows.map((row, idx) => (
-                  <tr key={row._rowNumber || idx} className="hover:bg-amber-50/40">
-                    <td className="px-3 py-2 font-medium text-[#061534]">
+                  <tr key={row._rowNumber || idx} className="hover:bg-amber-50/50">
+                    <td className="px-3 py-2.5 font-semibold text-[#061534] whitespace-nowrap">
                       {getVal(row, 'project code', headers) || '—'}
                     </td>
-                    <td className="px-3 py-2">{getVal(row, 'city/municipality', headers) || '—'}</td>
-                    <td className="px-3 py-2 font-medium text-slate-900">
+                    <td className="px-3 py-2.5 font-medium text-slate-900 whitespace-nowrap">
+                      {getVal(row, 'city/municipality', headers) || '—'}
+                    </td>
+                    <td className="px-3 py-2.5 font-medium text-slate-900">
                       {getVal(row, 'project name', headers) || '—'}
                     </td>
-                    <td className="px-3 py-2">{getVal(row, 'national subsidy', headers) || '—'}</td>
-                    <td className="px-3 py-2">
+                    <td className="px-3 py-2.5 font-medium text-slate-900 whitespace-nowrap">
+                      {getVal(row, 'national subsidy', headers) || '—'}
+                    </td>
+                    <td className="px-3 py-2.5 font-medium text-slate-900 whitespace-nowrap">
                       {getVal(row, 'status in subaybayan', headers) || '—'}
                     </td>
-                    <td className="whitespace-pre-line px-3 py-2 text-rose-700">
+                    <td className="whitespace-pre-line px-3 py-2.5 font-semibold text-rose-700">
                       {getVal(row, 'lacking documents', headers) || '—'}
                     </td>
-                    <td className="px-3 py-2">{getVal(row, 'remarks', headers) || '—'}</td>
-                    <td className="space-x-2 whitespace-nowrap px-3 py-2">
+                    <td className="px-3 py-2.5 text-slate-800">
+                      {getVal(row, 'remarks', headers) || '—'}
+                    </td>
+                    <td className="space-x-2 whitespace-nowrap px-3 py-2.5 font-semibold">
                       <button
                         type="button"
                         onClick={() => openEditModal(row)}
-                        className="font-medium text-[#061534] hover:underline cursor-pointer"
+                        className="text-[#061534] hover:underline cursor-pointer"
                       >
                         Edit
                       </button>
                       <button
                         type="button"
                         onClick={() => openLetterModal([row], 'FALGU_STANDARD')}
-                        className="font-medium text-amber-700 hover:underline cursor-pointer"
+                        className="text-amber-700 hover:underline cursor-pointer"
                       >
                         Letter
                       </button>
@@ -770,7 +782,7 @@ ${letterMeta.signatoryTitle}`;
       {/* Add / Edit Entry Modal */}
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-xl bg-white p-6 shadow-xl">
+          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-xl bg-white p-6 text-slate-900 shadow-xl">
             <h3 className="text-lg font-bold text-[#061534]">
               {editingRowNumber
                 ? `Edit Entry (Sheet Row #${editingRowNumber})`
@@ -788,9 +800,7 @@ ${letterMeta.signatoryTitle}`;
                       : ''
                   }
                 >
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">
-                    {header}
-                  </label>
+                  <label className="mb-1 block text-xs font-bold text-slate-800">{header}</label>
                   {normalizeKey(header).includes('lacking') ||
                   normalizeKey(header).includes('remarks') ? (
                     <textarea
@@ -799,7 +809,7 @@ ${letterMeta.signatoryTitle}`;
                       onChange={(e) =>
                         setFormData((prev) => ({ ...prev, [header]: e.target.value }))
                       }
-                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
                     />
                   ) : (
                     <input
@@ -808,7 +818,7 @@ ${letterMeta.signatoryTitle}`;
                       onChange={(e) =>
                         setFormData((prev) => ({ ...prev, [header]: e.target.value }))
                       }
-                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
                     />
                   )}
                 </div>
@@ -817,7 +827,7 @@ ${letterMeta.signatoryTitle}`;
                 <button
                   type="button"
                   onClick={() => setIsModalOpen(false)}
-                  className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 cursor-pointer"
+                  className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-800 cursor-pointer"
                 >
                   Cancel
                 </button>
@@ -837,13 +847,13 @@ ${letterMeta.signatoryTitle}`;
       {/* Reminder Letter Generator Modal */}
       {isLetterOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-xl bg-white p-6 shadow-xl">
+          <div className="max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-xl bg-white p-6 text-slate-900 shadow-xl">
             <div className="flex items-center justify-between">
               <h3 className="text-lg font-bold text-[#061534]">Reminder Letter Generator</h3>
               <button
                 type="button"
                 onClick={() => setIsLetterOpen(false)}
-                className="text-sm font-medium text-slate-500 hover:text-slate-800 cursor-pointer"
+                className="text-sm font-semibold text-slate-700 hover:text-slate-950 cursor-pointer"
               >
                 Close
               </button>
@@ -851,13 +861,13 @@ ${letterMeta.signatoryTitle}`;
 
             <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                <label className="mb-1 block text-xs font-bold text-slate-800">
                   Template (Per Program)
                 </label>
                 <select
                   value={letterTemplate}
                   onChange={(e) => setLetterTemplate(e.target.value as LetterTemplateType)}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
                 >
                   <option value="FALGU_STANDARD">LGSF-FALGU Standard / Multiple Projects</option>
                   <option value="FALGU_FINDINGS">LGSF-FALGU Follow-up (Findings)</option>
@@ -866,7 +876,7 @@ ${letterMeta.signatoryTitle}`;
                 </select>
               </div>
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                <label className="mb-1 block text-xs font-bold text-slate-800">
                   Recipient Name
                 </label>
                 <input
@@ -874,21 +884,21 @@ ${letterMeta.signatoryTitle}`;
                   onChange={(e) =>
                     setLetterMeta((p) => ({ ...p, recipientName: e.target.value }))
                   }
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                <label className="mb-1 block text-xs font-bold text-slate-800">
                   Submission Deadline
                 </label>
                 <input
                   value={letterMeta.deadline}
                   onChange={(e) => setLetterMeta((p) => ({ ...p, deadline: e.target.value }))}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                <label className="mb-1 block text-xs font-bold text-slate-800">
                   Assigned Engineer
                 </label>
                 <input
@@ -896,11 +906,11 @@ ${letterMeta.signatoryTitle}`;
                   onChange={(e) =>
                     setLetterMeta((p) => ({ ...p, engineerName: e.target.value }))
                   }
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                <label className="mb-1 block text-xs font-bold text-slate-800">
                   Engineer Contact
                 </label>
                 <input
@@ -908,32 +918,30 @@ ${letterMeta.signatoryTitle}`;
                   onChange={(e) =>
                     setLetterMeta((p) => ({ ...p, engineerContact: e.target.value }))
                   }
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  Signatory
-                </label>
+                <label className="mb-1 block text-xs font-bold text-slate-800">Signatory</label>
                 <input
                   value={letterMeta.signatoryName}
                   onChange={(e) =>
                     setLetterMeta((p) => ({ ...p, signatoryName: e.target.value }))
                   }
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
                 />
               </div>
             </div>
 
             <div className="mt-4">
-              <label className="mb-1 block text-xs font-semibold text-slate-700">
+              <label className="mb-1 block text-xs font-bold text-slate-800">
                 Generated Letter Preview
               </label>
               <textarea
                 readOnly
                 rows={16}
                 value={generatedLetterText}
-                className="w-full rounded-lg border border-slate-300 bg-slate-50 p-4 font-mono text-xs text-slate-800"
+                className="w-full rounded-lg border border-slate-300 bg-slate-50 p-4 font-mono text-xs text-slate-900"
               />
             </div>
 
@@ -948,7 +956,7 @@ ${letterMeta.signatoryTitle}`;
               <button
                 type="button"
                 onClick={() => window.print()}
-                className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-800 hover:bg-slate-50 cursor-pointer"
               >
                 Print / Save PDF
               </button>
