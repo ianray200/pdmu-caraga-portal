@@ -106,7 +106,6 @@ export default function PdmuPortalAuth() {
 
       const normalized = normalizeUser(data.user);
 
-      // Optional guard: ensure selected mode matches authenticated role
       if (role === 'ADMIN' && normalized.role !== 'admin') {
         throw new Error('This account is a PDMU Focal account. Please switch to USER LOGIN.');
       }
@@ -155,7 +154,7 @@ export default function PdmuPortalAuth() {
   if (session) {
     const isAdmin = session.role === 'admin';
     const canSwitchProvince =
-  isAdmin || (session.assignedProvince || session.province || '').toUpperCase() === 'ALL';
+      isAdmin || (session.assignedProvince || session.province || '').toUpperCase() === 'ALL';
     const scopeLabel = isAdmin
       ? 'Caraga Region (All Areas)'
       : session.assignedProvince || session.province || 'Assigned Area';
@@ -311,6 +310,7 @@ export default function PdmuPortalAuth() {
             <PdmuTrackerDashboard
               assignedProvince={session.assignedProvince}
               focalUsername={session.username}
+              canSwitchProvince={canSwitchProvince}
             />
           </div>
         </div>
