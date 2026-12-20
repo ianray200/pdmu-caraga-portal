@@ -288,6 +288,12 @@ export default function PdmuTrackerDashboard({
   const [applyColumnToAll, setApplyColumnToAll] = useState<boolean>(true);
   const [columnTargetSheet, setColumnTargetSheet] = useState<string>('');
 
+  // Delete Column Modal
+  const [isDeleteColumnOpen, setIsDeleteColumnOpen] = useState<boolean>(false);
+  const [deleteColumnName, setDeleteColumnName] = useState<string>('');
+  const [deleteColumnFromAll, setDeleteColumnFromAll] = useState<boolean>(true);
+  const [deleteColumnTargetSheet, setDeleteColumnTargetSheet] = useState<string>('');
+
   // Reminder Letter Modal
   const [isLetterOpen, setIsLetterOpen] = useState<boolean>(false);
   const [letterTemplate, setLetterTemplate] = useState<LetterTemplateType>('FALGU_STANDARD');
@@ -323,7 +329,7 @@ export default function PdmuTrackerDashboard({
     }));
   }, [currentProvince]);
 
-  // Any custom columns added beyond the 13 default headers automatically show up in the table
+  // Custom columns added beyond the 13 default core headers
   const extraHeaders = useMemo(
     () =>
       headers.filter((h) => {
@@ -660,6 +666,67 @@ export default function PdmuTrackerDashboard({
     }
   }
 
+  function openDeleteColumnModal() {
+    setDeleteColumnName(extraHeaders[0] || '');
+    setDeleteColumnFromAll(selectedProgram === 'ALL');
+    setDeleteColumnTargetSheet(
+      selectedProgram !== 'ALL' ? selectedProgram : programTabs[0] || 'RDP'
+    );
+    setIsDeleteColumnOpen(true);
+  }
+
+  async function handleDeleteColumn(e: React.FormEvent) {
+    e.preventDefault();
+    const targetCol = deleteColumnName.trim();
+    if (!targetCol) {
+      setErrorMsg('Please select a custom column to delete.');
+      return;
+    }
+
+    const scopeText = deleteColumnFromAll
+      ? `ALL program tabs in ${getProvinceFullName(currentProvince)}`
+      : `"${deleteColumnTargetSheet}" in ${getProvinceFullName(currentProvince)}`;
+
+    const confirmed = window.confirm(
+      `Permanently delete column "${targetCol}" (and its data) from ${scopeText}?`
+    );
+    if (!confirmed) return;
+
+    setIsSaving(true);
+    setErrorMsg('');
+    setStatusMsg('');
+    try {
+      const res = await fetch('/api/pdmu-tracker', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'deleteColumn',
+          province: currentProvince,
+          columnName: targetCol,
+          applyToAll: deleteColumnFromAll,
+          sheetName: deleteColumnFromAll ? undefined : deleteColumnTargetSheet,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || data.ok === false) {
+        throw new Error(data.error || 'Failed to delete column from Google Sheet.');
+      }
+
+      setIsDeleteColumnOpen(false);
+      setDeleteColumnName('');
+      setStatusMsg(
+        deleteColumnFromAll
+          ? `Column "${targetCol}" deleted from all program tabs in ${getProvinceFullName(currentProvince)} Google Sheet.`
+          : `Column "${targetCol}" deleted from "${deleteColumnTargetSheet}" in ${getProvinceFullName(currentProvince)} Google Sheet.`
+      );
+      await fetchTracker(false, selectedProgram, currentProvince);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Unable to delete column.');
+    } finally {
+      setIsSaving(false);
+    }
+  }
+
   function openLetterModal(targetRows: TrackerRow[], template: LetterTemplateType) {
     const firstCity = targetRows[0] ? getVal(targetRows[0], 'city/municipality', headers) : '';
     const activeProg =
@@ -872,7 +939,7 @@ ${letterMeta.signatoryTitle}`;
               Two-Way Google Sheet Sync &amp; Reminder Letter Generator
             </h2>
             <p className="text-sm text-slate-700">
-              Entries, programs, and columns added here save directly to the{' '}
+              Entries, programs, and columns added or removed here sync directly with the{' '}
               <span className="font-semibold text-[#061534]">
                 {getProvinceFullName(currentProvince)}
               </span>{' '}
@@ -908,6 +975,19 @@ ${letterMeta.signatoryTitle}`;
               className="rounded-xl border border-[#061534] bg-white px-3.5 py-2 text-sm font-semibold text-[#061534] hover:bg-slate-50 cursor-pointer"
             >
               + Add Column
+            </button>
+            <button
+              type="button"
+              disabled={extraHeaders.length === 0 || isSaving}
+              onClick={openDeleteColumnModal}
+              title={
+                extraHeaders.length === 0
+                  ? 'No custom columns available to delete (core columns are protected)'
+                  : 'Delete a custom column from Google Sheet'
+              }
+              className="rounded-xl border border-rose-300 bg-rose-50 px-3.5 py-2 text-sm font-semibold text-rose-800 hover:bg-rose-100 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+            >
+              &minus; Delete Column
             </button>
             <button
               type="button"
@@ -1346,6 +1426,87 @@ ${letterMeta.signatoryTitle}`;
                   className="rounded-lg bg-[#061534] px-4 py-2 text-sm font-medium text-white disabled:opacity-50 cursor-pointer"
                 >
                   {isSaving ? 'Adding Column...' : 'Add Column to Sheet'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Custom Column Modal */}
+      {isDeleteColumnOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-md rounded-xl bg-white p-6 text-slate-900 shadow-xl">
+            <h3 className="text-lg font-bold text-rose-700">
+              Delete Custom Column — {currentProvince}
+            </h3>
+            <p className="mt-1 text-xs text-slate-600">
+              Removes a custom column and its values from the{' '}
+              <strong>{getProvinceFullName(currentProvince)}</strong> Google Sheet. Core
+              tracker columns are protected and cannot be deleted.
+            </p>
+            <form onSubmit={handleDeleteColumn} className="mt-4 space-y-4">
+              <div>
+                <label className="mb-1 block text-xs font-bold text-slate-800">
+                  Select Custom Column to Delete
+                </label>
+                <select
+                  required
+                  value={deleteColumnName}
+                  onChange={(e) => setDeleteColumnName(e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-900 focus:border-rose-600 focus:outline-none"
+                >
+                  {extraHeaders.map((col) => (
+                    <option key={col} value={col}>
+                      {col}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <label className="flex items-center gap-2 text-xs font-semibold text-slate-800 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={deleteColumnFromAll}
+                  onChange={(e) => setDeleteColumnFromAll(e.target.checked)}
+                  className="accent-rose-600"
+                />
+                <span>Delete from all program tabs in {currentProvince}</span>
+              </label>
+
+              {!deleteColumnFromAll && (
+                <div>
+                  <label className="mb-1 block text-xs font-bold text-slate-800">
+                    Target Program / Sheet
+                  </label>
+                  <select
+                    value={deleteColumnTargetSheet}
+                    onChange={(e) => setDeleteColumnTargetSheet(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-900"
+                  >
+                    {programTabs.map((tab) => (
+                      <option key={tab} value={tab}>
+                        {tab}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIsDeleteColumnOpen(false)}
+                  className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-800 cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSaving || !deleteColumnName}
+                  className="rounded-lg bg-rose-600 hover:bg-rose-700 px-4 py-2 text-sm font-medium text-white disabled:opacity-50 cursor-pointer"
+                >
+                  {isSaving ? 'Deleting Column...' : 'Delete Column'}
                 </button>
               </div>
             </form>
