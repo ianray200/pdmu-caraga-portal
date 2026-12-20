@@ -8,7 +8,7 @@ interface FocalAccount {
   username: string;
   label: string;
   province: string; // 'ALL' for Regional
-  code: string;
+  role?: 'admin' | 'focal';
 }
 
 interface PulseProjectRow {
@@ -48,45 +48,6 @@ interface EnrichedProject {
 
 type BriefMode = 'filtered' | 'single';
 
-const FOCAL_ACCOUNTS: FocalAccount[] = [
-  {
-    username: 'pdmu.regional',
-    label: 'PDMU Regional Focal (All Provinces)',
-    province: 'ALL',
-    code: 'PDMU-REG-2026',
-  },
-  {
-    username: 'pdmu.adn',
-    label: 'Agusan del Norte Focal',
-    province: 'Agusan del Norte',
-    code: 'PDMU-ADN-2026',
-  },
-  {
-    username: 'pdmu.ads',
-    label: 'Agusan del Sur Focal',
-    province: 'Agusan del Sur',
-    code: 'PDMU-ADS-2026',
-  },
-  {
-    username: 'pdmu.sdn',
-    label: 'Surigao del Norte Focal',
-    province: 'Surigao del Norte',
-    code: 'PDMU-SDN-2026',
-  },
-  {
-    username: 'pdmu.sds',
-    label: 'Surigao del Sur Focal',
-    province: 'Surigao del Sur',
-    code: 'PDMU-SDS-2026',
-  },
-  {
-    username: 'pdmu.pdi',
-    label: 'Dinagat Islands Focal',
-    province: 'Dinagat Islands',
-    code: 'PDMU-PDI-2026',
-  },
-];
-
 const DILG_LOGO_CANDIDATES = [
   '/logo/dilg-logo.png',
   '/logo/dilg-logo.webp',
@@ -95,6 +56,11 @@ const DILG_LOGO_CANDIDATES = [
   '/dilg-caraga-logo.png',
   '/dilg.png',
 ];
+
+function formatAccountProvince(raw?: string): string {
+  if (!raw || raw.trim().toUpperCase() === 'ALL') return 'ALL';
+  return raw.trim().replace(/^Province of\s+/i, '');
+}
 
 function parseCsvRows(csvText: string): string[][] {
   const rows: string[][] = [];
@@ -214,6 +180,8 @@ export default function TeamAccessPage() {
   const [usernameInput, setUsernameInput] = useState<string>('');
   const [passcodeInput, setPasscodeInput] = useState<string>('');
   const [activeAccount, setActiveAccount] = useState<FocalAccount | null>(null);
+  const [checkingAuth, setCheckingAuth] = useState<boolean>(true);
+  const [loggingIn, setLoggingIn] = useState<boolean>(false);
   const [authError, setAuthError] = useState<string | null>(null);
 
   const [pulseProjects, setPulseProjects] = useState<PulseProjectRow[]>([]);
@@ -252,6 +220,43 @@ export default function TeamAccessPage() {
         day: 'numeric',
       })
     );
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+
+    async function checkSession() {
+      try {
+        const res = await fetch('/api/auth/me', { cache: 'no-store' });
+        const data = await res.json().catch(() => ({}));
+        if (
+          active &&
+          res.ok &&
+          data?.authenticated &&
+          data?.user &&
+          (data.user.role === 'focal' || data.user.role === 'admin')
+        ) {
+          const province = formatAccountProvince(data.user.province);
+          const sessionAccount: FocalAccount = {
+            username: data.user.username,
+            label: data.user.label || data.user.username,
+            province,
+            role: data.user.role,
+          };
+          setActiveAccount(sessionAccount);
+          setSelectedProvince(province === 'ALL' ? 'All' : province);
+        }
+      } catch {
+        // Stay signed out if session check fails
+      } finally {
+        if (active) setCheckingAuth(false);
+      }
+    }
+
+    checkSession();
+    return () => {
+      active = false;
+    };
   }, []);
 
   async function loadAllData() {
@@ -319,37 +324,64 @@ export default function TeamAccessPage() {
     }
   }, [activeAccount]);
 
-  function handleLogin(e: React.FormEvent) {
+  async function handleLogin(e: React.FormEvent) {
     e.preventDefault();
     const u = usernameInput.trim().toLowerCase();
     const p = passcodeInput.trim();
 
-    const matched = FOCAL_ACCOUNTS.find(
-      (acc) =>
-        acc.username.toLowerCase() === u &&
-        acc.code.toLowerCase() === p.toLowerCase()
-    );
-
-    if (!matched) {
-      setAuthError('Invalid username or access code.');
+    if (!u || !p) {
+      setAuthError('Please enter your PDMU username and access code.');
       return;
     }
 
+    setLoggingIn(true);
     setAuthError(null);
-    setActiveAccount(matched);
-    setUsernameInput('');
-    setPasscodeInput('');
-    setSelectedProvince(matched.province === 'ALL' ? 'All' : matched.province);
-    setSelectedMunicipality('All');
-    setSelectedProgram('All');
-    setSelectedYear('All');
-    setSelectedProjectId('All');
-    setSelectedStatus('All');
-    setSearchQuery('');
-    setOnlyLacking(false);
-    setSelectedProjectCode(null);
-    setShowExecutiveBrief(false);
-    setBriefMode('filtered');
+
+    try {
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: u, password: p }),
+      });
+
+      const data = await res.json().catch(() => ({}));
+      if (
+        !res.ok ||
+        !data?.ok ||
+        !data?.user ||
+        (data.user.role !== 'focal' && data.user.role !== 'admin')
+      ) {
+        setAuthError(data?.error || 'Invalid username or access code.');
+        return;
+      }
+
+      const province = formatAccountProvince(data.user.province);
+      const matched: FocalAccount = {
+        username: data.user.username,
+        label: data.user.label || data.user.username,
+        province,
+        role: data.user.role,
+      };
+
+      setActiveAccount(matched);
+      setUsernameInput('');
+      setPasscodeInput('');
+      setSelectedProvince(province === 'ALL' ? 'All' : province);
+      setSelectedMunicipality('All');
+      setSelectedProgram('All');
+      setSelectedYear('All');
+      setSelectedProjectId('All');
+      setSelectedStatus('All');
+      setSearchQuery('');
+      setOnlyLacking(false);
+      setSelectedProjectCode(null);
+      setShowExecutiveBrief(false);
+      setBriefMode('filtered');
+    } catch {
+      setAuthError('Unable to reach authentication server. Please try again.');
+    } finally {
+      setLoggingIn(false);
+    }
   }
 
   function handleResetProvinceScope() {
@@ -378,10 +410,18 @@ export default function TeamAccessPage() {
     setProjectPage(1);
   }
 
-  function handleSwitchAccount() {
-    setActiveAccount(null);
-    setShowExecutiveBrief(false);
-    setAuthError(null);
+  async function handleSwitchAccount() {
+    try {
+      await fetch('/api/auth/logout', { method: 'POST' });
+    } catch {
+      // Clear local state regardless of network response
+    } finally {
+      setActiveAccount(null);
+      setPulseProjects([]);
+      setLackingByCode({});
+      setShowExecutiveBrief(false);
+      setAuthError(null);
+    }
   }
 
   const scopedProjects: EnrichedProject[] = useMemo(() => {
@@ -1093,7 +1133,14 @@ export default function TeamAccessPage() {
           </div>
         </div>
 
-        {!activeAccount ? (
+        {checkingAuth ? (
+          <div className="max-w-lg mx-auto rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm">
+            <p className="text-sm font-black text-[#061534]">Verifying Session...</p>
+            <p className="mt-1 text-xs text-slate-500">
+              Checking your PDMU Team Access credentials.
+            </p>
+          </div>
+        ) : !activeAccount ? (
           <div className="max-w-lg mx-auto rounded-2xl border-2 border-slate-200 bg-white p-6 sm:p-7 shadow-sm">
             <h2 className="text-lg font-black text-[#061534]">
               PDMU Focal / Regional Sign-In
@@ -1112,8 +1159,9 @@ export default function TeamAccessPage() {
                   value={usernameInput}
                   onChange={(e) => setUsernameInput(e.target.value)}
                   required
+                  disabled={loggingIn}
                   placeholder="Enter PDMU username"
-                  className="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#061534]"
+                  className="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#061534] disabled:opacity-60"
                 />
               </div>
 
@@ -1126,8 +1174,9 @@ export default function TeamAccessPage() {
                   value={passcodeInput}
                   onChange={(e) => setPasscodeInput(e.target.value)}
                   required
+                  disabled={loggingIn}
                   placeholder="Enter access code"
-                  className="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#061534]"
+                  className="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#061534] disabled:opacity-60"
                 />
               </div>
 
@@ -1139,9 +1188,10 @@ export default function TeamAccessPage() {
 
               <button
                 type="submit"
-                className="w-full bg-[#061534] hover:bg-[#0d2558] text-white text-xs font-extrabold uppercase tracking-wider py-3 rounded-xl shadow-sm transition cursor-pointer"
+                disabled={loggingIn}
+                className="w-full bg-[#061534] hover:bg-[#0d2558] text-white text-xs font-extrabold uppercase tracking-wider py-3 rounded-xl shadow-sm transition cursor-pointer disabled:opacity-60"
               >
-                Open Area Dashboard &rarr;
+                {loggingIn ? 'Verifying...' : 'Open Area Dashboard →'}
               </button>
             </form>
           </div>
