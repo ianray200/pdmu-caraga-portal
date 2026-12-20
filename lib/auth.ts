@@ -112,63 +112,80 @@ export function requireRole(
 
 interface AccountConfig {
   username: string;
-  envKey: string;
+  envKeys: string[];
   role: UserRole;
   province?: string;
   label: string;
 }
 
-const ACCOUNTS: AccountConfig[] = [
-  {
-    username: 'pdmu.admin',
-    envKey: 'PDMU_ADMIN_PASSWORD',
-    role: 'admin',
-    province: 'ALL',
-    label: 'PDMU Portal Administrator',
-  },
-  {
-    username: 'pdmu.regional',
-    envKey: 'PDMU_PASS_REGIONAL',
-    role: 'focal',
-    province: 'ALL',
-    label: 'PDMU Regional Focal',
-  },
-  {
-    username: 'pdmu.adn',
-    envKey: 'PDMU_PASS_ADN',
-    role: 'focal',
-    province: 'Agusan del Norte',
-    label: 'Agusan del Norte Focal',
-  },
-  {
-    username: 'pdmu.ads',
-    envKey: 'PDMU_PASS_ADS',
-    role: 'focal',
-    province: 'Agusan del Sur',
-    label: 'Agusan del Sur Focal',
-  },
-  {
-    username: 'pdmu.sdn',
-    envKey: 'PDMU_PASS_SDN',
-    role: 'focal',
-    province: 'Surigao del Norte',
-    label: 'Surigao del Norte Focal',
-  },
-  {
-    username: 'pdmu.sds',
-    envKey: 'PDMU_PASS_SDS',
-    role: 'focal',
-    province: 'Surigao del Sur',
-    label: 'Surigao del Sur Focal',
-  },
-  {
-    username: 'pdmu.pdi',
-    envKey: 'PDMU_PASS_PDI',
-    role: 'focal',
-    province: 'Province of Dinagat Islands',
-    label: 'Dinagat Islands Focal',
-  },
-];
+function getAccounts(): AccountConfig[] {
+  const adminUser = cleanEnv(process.env.PDMU_ADMIN_USER).toLowerCase() || 'pdmu.admin';
+  const defaultFocalUser = cleanEnv(process.env.PDMU_FOCAL_USER).toLowerCase();
+
+  const accounts: AccountConfig[] = [
+    {
+      username: adminUser,
+      envKeys: ['PDMU_ADMIN_PASS', 'PDMU_ADMIN_PASSWORD'],
+      role: 'admin',
+      province: 'ALL',
+      label: 'PDMU Portal Administrator',
+    },
+    {
+      username: 'pdmu.regional',
+      envKeys: ['PDMU_PASS_REGIONAL', 'PDMU_FOCAL_PASS'],
+      role: 'focal',
+      province: 'ALL',
+      label: 'PDMU Regional Focal',
+    },
+    {
+      username: 'pdmu.adn',
+      envKeys: ['PDMU_PASS_ADN', 'PDMU_FOCAL_PASS'],
+      role: 'focal',
+      province: 'Agusan del Norte',
+      label: 'Agusan del Norte Focal',
+    },
+    {
+      username: 'pdmu.ads',
+      envKeys: ['PDMU_PASS_ADS', 'PDMU_FOCAL_PASS'],
+      role: 'focal',
+      province: 'Agusan del Sur',
+      label: 'Agusan del Sur Focal',
+    },
+    {
+      username: 'pdmu.sdn',
+      envKeys: ['PDMU_PASS_SDN', 'PDMU_FOCAL_PASS'],
+      role: 'focal',
+      province: 'Surigao del Norte',
+      label: 'Surigao del Norte Focal',
+    },
+    {
+      username: 'pdmu.sds',
+      envKeys: ['PDMU_PASS_SDS', 'PDMU_FOCAL_PASS'],
+      role: 'focal',
+      province: 'Surigao del Sur',
+      label: 'Surigao del Sur Focal',
+    },
+    {
+      username: 'pdmu.pdi',
+      envKeys: ['PDMU_PASS_PDI', 'PDMU_FOCAL_PASS'],
+      role: 'focal',
+      province: 'Province of Dinagat Islands',
+      label: 'Dinagat Islands Focal',
+    },
+  ];
+
+  if (defaultFocalUser && !accounts.some((a) => a.username === defaultFocalUser)) {
+    accounts.push({
+      username: defaultFocalUser,
+      envKeys: ['PDMU_FOCAL_PASS'],
+      role: 'focal',
+      province: 'ALL',
+      label: 'PDMU Focal User',
+    });
+  }
+
+  return accounts;
+}
 
 export function authenticateUser(
   rawUsername: string,
@@ -178,9 +195,11 @@ export function authenticateUser(
   const password = rawPassword.trim();
   if (!username || !password) return null;
 
-  // Support legacy email-style login (e.g. adn.pdmu@dilgcaraga.gov.ph -> pdmu.adn)
+  const adminUser = cleanEnv(process.env.PDMU_ADMIN_USER).toLowerCase() || 'pdmu.admin';
+
   const aliasMap: Record<string, string> = {
-    admin: 'pdmu.admin',
+    admin: adminUser,
+    'pdmu.admin': adminUser,
     'regional.pdmu@dilgcaraga.gov.ph': 'pdmu.regional',
     'adn.pdmu@dilgcaraga.gov.ph': 'pdmu.adn',
     'ads.pdmu@dilgcaraga.gov.ph': 'pdmu.ads',
@@ -190,12 +209,14 @@ export function authenticateUser(
   };
 
   const resolvedUsername = aliasMap[username] || username;
-  const account = ACCOUNTS.find((a) => a.username === resolvedUsername);
+  const account = getAccounts().find((a) => a.username === resolvedUsername);
   if (!account) return null;
 
-  const expectedPassword = cleanEnv(process.env[account.envKey]);
-  if (!expectedPassword) return null;
+  const expectedPassword = account.envKeys
+    .map((k) => cleanEnv(process.env[k]))
+    .find((v) => v.length > 0);
 
+  if (!expectedPassword) return null;
   if (!safeEqual(password, expectedPassword)) return null;
 
   return {
