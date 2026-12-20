@@ -127,6 +127,7 @@ export async function POST(req: NextRequest) {
       'delete',
       'addsheet',
       'addcolumn',
+      'renamecolumn',
       'deletecolumn',
     ];
     if (!allowedActions.includes(action)) {
