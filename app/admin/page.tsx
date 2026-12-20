@@ -38,7 +38,6 @@ export interface IssueConcernItem {
 const STORAGE_KEY = 'pdmu_recent_activities_v1';
 const ADMIN_AVATAR_STORAGE_KEY = 'pdmu_admin_avatar_v1';
 const DEFAULT_ADMIN_AVATAR = '/admin-profile.jpg';
-const ADMIN_TEMP_PASSCODE = 'PDMU-ADMIN-2026';
 const TARGET_MAX_BYTES = 2.5 * 1024 * 1024;
 
 function normalizePhotoUrl(rawUrl?: string): string {
@@ -290,6 +289,8 @@ export default function AdminPortalPage() {
   const [passcode, setPasscode] = useState('');
   const [showPasscode, setShowPasscode] = useState(false);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [checkingAuth, setCheckingAuth] = useState(true);
+  const [loggingIn, setLoggingIn] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<'activities' | 'inbox'>('activities');
   const [searchQuery, setSearchQuery] = useState('');
@@ -420,7 +421,25 @@ export default function AdminPortalPage() {
   };
 
   useEffect(() => {
+    let active = true;
+
+    const checkSession = async () => {
+      try {
+        const res = await fetch('/api/auth/me', { cache: 'no-store' });
+        const data = await res.json().catch(() => ({}));
+        if (active && res.ok && data?.authenticated && data?.user?.role === 'admin') {
+          setIsAuthenticated(true);
+        }
+      } catch {
+        // Ignore session check failure and stay logged out
+      } finally {
+        if (active) setCheckingAuth(false);
+      }
+    };
+
+    checkSession();
     loadActivities();
+
     try {
       const savedAvatar = window.localStorage.getItem(ADMIN_AVATAR_STORAGE_KEY);
       if (savedAvatar && savedAvatar.trim()) {
@@ -430,6 +449,10 @@ export default function AdminPortalPage() {
     } catch {
       // Ignore localStorage read errors
     }
+
+    return () => {
+      active = false;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -439,15 +462,52 @@ export default function AdminPortalPage() {
     }
   }, [isAuthenticated]);
 
-  const handleLogin = (e: React.FormEvent) => {
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (passcode.trim() !== ADMIN_TEMP_PASSCODE) {
-      setAuthError('Invalid admin access code.');
+    const trimmedPass = passcode.trim();
+    if (!trimmedPass) {
+      setAuthError('Please enter your admin passcode.');
       return;
     }
+
+    setLoggingIn(true);
     setAuthError(null);
-    setIsAuthenticated(true);
-    setPasscode('');
+
+    try {
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          username: 'pdmu.admin',
+          password: trimmedPass,
+        }),
+      });
+
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.ok || data?.user?.role !== 'admin') {
+        setAuthError(data?.error || 'Invalid admin access code.');
+        return;
+      }
+
+      setIsAuthenticated(true);
+      setPasscode('');
+    } catch {
+      setAuthError('Unable to reach authentication server. Please try again.');
+    } finally {
+      setLoggingIn(false);
+    }
+  };
+
+  const handleLogout = async () => {
+    try {
+      await fetch('/api/auth/logout', { method: 'POST' });
+    } catch {
+      // Clear local state regardless of network response
+    } finally {
+      setIsAuthenticated(false);
+      setIssues([]);
+      setStatusMsg(null);
+    }
   };
 
   const handleAdminAvatarChange = async (
@@ -805,7 +865,14 @@ export default function AdminPortalPage() {
       <Navbar />
 
       <main className="mx-auto max-w-[1440px] px-4 py-6 sm:px-6 lg:px-8">
-        {!isAuthenticated ? (
+        {checkingAuth ? (
+          <section className="mx-auto max-w-md rounded-3xl border border-slate-200/90 bg-white p-8 text-center shadow-sm">
+            <p className="text-sm font-bold text-[#061534]">Verifying Admin Session...</p>
+            <p className="mt-1 text-xs text-slate-500">
+              Please wait while we check your credentials.
+            </p>
+          </section>
+        ) : !isAuthenticated ? (
           <section className="mx-auto max-w-4xl overflow-hidden rounded-3xl border border-slate-200/90 bg-white p-3 shadow-xl sm:p-4">
             <div className="grid grid-cols-1 items-stretch gap-6 md:grid-cols-12 md:gap-8">
               {/* Left Dark Navy + Amber Feature Panel */}
@@ -866,7 +933,8 @@ export default function AdminPortalPage() {
                         value={passcode}
                         onChange={(e) => setPasscode(e.target.value)}
                         placeholder="Enter admin passcode"
-                        className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 focus:border-[#061534] focus:bg-white focus:outline-none"
+                        disabled={loggingIn}
+                        className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 focus:border-[#061534] focus:bg-white focus:outline-none disabled:opacity-60"
                       />
                       <button
                         type="button"
@@ -886,9 +954,10 @@ export default function AdminPortalPage() {
 
                   <button
                     type="submit"
-                    className="w-full cursor-pointer rounded-xl bg-[#061534] px-4 py-3 text-sm font-bold text-amber-300 shadow-md transition hover:bg-[#0c2456]"
+                    disabled={loggingIn}
+                    className="w-full cursor-pointer rounded-xl bg-[#061534] px-4 py-3 text-sm font-bold text-amber-300 shadow-md transition hover:bg-[#0c2456] disabled:opacity-60"
                   >
-                    Unlock Admin Portal
+                    {loggingIn ? 'Verifying...' : 'Unlock Admin Portal'}
                   </button>
                 </form>
 
@@ -988,7 +1057,7 @@ export default function AdminPortalPage() {
               <div className="mt-6 border-t border-slate-100 pt-4">
                 <button
                   type="button"
-                  onClick={() => setIsAuthenticated(false)}
+                  onClick={handleLogout}
                   className="w-full cursor-pointer rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold text-slate-600 transition hover:bg-slate-50 hover:text-rose-600"
                 >
                   Lock Admin Session
