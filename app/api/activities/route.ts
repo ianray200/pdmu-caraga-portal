@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { requireRole } from '@/lib/auth';
 
 const SUPABASE_URL = process.env.SUPABASE_URL;
-const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY;
+const SUPABASE_KEY =
+  process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY;
 
 interface SupabaseActivityRow {
   id: string;
@@ -15,8 +17,8 @@ interface SupabaseActivityRow {
 
 function getHeaders() {
   return {
-    apikey: SUPABASE_ANON_KEY!,
-    Authorization: `Bearer ${SUPABASE_ANON_KEY!}`,
+    apikey: SUPABASE_KEY!,
+    Authorization: `Bearer ${SUPABASE_KEY!}`,
     'Content-Type': 'application/json',
     Prefer: 'return=representation',
   };
@@ -41,9 +43,9 @@ function normalizeRow(row: SupabaseActivityRow) {
 }
 
 export async function GET() {
-  if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
+  if (!SUPABASE_URL || !SUPABASE_KEY) {
     return NextResponse.json(
-      { error: 'Missing SUPABASE_URL or SUPABASE_ANON_KEY environment variables.' },
+      { error: 'Missing SUPABASE_URL or Supabase key environment variables.' },
       { status: 500 }
     );
   }
@@ -75,9 +77,14 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
-  if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
+  const auth = requireRole(req, ['admin']);
+  if (!auth.ok) {
+    return NextResponse.json({ ok: false, error: auth.error }, { status: auth.status });
+  }
+
+  if (!SUPABASE_URL || !SUPABASE_KEY) {
     return NextResponse.json(
-      { error: 'Missing SUPABASE_URL or SUPABASE_ANON_KEY environment variables.' },
+      { error: 'Missing SUPABASE_URL or Supabase key environment variables.' },
       { status: 500 }
     );
   }
