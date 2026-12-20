@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { requireRole } from '@/lib/auth';
 
 const SUPABASE_URL = process.env.SUPABASE_URL;
-const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY;
+const SUPABASE_KEY =
+  process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY;
 const STORAGE_BUCKET = 'activities';
 
 interface SupabaseActivityRow {
@@ -16,8 +18,8 @@ interface SupabaseActivityRow {
 
 function getHeaders() {
   return {
-    apikey: SUPABASE_ANON_KEY!,
-    Authorization: `Bearer ${SUPABASE_ANON_KEY!}`,
+    apikey: SUPABASE_KEY!,
+    Authorization: `Bearer ${SUPABASE_KEY!}`,
     'Content-Type': 'application/json',
     Prefer: 'return=representation',
   };
@@ -65,8 +67,8 @@ async function deleteStorageFiles(urls: string[], baseUrl: string) {
   await fetch(endpoint, {
     method: 'DELETE',
     headers: {
-      apikey: SUPABASE_ANON_KEY!,
-      Authorization: `Bearer ${SUPABASE_ANON_KEY!}`,
+      apikey: SUPABASE_KEY!,
+      Authorization: `Bearer ${SUPABASE_KEY!}`,
       'Content-Type': 'application/json',
     },
     body: JSON.stringify({ prefixes: paths }),
@@ -79,9 +81,14 @@ export async function PATCH(
   req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
-  if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
+  const auth = requireRole(req, ['admin']);
+  if (!auth.ok) {
+    return NextResponse.json({ ok: false, error: auth.error }, { status: auth.status });
+  }
+
+  if (!SUPABASE_URL || !SUPABASE_KEY) {
     return NextResponse.json(
-      { error: 'Missing SUPABASE_URL or SUPABASE_ANON_KEY environment variables.' },
+      { error: 'Missing SUPABASE_URL or Supabase key environment variables.' },
       { status: 500 }
     );
   }
@@ -148,12 +155,17 @@ export async function PATCH(
 }
 
 export async function DELETE(
-  _req: NextRequest,
+  req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
-  if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
+  const auth = requireRole(req, ['admin']);
+  if (!auth.ok) {
+    return NextResponse.json({ ok: false, error: auth.error }, { status: auth.status });
+  }
+
+  if (!SUPABASE_URL || !SUPABASE_KEY) {
     return NextResponse.json(
-      { error: 'Missing SUPABASE_URL or SUPABASE_ANON_KEY environment variables.' },
+      { error: 'Missing SUPABASE_URL or Supabase key environment variables.' },
       { status: 500 }
     );
   }
