@@ -154,6 +154,8 @@ export default function PdmuPortalAuth() {
 
   if (session) {
     const isAdmin = session.role === 'admin';
+    const canSwitchProvince =
+  isAdmin || (session.assignedProvince || session.province || '').toUpperCase() === 'ALL';
     const scopeLabel = isAdmin
       ? 'Caraga Region (All Areas)'
       : session.assignedProvince || session.province || 'Assigned Area';
