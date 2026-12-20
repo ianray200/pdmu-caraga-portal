@@ -1,16 +1,64 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { requireRole } from '@/lib/auth';
 
-const DEFAULT_TOKEN = process.env.PDMU_TRACKER_SCRIPT_TOKEN || 'PDMU_CARAGA_TRACKER_2026';
+const DEFAULT_TOKEN =
+  (process.env.PDMU_TRACKER_SCRIPT_TOKEN || 'PDMU_CARAGA_TRACKER_2026').trim();
 
-function getScriptUrl(): string {
-  return (process.env.PDMU_TRACKER_SCRIPT_URL || '').trim();
+type ProvinceCode = 'ADN' | 'ADS' | 'SDN' | 'SDS' | 'PDI';
+
+function toProvinceCode(raw?: string | null): ProvinceCode | null {
+  const val = (raw || '').trim().toLowerCase();
+  if (!val) return null;
+  if (val === 'adn' || val.includes('agusan del norte')) return 'ADN';
+  if (val === 'ads' || val.includes('agusan del sur')) return 'ADS';
+  if (val === 'sdn' || val.includes('surigao del norte')) return 'SDN';
+  if (val === 'sds' || val.includes('surigao del sur')) return 'SDS';
+  if (val === 'pdi' || val.includes('dinagat')) return 'PDI';
+  return null;
+}
+
+function getScriptUrlForProvince(code: ProvinceCode): string {
+  const map: Record<ProvinceCode, string | undefined> = {
+    ADN: process.env.PDMU_TRACKER_URL_ADN,
+    ADS: process.env.PDMU_TRACKER_URL_ADS,
+    SDN: process.env.PDMU_TRACKER_URL_SDN || process.env.PDMU_TRACKER_SCRIPT_URL,
+    SDS: process.env.PDMU_TRACKER_URL_SDS,
+    PDI: process.env.PDMU_TRACKER_URL_PDI,
+  };
+  return (map[code] || '').trim();
+}
+
+function resolveTargetProvince(
+  userProvince: string | undefined,
+  requestedProvince?: string | null
+): ProvinceCode {
+  const isAll = !userProvince || userProvince.toUpperCase() === 'ALL';
+  if (isAll) {
+    return toProvinceCode(requestedProvince) || 'SDN';
+  }
+  return toProvinceCode(userProvince) || 'SDN';
 }
 
 export async function GET(req: NextRequest) {
-  const scriptUrl = getScriptUrl();
+  const auth = requireRole(req, ['admin', 'focal']);
+  if (!auth.ok) {
+    return NextResponse.json(
+      { ok: false, error: auth.error },
+      { status: auth.status }
+    );
+  }
+
+  const requestedProvince = req.nextUrl.searchParams.get('province');
+  const targetProvince = resolveTargetProvince(auth.user.province, requestedProvince);
+  const scriptUrl = getScriptUrlForProvince(targetProvince);
+
   if (!scriptUrl) {
     return NextResponse.json(
-      { ok: false, error: 'Missing PDMU_TRACKER_SCRIPT_URL in environment variables' },
+      {
+        ok: false,
+        province: targetProvince,
+        error: `No Google Sheet tracker configured yet for ${targetProvince} (missing PDMU_TRACKER_URL_${targetProvince}).`,
+      },
       { status: 500 }
     );
   }
@@ -32,7 +80,7 @@ export async function GET(req: NextRequest) {
     });
 
     const rawText = await res.text();
-    let parsed: unknown;
+    let parsed: Record<string, unknown>;
     try {
       parsed = JSON.parse(rawText);
     } catch {
@@ -46,7 +94,10 @@ export async function GET(req: NextRequest) {
       );
     }
 
-    return NextResponse.json(parsed, { status: res.ok ? 200 : res.status });
+    return NextResponse.json(
+      { ...parsed, province: targetProvince },
+      { status: res.ok ? 200 : res.status }
+    );
   } catch (err) {
     return NextResponse.json(
       {
@@ -59,19 +110,36 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  const scriptUrl = getScriptUrl();
-  if (!scriptUrl) {
+  const auth = requireRole(req, ['admin', 'focal']);
+  if (!auth.ok) {
     return NextResponse.json(
-      { ok: false, error: 'Missing PDMU_TRACKER_SCRIPT_URL in environment variables' },
-      { status: 500 }
+      { ok: false, error: auth.error },
+      { status: auth.status }
     );
   }
 
   try {
     const body = await req.json();
+    const targetProvince = resolveTargetProvince(
+      auth.user.province,
+      typeof body?.province === 'string' ? body.province : null
+    );
+    const scriptUrl = getScriptUrlForProvince(targetProvince);
+
+    if (!scriptUrl) {
+      return NextResponse.json(
+        {
+          ok: false,
+          province: targetProvince,
+          error: `No Google Sheet tracker configured yet for ${targetProvince} (missing PDMU_TRACKER_URL_${targetProvince}).`,
+        },
+        { status: 500 }
+      );
+    }
+
     const payload = {
       ...body,
-      token: body.token || DEFAULT_TOKEN,
+      token: DEFAULT_TOKEN,
     };
 
     const res = await fetch(scriptUrl, {
@@ -83,7 +151,7 @@ export async function POST(req: NextRequest) {
     });
 
     const rawText = await res.text();
-    let parsed: unknown;
+    let parsed: Record<string, unknown>;
     try {
       parsed = JSON.parse(rawText);
     } catch {
@@ -97,7 +165,10 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    return NextResponse.json(parsed, { status: res.ok ? 200 : res.status });
+    return NextResponse.json(
+      { ...parsed, province: targetProvince },
+      { status: res.ok ? 200 : res.status }
+    );
   } catch (err) {
     return NextResponse.json(
       {
