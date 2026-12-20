@@ -1,35 +1,83 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import PdmuTrackerDashboard from './PdmuTrackerDashboard';
 
-type Role = 'ADMIN' | 'USER';
+type LoginMode = 'ADMIN' | 'USER';
 
 const PROVINCES = [
   'Agusan del Norte',
   'Agusan del Sur',
   'Surigao del Norte',
   'Surigao del Sur',
-  'Dinagat Islands',
+  'Province of Dinagat Islands',
 ];
 
 interface SessionUser {
-  role: Role;
+  role: 'admin' | 'focal';
   username: string;
+  province?: string;
   assignedProvince?: string;
+  label?: string;
+}
+
+function normalizeUser(raw: Record<string, unknown>): SessionUser {
+  const rawRole = String(raw.role || '').toLowerCase();
+  const role: 'admin' | 'focal' = rawRole === 'admin' ? 'admin' : 'focal';
+  const assignedProvince =
+    typeof raw.assignedProvince === 'string'
+      ? raw.assignedProvince
+      : typeof raw.province === 'string'
+      ? raw.province
+      : undefined;
+
+  return {
+    role,
+    username: String(raw.username || ''),
+    province: assignedProvince,
+    assignedProvince,
+    label: typeof raw.label === 'string' ? raw.label : undefined,
+  };
 }
 
 export default function PdmuPortalAuth() {
-  const [role, setRole] = useState<Role>('ADMIN');
+  const [role, setRole] = useState<LoginMode>('ADMIN');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [province, setProvince] = useState(PROVINCES[0]);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [checkingSession, setCheckingSession] = useState(true);
   const [session, setSession] = useState<SessionUser | null>(null);
   const [activeNav, setActiveNav] = useState<'workspace' | 'lacking' | 'letters'>('workspace');
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+
+  // Rehydrate session from HttpOnly cookie on page load / refresh
+  useEffect(() => {
+    let active = true;
+    async function checkSession() {
+      try {
+        const res = await fetch('/api/auth/me', {
+          method: 'GET',
+          cache: 'no-store',
+          credentials: 'include',
+        });
+        const data = await res.json();
+        if (active && res.ok && data?.authenticated && data?.user) {
+          setSession(normalizeUser(data.user));
+        }
+      } catch {
+        // Ignore network errors on initial check; user stays on login form
+      } finally {
+        if (active) setCheckingSession(false);
+      }
+    }
+    checkSession();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   async function handleLogin(e: React.FormEvent) {
     e.preventDefault();
@@ -42,21 +90,31 @@ export default function PdmuPortalAuth() {
 
     setLoading(true);
     try {
-      const res = await fetch('/api/pdmu-auth/login', {
+      const res = await fetch('/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
         body: JSON.stringify({
           username: username.trim(),
           password,
-          role,
-          assignedProvince: role === 'USER' ? province : undefined,
         }),
       });
       const data = await res.json();
       if (!res.ok || !data.ok || !data.user) {
         throw new Error(data.error || 'Authentication failed.');
       }
-      setSession(data.user);
+
+      const normalized = normalizeUser(data.user);
+
+      // Optional guard: ensure selected mode matches authenticated role
+      if (role === 'ADMIN' && normalized.role !== 'admin') {
+        throw new Error('This account is a PDMU Focal account. Please switch to USER LOGIN.');
+      }
+      if (role === 'USER' && normalized.role === 'admin') {
+        throw new Error('This account is an Admin account. Please switch to ADMIN mode.');
+      }
+
+      setSession(normalized);
       setPassword('');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Login error.');
@@ -65,18 +123,40 @@ export default function PdmuPortalAuth() {
     }
   }
 
-  function handleSignOut() {
-    setSession(null);
-    setPassword('');
-    setActiveNav('workspace');
-    setMobileNavOpen(false);
+  async function handleSignOut() {
+    try {
+      await fetch('/api/auth/logout', {
+        method: 'POST',
+        credentials: 'include',
+      });
+    } catch {
+      // Proceed with local sign-out even if logout route fails
+    } finally {
+      setSession(null);
+      setPassword('');
+      setActiveNav('workspace');
+      setMobileNavOpen(false);
+    }
+  }
+
+  if (checkingSession) {
+    return (
+      <div className="flex-1 w-full bg-[#f4f6fb] flex items-center justify-center px-4 py-12">
+        <div className="rounded-2xl border border-slate-200 bg-white px-6 py-5 shadow-sm text-center">
+          <div className="text-xs font-extrabold uppercase tracking-wider text-[#061534]">
+            Verifying PDMU Session...
+          </div>
+          <p className="mt-1 text-[11px] text-slate-500">Please wait a moment.</p>
+        </div>
+      </div>
+    );
   }
 
   if (session) {
-    const isAdmin = session.role === 'ADMIN';
+    const isAdmin = session.role === 'admin';
     const scopeLabel = isAdmin
       ? 'Caraga Region (All Areas)'
-      : session.assignedProvince || 'Assigned Area';
+      : session.assignedProvince || session.province || 'Assigned Area';
 
     const sidebarContent = (
       <div className="flex h-full flex-col justify-between bg-[#061534] text-white">
@@ -205,7 +285,7 @@ export default function PdmuPortalAuth() {
                 <div className="text-[11px] text-slate-500">
                   Signed in as <strong className="text-slate-900">{session.username}</strong> •{' '}
                   <span className="font-bold text-amber-700">
-                    {isAdmin ? 'Admin' : `PDMU Focal • ${session.assignedProvince}`}
+                    {isAdmin ? 'Admin' : `PDMU Focal • ${scopeLabel}`}
                   </span>
                 </div>
               </div>
@@ -328,7 +408,6 @@ export default function PdmuPortalAuth() {
             </button>
           </form>
 
-          {/* USER LOGIN directly below ADMIN */}
           <div className="mt-4 space-y-2 border-t border-slate-200 pt-4">
             <button
               type="button"
