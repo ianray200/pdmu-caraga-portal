@@ -67,14 +67,14 @@ const EXPECTED_HEADERS = [
   'COUNTERPART',
 ];
 
+const CORE_COLUMN_COUNT = EXPECTED_HEADERS.length;
+
 function normalizeKey(str: string): string {
   return str
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, ' ')
     .trim();
 }
-
-const STANDARD_HEADER_SET = new Set(EXPECTED_HEADERS.map((h) => normalizeKey(h)));
 
 const KEY_ALIASES: Record<string, string[]> = {
   'project code': [
@@ -157,11 +157,44 @@ const KEY_ALIASES: Record<string, string[]> = {
   remarks: ['remarks', 'remark', 'notes', 'recommendation', 'recommendations'],
 };
 
+const CORE_FALLBACK_INDEX: Record<string, number> = {
+  'project code': 0,
+  'city/municipality': 1,
+  'project name': 2,
+  'national subsidy': 3,
+  'contract amount': 4,
+  disbursements: 5,
+  'status in subaybayan': 8,
+  'lacking documents': 9,
+  remarks: 11,
+};
+
 function getVal(row: TrackerRow, keyMatch: string, headersList?: string[]): string {
   const targetNorm = normalizeKey(keyMatch);
-  const candidates = KEY_ALIASES[targetNorm] || [keyMatch];
-  const entries = Object.entries(row).filter(([k]) => !k.startsWith('_'));
+  const fallbackIdx = CORE_FALLBACK_INDEX[targetNorm];
 
+  // 1. Positional header lookup first (handles renamed core columns seamlessly)
+  if (
+    fallbackIdx !== undefined &&
+    Array.isArray(headersList) &&
+    headersList[fallbackIdx]
+  ) {
+    const byPosHeader = row[headersList[fallbackIdx]];
+    if (
+      byPosHeader !== undefined &&
+      byPosHeader !== null &&
+      String(byPosHeader).trim() !== ''
+    ) {
+      return String(byPosHeader).trim();
+    }
+  }
+
+  const candidates = KEY_ALIASES[targetNorm] || [keyMatch];
+  const entries = Object.entries(row).filter(
+    ([k]) => !k.startsWith('_') && k !== 'Program / Sheet'
+  );
+
+  // 2. Exact alias match
   for (const cand of candidates) {
     const cNorm = normalizeKey(cand);
     const exact = entries.find(([k]) => normalizeKey(k) === cNorm);
@@ -170,6 +203,7 @@ function getVal(row: TrackerRow, keyMatch: string, headersList?: string[]): stri
     }
   }
 
+  // 3. Partial alias match
   for (const cand of candidates) {
     const cNorm = normalizeKey(cand);
     if (!cNorm) continue;
@@ -182,29 +216,11 @@ function getVal(row: TrackerRow, keyMatch: string, headersList?: string[]): stri
     }
   }
 
-  if (Array.isArray(headersList) && headersList.length > 0) {
-    const matchedHeaderIdx = headersList.findIndex((h) => {
-      const hNorm = normalizeKey(h);
-      return candidates.some((c) => {
-        const cNorm = normalizeKey(c);
-        return hNorm === cNorm || hNorm.includes(cNorm) || cNorm.includes(hNorm);
-      });
-    });
-
-    if (matchedHeaderIdx >= 0) {
-      const byHeaderName = row[headersList[matchedHeaderIdx]];
-      if (byHeaderName !== undefined && byHeaderName !== null && String(byHeaderName).trim() !== '') {
-        return String(byHeaderName).trim();
-      }
-      const positionalEntry = entries[matchedHeaderIdx];
-      if (
-        positionalEntry &&
-        positionalEntry[1] !== undefined &&
-        positionalEntry[1] !== null &&
-        String(positionalEntry[1]).trim() !== ''
-      ) {
-        return String(positionalEntry[1]).trim();
-      }
+  // 4. Positional entry fallback
+  if (fallbackIdx !== undefined && entries[fallbackIdx]) {
+    const val = entries[fallbackIdx][1];
+    if (val !== undefined && val !== null && String(val).trim() !== '') {
+      return String(val).trim();
     }
   }
 
@@ -288,6 +304,13 @@ export default function PdmuTrackerDashboard({
   const [applyColumnToAll, setApplyColumnToAll] = useState<boolean>(true);
   const [columnTargetSheet, setColumnTargetSheet] = useState<string>('');
 
+  // Rename Column Modal
+  const [isRenameColumnOpen, setIsRenameColumnOpen] = useState<boolean>(false);
+  const [renameOldName, setRenameOldName] = useState<string>('');
+  const [renameNewName, setRenameNewName] = useState<string>('');
+  const [renameApplyToAll, setRenameApplyToAll] = useState<boolean>(true);
+  const [renameTargetSheet, setRenameTargetSheet] = useState<string>('');
+
   // Delete Column Modal
   const [isDeleteColumnOpen, setIsDeleteColumnOpen] = useState<boolean>(false);
   const [deleteColumnName, setDeleteColumnName] = useState<string>('');
@@ -329,13 +352,23 @@ export default function PdmuTrackerDashboard({
     }));
   }, [currentProvince]);
 
-  // Custom columns added beyond the 13 default core headers
+  // Dynamic labels for the 7 primary table columns (reflects any renames in Google Sheets)
+  const coreLabels = useMemo(
+    () => ({
+      projectCode: headers[0] || 'PROJECT CODE',
+      city: headers[1] || 'City/Municipality',
+      projectName: headers[2] || 'Project Name',
+      subsidy: headers[3] || 'National Subsidy',
+      status: headers[8] || 'Status in Subaybayan',
+      lacking: headers[9] || 'Lacking Documents',
+      remarks: headers[11] || 'Remarks',
+    }),
+    [headers]
+  );
+
+  // Custom columns added beyond the 13 core columns (Columns N+)
   const extraHeaders = useMemo(
-    () =>
-      headers.filter((h) => {
-        const norm = normalizeKey(h);
-        return norm && !STANDARD_HEADER_SET.has(norm);
-      }),
+    () => (headers.length > CORE_COLUMN_COUNT ? headers.slice(CORE_COLUMN_COUNT) : []),
     [headers]
   );
 
@@ -465,9 +498,8 @@ export default function PdmuTrackerDashboard({
   function openAddModal() {
     const empty: Record<string, string> = {};
     headers.forEach((h) => (empty[h] = ''));
-    if (cityFilter !== 'ALL') {
-      const cityHeader = headers.find((h) => normalizeKey(h).includes('city'));
-      if (cityHeader) empty[cityHeader] = cityFilter;
+    if (cityFilter !== 'ALL' && headers[1]) {
+      empty[headers[1]] = cityFilter;
     }
     const targetSheet =
       selectedProgram !== 'ALL' ? selectedProgram : programTabs[0] || 'RDP';
@@ -661,6 +693,65 @@ export default function PdmuTrackerDashboard({
       await fetchTracker(false, selectedProgram, currentProvince);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Unable to add column.');
+    } finally {
+      setIsSaving(false);
+    }
+  }
+
+  function openRenameColumnModal() {
+    const firstHeader = headers[9] || headers[0] || '';
+    setRenameOldName(firstHeader);
+    setRenameNewName(firstHeader);
+    setRenameApplyToAll(selectedProgram === 'ALL');
+    setRenameTargetSheet(
+      selectedProgram !== 'ALL' ? selectedProgram : programTabs[0] || 'RDP'
+    );
+    setIsRenameColumnOpen(true);
+  }
+
+  async function handleRenameColumn(e: React.FormEvent) {
+    e.preventDefault();
+    const oldName = renameOldName.trim();
+    const newName = renameNewName.trim();
+    if (!oldName || !newName) {
+      setErrorMsg('Please select a column and enter its new header title.');
+      return;
+    }
+    if (oldName === newName) {
+      setErrorMsg('The new column title is identical to the current title.');
+      return;
+    }
+
+    setIsSaving(true);
+    setErrorMsg('');
+    setStatusMsg('');
+    try {
+      const res = await fetch('/api/pdmu-tracker', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'renameColumn',
+          province: currentProvince,
+          oldColumnName: oldName,
+          newColumnName: newName,
+          applyToAll: renameApplyToAll,
+          sheetName: renameApplyToAll ? undefined : renameTargetSheet,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || data.ok === false) {
+        throw new Error(data.error || 'Failed to rename column in Google Sheet.');
+      }
+
+      setIsRenameColumnOpen(false);
+      setStatusMsg(
+        renameApplyToAll
+          ? `Column "${oldName}" renamed to "${newName}" across all program tabs in ${getProvinceFullName(currentProvince)}.`
+          : `Column "${oldName}" renamed to "${newName}" in "${renameTargetSheet}" (${getProvinceFullName(currentProvince)}).`
+      );
+      await fetchTracker(false, selectedProgram, currentProvince);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Unable to rename column.');
     } finally {
       setIsSaving(false);
     }
@@ -939,7 +1030,7 @@ ${letterMeta.signatoryTitle}`;
               Two-Way Google Sheet Sync &amp; Reminder Letter Generator
             </h2>
             <p className="text-sm text-slate-700">
-              Entries, programs, and columns added or removed here sync directly with the{' '}
+              Entries, programs, and column headers sync directly with the{' '}
               <span className="font-semibold text-[#061534]">
                 {getProvinceFullName(currentProvince)}
               </span>{' '}
@@ -975,6 +1066,14 @@ ${letterMeta.signatoryTitle}`;
               className="rounded-xl border border-[#061534] bg-white px-3.5 py-2 text-sm font-semibold text-[#061534] hover:bg-slate-50 cursor-pointer"
             >
               + Add Column
+            </button>
+            <button
+              type="button"
+              disabled={headers.length === 0 || isSaving}
+              onClick={openRenameColumnModal}
+              className="rounded-xl border border-slate-400 bg-slate-50 px-3.5 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-100 disabled:opacity-40 cursor-pointer"
+            >
+              Rename Column
             </button>
             <button
               type="button"
@@ -1206,13 +1305,13 @@ ${letterMeta.signatoryTitle}`;
             <thead className="bg-[#061534] font-semibold uppercase text-amber-300">
               <tr>
                 {selectedProgram === 'ALL' && <th className="px-3 py-2.5">Program</th>}
-                <th className="px-3 py-2.5">Project Code</th>
-                <th className="px-3 py-2.5">City/Municipality</th>
-                <th className="px-3 py-2.5">Project Name</th>
-                <th className="px-3 py-2.5">National Subsidy</th>
-                <th className="px-3 py-2.5">Status in Subaybayan</th>
-                <th className="px-3 py-2.5">Lacking Documents</th>
-                <th className="px-3 py-2.5">Remarks</th>
+                <th className="px-3 py-2.5">{coreLabels.projectCode}</th>
+                <th className="px-3 py-2.5">{coreLabels.city}</th>
+                <th className="px-3 py-2.5">{coreLabels.projectName}</th>
+                <th className="px-3 py-2.5">{coreLabels.subsidy}</th>
+                <th className="px-3 py-2.5">{coreLabels.status}</th>
+                <th className="px-3 py-2.5">{coreLabels.lacking}</th>
+                <th className="px-3 py-2.5">{coreLabels.remarks}</th>
                 {extraHeaders.map((col) => (
                   <th key={col} className="px-3 py-2.5 whitespace-nowrap">
                     {col}
@@ -1433,6 +1532,104 @@ ${letterMeta.signatoryTitle}`;
         </div>
       )}
 
+      {/* Rename Column Modal */}
+      {isRenameColumnOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-md rounded-xl bg-white p-6 text-slate-900 shadow-xl">
+            <h3 className="text-lg font-bold text-[#061534]">
+              Rename Column Header — {currentProvince}
+            </h3>
+            <p className="mt-1 text-xs text-slate-600">
+              Updates the column title in Row 2 of the{' '}
+              <strong>{getProvinceFullName(currentProvince)}</strong> Google Sheet and reflects
+              immediately in the web table and Add/Edit form.
+            </p>
+            <form onSubmit={handleRenameColumn} className="mt-4 space-y-4">
+              <div>
+                <label className="mb-1 block text-xs font-bold text-slate-800">
+                  Select Column to Rename
+                </label>
+                <select
+                  required
+                  value={renameOldName}
+                  onChange={(e) => {
+                    setRenameOldName(e.target.value);
+                    setRenameNewName(e.target.value);
+                  }}
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-900 focus:border-[#061534] focus:outline-none"
+                >
+                  {headers.map((col, idx) => (
+                    <option key={`${col}-${idx}`} value={col}>
+                      {col}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-bold text-slate-800">
+                  New Column Header Title
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={renameNewName}
+                  onChange={(e) => setRenameNewName(e.target.value)}
+                  placeholder="Enter new column header title"
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#061534] focus:outline-none"
+                />
+              </div>
+
+              <label className="flex items-center gap-2 text-xs font-semibold text-slate-800 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={renameApplyToAll}
+                  onChange={(e) => setRenameApplyToAll(e.target.checked)}
+                  className="accent-[#061534]"
+                />
+                <span>Rename across all program tabs in {currentProvince}</span>
+              </label>
+
+              {!renameApplyToAll && (
+                <div>
+                  <label className="mb-1 block text-xs font-bold text-slate-800">
+                    Target Program / Sheet
+                  </label>
+                  <select
+                    value={renameTargetSheet}
+                    onChange={(e) => setRenameTargetSheet(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-900"
+                  >
+                    {programTabs.map((tab) => (
+                      <option key={tab} value={tab}>
+                        {tab}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIsRenameColumnOpen(false)}
+                  className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-800 cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSaving || !renameOldName || !renameNewName.trim()}
+                  className="rounded-lg bg-[#061534] hover:bg-[#0d2558] px-4 py-2 text-sm font-medium text-white disabled:opacity-50 cursor-pointer"
+                >
+                  {isSaving ? 'Renaming...' : 'Save New Header Title'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
       {/* Delete Custom Column Modal */}
       {isDeleteColumnOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
@@ -1540,10 +1737,13 @@ ${letterMeta.signatoryTitle}`;
                   ))}
                 </select>
               </div>
-              {headers.map((header) => (
+              {headers.map((header, idx) => (
                 <div
-                  key={header}
+                  key={`${header}-${idx}`}
                   className={
+                    idx === 2 ||
+                    idx === 9 ||
+                    idx === 11 ||
                     normalizeKey(header).includes('lacking') ||
                     normalizeKey(header).includes('name') ||
                     normalizeKey(header).includes('remarks')
@@ -1552,7 +1752,9 @@ ${letterMeta.signatoryTitle}`;
                   }
                 >
                   <label className="mb-1 block text-xs font-bold text-slate-800">{header}</label>
-                  {normalizeKey(header).includes('lacking') ||
+                  {idx === 9 ||
+                  idx === 11 ||
+                  normalizeKey(header).includes('lacking') ||
                   normalizeKey(header).includes('remarks') ? (
                     <textarea
                       rows={3}
