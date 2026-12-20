@@ -173,7 +173,6 @@ function getVal(row: TrackerRow, keyMatch: string, headersList?: string[]): stri
   const targetNorm = normalizeKey(keyMatch);
   const fallbackIdx = CORE_FALLBACK_INDEX[targetNorm];
 
-  // 1. Positional header lookup first (handles renamed core columns seamlessly)
   if (
     fallbackIdx !== undefined &&
     Array.isArray(headersList) &&
@@ -194,7 +193,6 @@ function getVal(row: TrackerRow, keyMatch: string, headersList?: string[]): stri
     ([k]) => !k.startsWith('_') && k !== 'Program / Sheet'
   );
 
-  // 2. Exact alias match
   for (const cand of candidates) {
     const cNorm = normalizeKey(cand);
     const exact = entries.find(([k]) => normalizeKey(k) === cNorm);
@@ -203,7 +201,6 @@ function getVal(row: TrackerRow, keyMatch: string, headersList?: string[]): stri
     }
   }
 
-  // 3. Partial alias match
   for (const cand of candidates) {
     const cNorm = normalizeKey(cand);
     if (!cNorm) continue;
@@ -216,7 +213,6 @@ function getVal(row: TrackerRow, keyMatch: string, headersList?: string[]): stri
     }
   }
 
-  // 4. Positional entry fallback
   if (fallbackIdx !== undefined && entries[fallbackIdx]) {
     const val = entries[fallbackIdx][1];
     if (val !== undefined && val !== null && String(val).trim() !== '') {
@@ -225,6 +221,41 @@ function getVal(row: TrackerRow, keyMatch: string, headersList?: string[]): stri
   }
 
   return '';
+}
+
+function getCellDisplay(row: TrackerRow, header: string): string {
+  const direct = row[header];
+  if (direct !== undefined && direct !== null && String(direct).trim() !== '') {
+    return String(direct).trim();
+  }
+  const targetNorm = normalizeKey(header);
+  const match = Object.entries(row).find(
+    ([k]) => !k.startsWith('_') && k !== 'Program / Sheet' && normalizeKey(k) === targetNorm
+  );
+  if (match && match[1] !== undefined && match[1] !== null && String(match[1]).trim() !== '') {
+    return String(match[1]).trim();
+  }
+  return '';
+}
+
+function getColumnCellClass(header: string, colIdx: number): string {
+  const norm = normalizeKey(header);
+  if (colIdx === 0 || norm.includes('project code')) {
+    return 'px-3 py-2.5 font-semibold text-[#061534] whitespace-nowrap';
+  }
+  if (colIdx === 2 || norm === 'project name' || norm.includes('project title')) {
+    return 'px-3 py-2.5 font-medium text-slate-900 min-w-[220px]';
+  }
+  if (colIdx === 9 || norm.includes('lacking')) {
+    return 'px-3 py-2.5 font-semibold text-rose-700 whitespace-pre-line min-w-[200px]';
+  }
+  if (colIdx === 11 || norm.includes('remarks')) {
+    return 'px-3 py-2.5 text-slate-800 whitespace-pre-line min-w-[180px]';
+  }
+  if (colIdx >= CORE_COLUMN_COUNT) {
+    return 'px-3 py-2.5 text-slate-800 whitespace-pre-line min-w-[140px]';
+  }
+  return 'px-3 py-2.5 font-medium text-slate-900 whitespace-nowrap';
 }
 
 function formatPeso(raw: string): string {
@@ -352,21 +383,7 @@ export default function PdmuTrackerDashboard({
     }));
   }, [currentProvince]);
 
-  // Dynamic labels for the 7 primary table columns (reflects any renames in Google Sheets)
-  const coreLabels = useMemo(
-    () => ({
-      projectCode: headers[0] || 'PROJECT CODE',
-      city: headers[1] || 'City/Municipality',
-      projectName: headers[2] || 'Project Name',
-      subsidy: headers[3] || 'National Subsidy',
-      status: headers[8] || 'Status in Subaybayan',
-      lacking: headers[9] || 'Lacking Documents',
-      remarks: headers[11] || 'Remarks',
-    }),
-    [headers]
-  );
-
-  // Custom columns added beyond the 13 core columns (Columns N+)
+  // Custom columns added beyond the 13 core columns (Columns N+) — eligible for Delete Column
   const extraHeaders = useMemo(
     () => (headers.length > CORE_COLUMN_COUNT ? headers.slice(CORE_COLUMN_COUNT) : []),
     [headers]
@@ -474,20 +491,10 @@ export default function PdmuTrackerDashboard({
       if (statusFilter !== 'ALL' && status !== statusFilter) return false;
       if (lackingOnly && !hasLackingDocs(r, headers)) return false;
       if (!q) return true;
-      const matchesExtra = extraHeaders.some((eh) =>
-        String(r[eh] ?? '').toLowerCase().includes(q)
-      );
-      return (
-        matchesExtra ||
-        getVal(r, 'project code', headers).toLowerCase().includes(q) ||
-        getVal(r, 'project name', headers).toLowerCase().includes(q) ||
-        String(r._sheetName || '').toLowerCase().includes(q) ||
-        city.toLowerCase().includes(q) ||
-        getVal(r, 'lacking documents', headers).toLowerCase().includes(q) ||
-        getVal(r, 'remarks', headers).toLowerCase().includes(q)
-      );
+      if (String(r._sheetName || '').toLowerCase().includes(q)) return true;
+      return headers.some((h) => getCellDisplay(r, h).toLowerCase().includes(q));
     });
-  }, [rows, headers, extraHeaders, cityFilter, statusFilter, lackingOnly, searchQuery]);
+  }, [rows, headers, cityFilter, statusFilter, lackingOnly, searchQuery]);
 
   const summary = useMemo(() => {
     const total = filteredRows.length;
@@ -512,7 +519,7 @@ export default function PdmuTrackerDashboard({
   function openEditModal(row: TrackerRow) {
     const draft: Record<string, string> = {};
     headers.forEach((h) => {
-      draft[h] = row[h] !== undefined && row[h] !== null ? String(row[h]) : '';
+      draft[h] = getCellDisplay(row, h);
     });
     setFormData(draft);
     setEditingRowNumber(Number(row._rowNumber || 0));
@@ -997,7 +1004,7 @@ ${letterMeta.signatoryTitle}`;
     setStatusMsg('Reminder letter copied to clipboard.');
   }
 
-  const totalTableCols = (selectedProgram === 'ALL' ? 9 : 8) + extraHeaders.length;
+  const totalTableCols = (selectedProgram === 'ALL' ? 2 : 1) + headers.length;
 
   return (
     <div className="space-y-6 text-slate-900">
@@ -1282,7 +1289,7 @@ ${letterMeta.signatoryTitle}`;
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search code, project, program, docs..."
+            placeholder="Search any column, code, project, program..."
             className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-900 placeholder:text-slate-500 focus:border-[#061534] focus:outline-none"
           />
 
@@ -1298,26 +1305,25 @@ ${letterMeta.signatoryTitle}`;
         </div>
       </div>
 
-      {/* Table */}
+      {/* Table (Displays ALL Sheet Columns Dynamically) */}
       <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+        <div className="mb-2 flex items-center justify-between text-[11px] font-medium text-slate-500">
+          <span>Showing all {headers.length} monitoring columns from Google Sheet</span>
+          <span>Scroll horizontally &rarr; to view all fields</span>
+        </div>
         <div className="overflow-x-auto">
           <table className="min-w-full divide-y divide-slate-200 text-left text-xs text-slate-900">
             <thead className="bg-[#061534] font-semibold uppercase text-amber-300">
               <tr>
-                {selectedProgram === 'ALL' && <th className="px-3 py-2.5">Program</th>}
-                <th className="px-3 py-2.5">{coreLabels.projectCode}</th>
-                <th className="px-3 py-2.5">{coreLabels.city}</th>
-                <th className="px-3 py-2.5">{coreLabels.projectName}</th>
-                <th className="px-3 py-2.5">{coreLabels.subsidy}</th>
-                <th className="px-3 py-2.5">{coreLabels.status}</th>
-                <th className="px-3 py-2.5">{coreLabels.lacking}</th>
-                <th className="px-3 py-2.5">{coreLabels.remarks}</th>
-                {extraHeaders.map((col) => (
-                  <th key={col} className="px-3 py-2.5 whitespace-nowrap">
-                    {col}
+                {selectedProgram === 'ALL' && (
+                  <th className="px-3 py-2.5 whitespace-nowrap">Program</th>
+                )}
+                {headers.map((header, idx) => (
+                  <th key={`${header}-${idx}`} className="px-3 py-2.5 whitespace-nowrap">
+                    {header}
                   </th>
                 ))}
-                <th className="px-3 py-2.5">Actions</th>
+                <th className="px-3 py-2.5 whitespace-nowrap">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200 bg-white text-slate-900">
@@ -1350,34 +1356,17 @@ ${letterMeta.signatoryTitle}`;
                         {row._sheetName || '—'}
                       </td>
                     )}
-                    <td className="px-3 py-2.5 font-semibold text-[#061534] whitespace-nowrap">
-                      {getVal(row, 'project code', headers) || '—'}
-                    </td>
-                    <td className="px-3 py-2.5 font-medium text-slate-900 whitespace-nowrap">
-                      {getVal(row, 'city/municipality', headers) || '—'}
-                    </td>
-                    <td className="px-3 py-2.5 font-medium text-slate-900">
-                      {getVal(row, 'project name', headers) || '—'}
-                    </td>
-                    <td className="px-3 py-2.5 font-medium text-slate-900 whitespace-nowrap">
-                      {getVal(row, 'national subsidy', headers) || '—'}
-                    </td>
-                    <td className="px-3 py-2.5 font-medium text-slate-900 whitespace-nowrap">
-                      {getVal(row, 'status in subaybayan', headers) || '—'}
-                    </td>
-                    <td className="whitespace-pre-line px-3 py-2.5 font-semibold text-rose-700">
-                      {getVal(row, 'lacking documents', headers) || '—'}
-                    </td>
-                    <td className="px-3 py-2.5 text-slate-800">
-                      {getVal(row, 'remarks', headers) || '—'}
-                    </td>
-                    {extraHeaders.map((col) => (
-                      <td key={col} className="px-3 py-2.5 text-slate-800 whitespace-pre-line">
-                        {row[col] !== undefined && row[col] !== null && String(row[col]).trim() !== ''
-                          ? String(row[col])
-                          : '—'}
-                      </td>
-                    ))}
+                    {headers.map((header, colIdx) => {
+                      const val = getCellDisplay(row, header);
+                      return (
+                        <td
+                          key={`${header}-${colIdx}`}
+                          className={getColumnCellClass(header, colIdx)}
+                        >
+                          {val || '—'}
+                        </td>
+                      );
+                    })}
                     <td className="space-x-2 whitespace-nowrap px-3 py-2.5 font-semibold">
                       <button
                         type="button"
