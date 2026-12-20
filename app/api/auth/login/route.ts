@@ -5,68 +5,39 @@ import {
   createSessionToken,
 } from '@/lib/auth';
 
-const WINDOW_MS = 15 * 60 * 1000; // 15 minutes
-const MAX_ATTEMPTS = 10;
-const attemptsMap = new Map<string, { count: number; resetAt: number }>();
-
-function getClientIp(req: NextRequest): string {
-  return (
-    req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
-    req.headers.get('x-real-ip') ||
-    'unknown'
-  );
-}
-
-function checkRateLimit(ip: string): { allowed: boolean; retryAfterSec?: number } {
-  const now = Date.now();
-  const entry = attemptsMap.get(ip);
-
-  if (!entry || entry.resetAt <= now) {
-    attemptsMap.set(ip, { count: 1, resetAt: now + WINDOW_MS });
-    return { allowed: true };
-  }
-
-  if (entry.count >= MAX_ATTEMPTS) {
-    return {
-      allowed: false,
-      retryAfterSec: Math.ceil((entry.resetAt - now) / 1000),
-    };
-  }
-
-  entry.count += 1;
-  return { allowed: true };
-}
-
 export async function POST(req: NextRequest) {
   try {
-    const ip = getClientIp(req);
-    const limit = checkRateLimit(ip);
-    if (!limit.allowed) {
+    const body = await req.json();
+    const username = String(body?.username || '').trim();
+    const password = String(body?.password || '');
+
+    if (!username || !password) {
       return NextResponse.json(
-        {
-          ok: false,
-          error: `Too many login attempts. Try again in ${limit.retryAfterSec} seconds.`,
-        },
-        { status: 429 }
+        { ok: false, error: 'Please provide a valid username and password.' },
+        { status: 400 }
       );
     }
 
-    const body = await req.json();
-    const username = String(body?.username || 'pdmu.admin');
-    const password = String(body?.password || '');
-
-    const user = authenticateUser(username, password);
-    if (!user) {
+    const authenticated = authenticateUser(username, password);
+    if (!authenticated) {
       return NextResponse.json(
-        { ok: false, error: 'Invalid username or password.' },
+        { ok: false, error: 'Invalid username, password, or selected portal role.' },
         { status: 401 }
       );
     }
 
-    attemptsMap.delete(ip);
+    const { token, session } = createSessionToken(authenticated);
 
-    const { token, session } = createSessionToken(user);
-    const res = NextResponse.json({ ok: true, user: session }, { status: 200 });
+    const res = NextResponse.json({
+      ok: true,
+      user: {
+        username: session.username,
+        role: session.role,
+        province: session.province,
+        assignedProvince: session.province,
+        label: session.label,
+      },
+    });
 
     res.cookies.set(AUTH_COOKIE_NAME, token, {
       httpOnly: true,
@@ -77,12 +48,9 @@ export async function POST(req: NextRequest) {
     });
 
     return res;
-  } catch (err) {
+  } catch {
     return NextResponse.json(
-      {
-        ok: false,
-        error: err instanceof Error ? err.message : 'Login failed.',
-      },
+      { ok: false, error: 'Unable to process login request.' },
       { status: 500 }
     );
   }
