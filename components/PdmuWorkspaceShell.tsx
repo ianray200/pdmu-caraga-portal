@@ -2,6 +2,8 @@
 
 import React, { useMemo, useState } from 'react';
 
+export type ProvinceCode = 'ADN' | 'ADS' | 'PDI' | 'SDN' | 'SDS';
+
 export interface PdmuTrackerRow {
   id?: string;
   projectCode?: string;
@@ -19,6 +21,9 @@ interface PdmuWorkspaceShellProps {
   role: 'admin' | 'focal' | string;
   username: string;
   assignedProvince?: string;
+  canSwitchProvince?: boolean;
+  activeProvince?: ProvinceCode;
+  onProvinceChange?: (province: ProvinceCode) => void;
   rows?: PdmuTrackerRow[];
   lastSyncedLabel?: string;
   isSyncing?: boolean;
@@ -30,6 +35,23 @@ interface PdmuWorkspaceShellProps {
 }
 
 type NavSection = 'all' | 'lacking' | 'complete';
+
+const PROVINCE_OPTIONS: { code: ProvinceCode; label: string; fullName: string }[] = [
+  { code: 'ADN', label: 'ADN', fullName: 'Agusan del Norte' },
+  { code: 'ADS', label: 'ADS', fullName: 'Agusan del Sur' },
+  { code: 'PDI', label: 'PDI', fullName: 'Dinagat Islands' },
+  { code: 'SDN', label: 'SDN', fullName: 'Surigao del Norte' },
+  { code: 'SDS', label: 'SDS', fullName: 'Surigao del Sur' },
+];
+
+function toProvinceCode(raw?: string): ProvinceCode {
+  const val = (raw || '').trim().toLowerCase();
+  if (val === 'adn' || val.includes('agusan del norte')) return 'ADN';
+  if (val === 'ads' || val.includes('agusan del sur')) return 'ADS';
+  if (val === 'pdi' || val.includes('dinagat')) return 'PDI';
+  if (val === 'sds' || val.includes('surigao del sur')) return 'SDS';
+  return 'SDN';
+}
 
 function pickText(row: PdmuTrackerRow, keys: string[]): string {
   for (const k of keys) {
@@ -45,6 +67,9 @@ export default function PdmuWorkspaceShell({
   role,
   username,
   assignedProvince,
+  canSwitchProvince,
+  activeProvince,
+  onProvinceChange,
   rows = [],
   lastSyncedLabel,
   isSyncing = false,
@@ -59,8 +84,22 @@ export default function PdmuWorkspaceShell({
   const [selectedMunicipality, setSelectedMunicipality] = useState<string>('ALL');
   const [selectedStatus, setSelectedStatus] = useState<string>('ALL');
   const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
+  const [internalProvince, setInternalProvince] = useState<ProvinceCode>(() =>
+    toProvinceCode(activeProvince || assignedProvince)
+  );
 
   const isAdmin = role.toLowerCase() === 'admin';
+  const allowProvinceSwitch =
+    canSwitchProvince ?? (isAdmin || (assignedProvince || '').trim().toUpperCase() === 'ALL');
+  const currentProvince = activeProvince || internalProvince;
+
+  function handleProvinceSelect(next: ProvinceCode) {
+    if (!allowProvinceSwitch) return;
+    setInternalProvince(next);
+    onProvinceChange?.(next);
+    setSelectedMunicipality('ALL');
+    setSelectedStatus('ALL');
+  }
 
   const normalizedRows = useMemo(() => {
     return rows.map((row, idx) => {
@@ -175,8 +214,8 @@ export default function PdmuWorkspaceShell({
             {isAdmin ? 'Admin Workspace' : 'Focal Workspace'}
           </h2>
           <p className="text-[11px] text-slate-300">
-            {isAdmin
-              ? 'Regional Monitoring & Sync'
+            {allowProvinceSwitch
+              ? `Regional Monitoring • ${currentProvince}`
               : assignedProvince
               ? `Area: ${assignedProvince}`
               : 'Assigned Area View'}
@@ -333,6 +372,24 @@ export default function PdmuWorkspaceShell({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            {allowProvinceSwitch ? (
+              <select
+                aria-label="Province Workspace"
+                value={currentProvince}
+                onChange={(e) => handleProvinceSelect(e.target.value as ProvinceCode)}
+                className="rounded-xl border border-amber-400 bg-amber-50 px-3 py-1.5 text-xs font-extrabold text-[#061534] focus:outline-none cursor-pointer"
+              >
+                {PROVINCE_OPTIONS.map((p) => (
+                  <option key={p.code} value={p.code}>
+                    {p.label} — {p.fullName}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <span className="rounded-full bg-amber-100 border border-amber-300 text-[#061534] px-3 py-1 text-[11px] font-extrabold">
+                {assignedProvince || currentProvince}
+              </span>
+            )}
             <span className="rounded-full bg-[#061534] text-amber-300 px-3 py-1 text-[11px] font-extrabold uppercase tracking-wide">
               {isAdmin ? 'Admin' : 'PDMU Focal'}
             </span>
@@ -360,7 +417,7 @@ export default function PdmuWorkspaceShell({
         </header>
 
         <div className="p-4 sm:p-6 space-y-5 flex-1">
-          {/* Quick Summary Cards (Drive Quick Access adapted to PDMU theme) */}
+          {/* Quick Summary Cards */}
           <section className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <button
               type="button"
