@@ -118,6 +118,14 @@ interface AccountConfig {
   label: string;
 }
 
+interface JsonUserEntry {
+  username: string;
+  password: string;
+  role: UserRole;
+  province?: string;
+  label: string;
+}
+
 function getAccounts(): AccountConfig[] {
   const adminUser = cleanEnv(process.env.PDMU_ADMIN_USER).toLowerCase() || 'pdmu.admin';
   const defaultFocalUser = cleanEnv(process.env.PDMU_FOCAL_USER).toLowerCase();
@@ -187,6 +195,72 @@ function getAccounts(): AccountConfig[] {
   return accounts;
 }
 
+function getJsonUsers(defaultAccounts: AccountConfig[]): JsonUserEntry[] {
+  const raw = (process.env.PDMU_USERS_JSON || '').trim();
+  if (!raw) return [];
+
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    const results: JsonUserEntry[] = [];
+
+    const normalizeRole = (r: unknown, fallback: UserRole): UserRole => {
+      const val = String(r || '').trim().toLowerCase();
+      if (val === 'admin') return 'admin';
+      if (val === 'focal' || val === 'user') return 'focal';
+      return fallback;
+    };
+
+    if (Array.isArray(parsed)) {
+      for (const item of parsed) {
+        if (!item || typeof item !== 'object') continue;
+        const rec = item as Record<string, unknown>;
+        const uname = String(rec.username || rec.user || '').trim().toLowerCase();
+        const pass = String(rec.password || rec.pass || '').trim();
+        if (!uname || !pass) continue;
+
+        const base = defaultAccounts.find((a) => a.username === uname);
+        results.push({
+          username: uname,
+          password: pass,
+          role: normalizeRole(rec.role, base?.role || 'focal'),
+          province: String(rec.province || rec.assignedProvince || base?.province || 'ALL'),
+          label: String(rec.label || base?.label || uname),
+        });
+      }
+    } else if (parsed && typeof parsed === 'object') {
+      for (const [key, value] of Object.entries(parsed as Record<string, unknown>)) {
+        const uname = key.trim().toLowerCase();
+        const base = defaultAccounts.find((a) => a.username === uname);
+
+        if (typeof value === 'string' && value.trim()) {
+          results.push({
+            username: uname,
+            password: value.trim(),
+            role: base?.role || 'focal',
+            province: base?.province || 'ALL',
+            label: base?.label || uname,
+          });
+        } else if (value && typeof value === 'object') {
+          const rec = value as Record<string, unknown>;
+          const pass = String(rec.password || rec.pass || '').trim();
+          if (!pass) continue;
+          results.push({
+            username: uname,
+            password: pass,
+            role: normalizeRole(rec.role, base?.role || 'focal'),
+            province: String(rec.province || rec.assignedProvince || base?.province || 'ALL'),
+            label: String(rec.label || base?.label || uname),
+          });
+        }
+      }
+    }
+
+    return results;
+  } catch {
+    return [];
+  }
+}
+
 export function authenticateUser(
   rawUsername: string,
   rawPassword: string
@@ -209,7 +283,23 @@ export function authenticateUser(
   };
 
   const resolvedUsername = aliasMap[username] || username;
-  const account = getAccounts().find((a) => a.username === resolvedUsername);
+  const defaultAccounts = getAccounts();
+
+  // 1. Check PDMU_USERS_JSON first (supports array or object format)
+  const jsonAccount = getJsonUsers(defaultAccounts).find(
+    (u) => u.username === resolvedUsername
+  );
+  if (jsonAccount && safeEqual(password, jsonAccount.password)) {
+    return {
+      username: jsonAccount.username,
+      role: jsonAccount.role,
+      province: jsonAccount.province,
+      label: jsonAccount.label,
+    };
+  }
+
+  // 2. Fallback to individual env vars (PDMU_ADMIN_PASS, PDMU_PASS_*, PDMU_FOCAL_PASS)
+  const account = defaultAccounts.find((a) => a.username === resolvedUsername);
   if (!account) return null;
 
   const expectedPassword = account.envKeys
