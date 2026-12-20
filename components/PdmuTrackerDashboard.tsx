@@ -33,7 +33,8 @@ function toProvinceCode(raw?: string | null): ProvinceCode {
   if (val === 'ads' || val.includes('agusan del sur')) return 'ADS';
   if (val === 'pdi' || val.includes('dinagat')) return 'PDI';
   if (val === 'sds' || val.includes('surigao del sur')) return 'SDS';
-  return 'SDN';
+  if (val === 'sdn' || val.includes('surigao del norte')) return 'SDN';
+  return 'ADN';
 }
 
 function getProvinceFullName(code: ProvinceCode): string {
@@ -749,7 +750,9 @@ ${letterMeta.signatoryTitle}`;
             </h2>
             <p className="text-sm text-slate-700">
               Entries added or updated here save directly to the{' '}
-              <span className="font-semibold text-[#061534]">{getProvinceFullName(currentProvince)}</span>{' '}
+              <span className="font-semibold text-[#061534]">
+                {getProvinceFullName(currentProvince)}
+              </span>{' '}
               Google Sheet in real time.
               {lastSyncedAt && (
                 <span className="ml-2 text-xs font-medium text-slate-600">
@@ -785,7 +788,7 @@ ${letterMeta.signatoryTitle}`;
           </div>
         </div>
 
-        {/* Admin / Regional Province Switcher */}
+        {/* Admin / Regional Province Switcher + Dropdown */}
         {canSwitchProvince && (
           <div className="mt-4 pt-4 border-t border-slate-200 flex flex-wrap items-center gap-2">
             <span className="text-xs font-bold uppercase tracking-wider text-slate-600 mr-1">
@@ -805,6 +808,27 @@ ${letterMeta.signatoryTitle}`;
                 {prov.label} — {prov.fullName}
               </button>
             ))}
+
+            <div className="ml-auto flex items-center gap-2">
+              <label
+                htmlFor="province-workspace-dropdown"
+                className="text-xs font-bold uppercase tracking-wider text-slate-600"
+              >
+                Select Province:
+              </label>
+              <select
+                id="province-workspace-dropdown"
+                value={currentProvince}
+                onChange={(e) => handleSelectProvince(e.target.value as ProvinceCode)}
+                className="rounded-lg border border-amber-400 bg-amber-50 px-3 py-1.5 text-xs font-bold text-[#061534] focus:border-[#061534] focus:outline-none cursor-pointer"
+              >
+                {PROVINCE_OPTIONS.map((prov) => (
+                  <option key={prov.code} value={prov.code} className="text-slate-900 bg-white">
+                    {prov.label} — {prov.fullName}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
         )}
 
