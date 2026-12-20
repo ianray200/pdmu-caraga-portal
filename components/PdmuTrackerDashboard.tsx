@@ -74,6 +74,8 @@ function normalizeKey(str: string): string {
     .trim();
 }
 
+const STANDARD_HEADER_SET = new Set(EXPECTED_HEADERS.map((h) => normalizeKey(h)));
+
 const KEY_ALIASES: Record<string, string[]> = {
   'project code': [
     'project code',
@@ -270,11 +272,21 @@ export default function PdmuTrackerDashboard({
   const [lackingOnly, setLackingOnly] = useState<boolean>(false);
   const [searchQuery, setSearchQuery] = useState<string>('');
 
-  // Add/Edit Modal
+  // Add/Edit Entry Modal
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
   const [editingRowNumber, setEditingRowNumber] = useState<number | null>(null);
   const [editingSheetName, setEditingSheetName] = useState<string>('');
   const [formData, setFormData] = useState<Record<string, string>>({});
+
+  // Add Program Modal
+  const [isAddProgramOpen, setIsAddProgramOpen] = useState<boolean>(false);
+  const [newProgramName, setNewProgramName] = useState<string>('');
+
+  // Add Column Modal
+  const [isAddColumnOpen, setIsAddColumnOpen] = useState<boolean>(false);
+  const [newColumnName, setNewColumnName] = useState<string>('');
+  const [applyColumnToAll, setApplyColumnToAll] = useState<boolean>(true);
+  const [columnTargetSheet, setColumnTargetSheet] = useState<string>('');
 
   // Reminder Letter Modal
   const [isLetterOpen, setIsLetterOpen] = useState<boolean>(false);
@@ -310,6 +322,16 @@ export default function PdmuTrackerDashboard({
       province: `Province of ${getProvinceFullName(currentProvince)}`,
     }));
   }, [currentProvince]);
+
+  // Any custom columns added beyond the 13 default headers automatically show up in the table
+  const extraHeaders = useMemo(
+    () =>
+      headers.filter((h) => {
+        const norm = normalizeKey(h);
+        return norm && !STANDARD_HEADER_SET.has(norm);
+      }),
+    [headers]
+  );
 
   async function fetchTracker(
     silent = false,
@@ -413,7 +435,11 @@ export default function PdmuTrackerDashboard({
       if (statusFilter !== 'ALL' && status !== statusFilter) return false;
       if (lackingOnly && !hasLackingDocs(r, headers)) return false;
       if (!q) return true;
+      const matchesExtra = extraHeaders.some((eh) =>
+        String(r[eh] ?? '').toLowerCase().includes(q)
+      );
       return (
+        matchesExtra ||
         getVal(r, 'project code', headers).toLowerCase().includes(q) ||
         getVal(r, 'project name', headers).toLowerCase().includes(q) ||
         String(r._sheetName || '').toLowerCase().includes(q) ||
@@ -422,7 +448,7 @@ export default function PdmuTrackerDashboard({
         getVal(r, 'remarks', headers).toLowerCase().includes(q)
       );
     });
-  }, [rows, headers, cityFilter, statusFilter, lackingOnly, searchQuery]);
+  }, [rows, headers, extraHeaders, cityFilter, statusFilter, lackingOnly, searchQuery]);
 
   const summary = useMemo(() => {
     const total = filteredRows.length;
@@ -534,6 +560,101 @@ export default function PdmuTrackerDashboard({
       await fetchTracker(true, selectedProgram, currentProvince);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Delete error');
+    } finally {
+      setIsSaving(false);
+    }
+  }
+
+  async function handleAddProgram(e: React.FormEvent) {
+    e.preventDefault();
+    const cleaned = newProgramName.trim();
+    if (!cleaned) {
+      setErrorMsg('Please enter a program / sheet name.');
+      return;
+    }
+
+    setIsSaving(true);
+    setErrorMsg('');
+    setStatusMsg('');
+    try {
+      const res = await fetch('/api/pdmu-tracker', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'addSheet',
+          province: currentProvince,
+          sheetName: cleaned,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || data.ok === false) {
+        throw new Error(data.error || 'Failed to create new program sheet.');
+      }
+
+      if (Array.isArray(data.sheets) && data.sheets.length > 0) {
+        setProgramTabs(data.sheets.map((s: unknown) => String(s ?? '').trim()).filter(Boolean));
+      }
+      setIsAddProgramOpen(false);
+      setNewProgramName('');
+      setSelectedProgram(cleaned);
+      setStatusMsg(
+        `New program tab "${cleaned}" created in ${getProvinceFullName(currentProvince)} Google Sheet.`
+      );
+      await fetchTracker(false, cleaned, currentProvince);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Unable to add program sheet.');
+    } finally {
+      setIsSaving(false);
+    }
+  }
+
+  function openAddColumnModal() {
+    setNewColumnName('');
+    setApplyColumnToAll(selectedProgram === 'ALL');
+    setColumnTargetSheet(
+      selectedProgram !== 'ALL' ? selectedProgram : programTabs[0] || 'RDP'
+    );
+    setIsAddColumnOpen(true);
+  }
+
+  async function handleAddColumn(e: React.FormEvent) {
+    e.preventDefault();
+    const cleaned = newColumnName.trim();
+    if (!cleaned) {
+      setErrorMsg('Please enter a column name.');
+      return;
+    }
+
+    setIsSaving(true);
+    setErrorMsg('');
+    setStatusMsg('');
+    try {
+      const res = await fetch('/api/pdmu-tracker', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'addColumn',
+          province: currentProvince,
+          columnName: cleaned,
+          applyToAll: applyColumnToAll,
+          sheetName: applyColumnToAll ? undefined : columnTargetSheet,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || data.ok === false) {
+        throw new Error(data.error || 'Failed to add column to Google Sheet.');
+      }
+
+      setIsAddColumnOpen(false);
+      setNewColumnName('');
+      setStatusMsg(
+        applyColumnToAll
+          ? `Column "${cleaned}" added to all program tabs in ${getProvinceFullName(currentProvince)} Google Sheet.`
+          : `Column "${cleaned}" added to "${columnTargetSheet}" in ${getProvinceFullName(currentProvince)} Google Sheet.`
+      );
+      await fetchTracker(false, selectedProgram, currentProvince);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Unable to add column.');
     } finally {
       setIsSaving(false);
     }
@@ -718,6 +839,8 @@ ${letterMeta.signatoryTitle}`;
     setStatusMsg('Reminder letter copied to clipboard.');
   }
 
+  const totalTableCols = (selectedProgram === 'ALL' ? 9 : 8) + extraHeaders.length;
+
   return (
     <div className="space-y-6 text-slate-900">
       {/* Header & Controls */}
@@ -749,7 +872,7 @@ ${letterMeta.signatoryTitle}`;
               Two-Way Google Sheet Sync &amp; Reminder Letter Generator
             </h2>
             <p className="text-sm text-slate-700">
-              Entries added or updated here save directly to the{' '}
+              Entries, programs, and columns added here save directly to the{' '}
               <span className="font-semibold text-[#061534]">
                 {getProvinceFullName(currentProvince)}
               </span>{' '}
@@ -768,6 +891,23 @@ ${letterMeta.signatoryTitle}`;
               className="rounded-xl bg-[#061534] px-4 py-2 text-sm font-medium text-white hover:bg-[#0d2558] cursor-pointer"
             >
               + Add Entry
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setNewProgramName('');
+                setIsAddProgramOpen(true);
+              }}
+              className="rounded-xl border border-[#061534] bg-white px-3.5 py-2 text-sm font-semibold text-[#061534] hover:bg-slate-50 cursor-pointer"
+            >
+              + Add Program
+            </button>
+            <button
+              type="button"
+              onClick={openAddColumnModal}
+              className="rounded-xl border border-[#061534] bg-white px-3.5 py-2 text-sm font-semibold text-[#061534] hover:bg-slate-50 cursor-pointer"
+            >
+              + Add Column
             </button>
             <button
               type="button"
@@ -993,6 +1133,11 @@ ${letterMeta.signatoryTitle}`;
                 <th className="px-3 py-2.5">Status in Subaybayan</th>
                 <th className="px-3 py-2.5">Lacking Documents</th>
                 <th className="px-3 py-2.5">Remarks</th>
+                {extraHeaders.map((col) => (
+                  <th key={col} className="px-3 py-2.5 whitespace-nowrap">
+                    {col}
+                  </th>
+                ))}
                 <th className="px-3 py-2.5">Actions</th>
               </tr>
             </thead>
@@ -1000,7 +1145,7 @@ ${letterMeta.signatoryTitle}`;
               {isLoading ? (
                 <tr>
                   <td
-                    colSpan={selectedProgram === 'ALL' ? 9 : 8}
+                    colSpan={totalTableCols}
                     className="px-3 py-8 text-center font-medium text-[#061534]"
                   >
                     Fetching live tracker data from {getProvinceFullName(currentProvince)} Google Sheet...
@@ -1009,7 +1154,7 @@ ${letterMeta.signatoryTitle}`;
               ) : filteredRows.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={selectedProgram === 'ALL' ? 9 : 8}
+                    colSpan={totalTableCols}
                     className="px-3 py-6 text-center font-medium text-slate-700"
                   >
                     No tracker entries found. Click &quot;+ Add Entry&quot; or adjust filters.
@@ -1047,6 +1192,13 @@ ${letterMeta.signatoryTitle}`;
                     <td className="px-3 py-2.5 text-slate-800">
                       {getVal(row, 'remarks', headers) || '—'}
                     </td>
+                    {extraHeaders.map((col) => (
+                      <td key={col} className="px-3 py-2.5 text-slate-800 whitespace-pre-line">
+                        {row[col] !== undefined && row[col] !== null && String(row[col]).trim() !== ''
+                          ? String(row[col])
+                          : '—'}
+                      </td>
+                    ))}
                     <td className="space-x-2 whitespace-nowrap px-3 py-2.5 font-semibold">
                       <button
                         type="button"
@@ -1078,6 +1230,128 @@ ${letterMeta.signatoryTitle}`;
           </table>
         </div>
       </div>
+
+      {/* Add Program / Sheet Modal */}
+      {isAddProgramOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-md rounded-xl bg-white p-6 text-slate-900 shadow-xl">
+            <h3 className="text-lg font-bold text-[#061534]">
+              Add New Program / Sheet — {currentProvince}
+            </h3>
+            <p className="mt-1 text-xs text-slate-600">
+              This will automatically create a new formatted tab in the{' '}
+              <strong>{getProvinceFullName(currentProvince)}</strong> Google Sheet.
+            </p>
+            <form onSubmit={handleAddProgram} className="mt-4 space-y-4">
+              <div>
+                <label className="mb-1 block text-xs font-bold text-slate-800">
+                  Program / Sheet Tab Name
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={newProgramName}
+                  onChange={(e) => setNewProgramName(e.target.value)}
+                  placeholder="e.g., SBDP 2027, FALGU 2027, RLIP 2026"
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#061534] focus:outline-none"
+                />
+              </div>
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIsAddProgramOpen(false)}
+                  className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-800 cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSaving}
+                  className="rounded-lg bg-[#061534] px-4 py-2 text-sm font-medium text-white disabled:opacity-50 cursor-pointer"
+                >
+                  {isSaving ? 'Creating Tab...' : 'Create Program Tab'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Add Column Modal */}
+      {isAddColumnOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-md rounded-xl bg-white p-6 text-slate-900 shadow-xl">
+            <h3 className="text-lg font-bold text-[#061534]">
+              Add New Column — {currentProvince}
+            </h3>
+            <p className="mt-1 text-xs text-slate-600">
+              Adds a new header to Row 2 in Google Sheets and automatically displays it in the
+              table and Add/Edit Entry form.
+            </p>
+            <form onSubmit={handleAddColumn} className="mt-4 space-y-4">
+              <div>
+                <label className="mb-1 block text-xs font-bold text-slate-800">
+                  Column Header Name
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={newColumnName}
+                  onChange={(e) => setNewColumnName(e.target.value)}
+                  placeholder="e.g., Target Completion Date, Assigned Engineer"
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#061534] focus:outline-none"
+                />
+              </div>
+
+              <label className="flex items-center gap-2 text-xs font-semibold text-slate-800 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={applyColumnToAll}
+                  onChange={(e) => setApplyColumnToAll(e.target.checked)}
+                  className="accent-[#061534]"
+                />
+                <span>Apply to all program tabs in {currentProvince}</span>
+              </label>
+
+              {!applyColumnToAll && (
+                <div>
+                  <label className="mb-1 block text-xs font-bold text-slate-800">
+                    Target Program / Sheet
+                  </label>
+                  <select
+                    value={columnTargetSheet}
+                    onChange={(e) => setColumnTargetSheet(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-900"
+                  >
+                    {programTabs.map((tab) => (
+                      <option key={tab} value={tab}>
+                        {tab}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIsAddColumnOpen(false)}
+                  className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-800 cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSaving}
+                  className="rounded-lg bg-[#061534] px-4 py-2 text-sm font-medium text-white disabled:opacity-50 cursor-pointer"
+                >
+                  {isSaving ? 'Adding Column...' : 'Add Column to Sheet'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* Add / Edit Entry Modal */}
       {isModalOpen && (
