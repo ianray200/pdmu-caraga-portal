@@ -34,9 +34,9 @@ function resolveTargetProvince(
 ): ProvinceCode {
   const isAll = !userProvince || userProvince.toUpperCase() === 'ALL';
   if (isAll) {
-    return toProvinceCode(requestedProvince) || 'SDN';
+    return toProvinceCode(requestedProvince) || 'ADN';
   }
-  return toProvinceCode(userProvince) || 'SDN';
+  return toProvinceCode(userProvince) || 'ADN';
 }
 
 export async function GET(req: NextRequest) {
@@ -120,6 +120,15 @@ export async function POST(req: NextRequest) {
 
   try {
     const body = await req.json();
+    const action = String(body?.action || '').trim().toLowerCase();
+    const allowedActions = ['add', 'update', 'delete', 'addsheet', 'addcolumn'];
+    if (!allowedActions.includes(action)) {
+      return NextResponse.json(
+        { ok: false, error: `Unsupported tracker action: ${action || '(empty)'}` },
+        { status: 400 }
+      );
+    }
+
     const targetProvince = resolveTargetProvince(
       auth.user.province,
       typeof body?.province === 'string' ? body.province : null
