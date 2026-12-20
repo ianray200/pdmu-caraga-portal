@@ -7,11 +7,37 @@ export type TrackerRow = Record<string, string | number | unknown> & {
   _sheetName?: string;
 };
 
+export type ProvinceCode = 'ADN' | 'ADS' | 'PDI' | 'SDN' | 'SDS';
+
 type LetterTemplateType = 'FALGU_STANDARD' | 'FALGU_FINDINGS' | 'GEF_BARANGAY' | 'MULTI_PROGRAM';
 
 interface PdmuTrackerDashboardProps {
   assignedProvince?: string;
   focalUsername?: string;
+  canSwitchProvince?: boolean;
+  activeProvince?: ProvinceCode;
+  onProvinceChange?: (province: ProvinceCode) => void;
+}
+
+const PROVINCE_OPTIONS: { code: ProvinceCode; label: string; fullName: string }[] = [
+  { code: 'ADN', label: 'ADN', fullName: 'Agusan del Norte' },
+  { code: 'ADS', label: 'ADS', fullName: 'Agusan del Sur' },
+  { code: 'PDI', label: 'PDI', fullName: 'Province of Dinagat Islands' },
+  { code: 'SDN', label: 'SDN', fullName: 'Surigao del Norte' },
+  { code: 'SDS', label: 'SDS', fullName: 'Surigao del Sur' },
+];
+
+function toProvinceCode(raw?: string | null): ProvinceCode {
+  const val = (raw || '').trim().toLowerCase();
+  if (val === 'adn' || val.includes('agusan del norte')) return 'ADN';
+  if (val === 'ads' || val.includes('agusan del sur')) return 'ADS';
+  if (val === 'pdi' || val.includes('dinagat')) return 'PDI';
+  if (val === 'sds' || val.includes('surigao del sur')) return 'SDS';
+  return 'SDN';
+}
+
+function getProvinceFullName(code: ProvinceCode): string {
+  return PROVINCE_OPTIONS.find((p) => p.code === code)?.fullName || code;
 }
 
 const DEFAULT_PROGRAM_TABS = [
@@ -200,7 +226,32 @@ function hasLackingDocs(row: TrackerRow, headersList?: string[]): boolean {
 export default function PdmuTrackerDashboard({
   assignedProvince,
   focalUsername,
+  canSwitchProvince = false,
+  activeProvince,
+  onProvinceChange,
 }: PdmuTrackerDashboardProps) {
+  const isLockedToProvince =
+    !canSwitchProvince &&
+    Boolean(assignedProvince && assignedProvince.toUpperCase() !== 'ALL');
+
+  const [internalProvince, setInternalProvince] = useState<ProvinceCode>(() =>
+    toProvinceCode(activeProvince || assignedProvince)
+  );
+
+  const currentProvince: ProvinceCode = isLockedToProvince
+    ? toProvinceCode(assignedProvince)
+    : activeProvince || internalProvince;
+
+  function handleSelectProvince(nextCode: ProvinceCode) {
+    if (isLockedToProvince) return;
+    setInternalProvince(nextCode);
+    onProvinceChange?.(nextCode);
+    setSelectedProgram('ALL');
+    setCityFilter('ALL');
+    setStatusFilter('ALL');
+    setStatusMsg('');
+  }
+
   const [programTabs, setProgramTabs] = useState<string[]>(DEFAULT_PROGRAM_TABS);
   const [selectedProgram, setSelectedProgram] = useState<string>('ALL');
   const [activeSheetFromApi, setActiveSheetFromApi] = useState<string>('');
@@ -237,7 +288,7 @@ export default function PdmuTrackerDashboard({
     recipientName: 'HON. [MAYOR / PUNONG BARANGAY NAME]',
     recipientTitle: 'Municipal / City Mayor',
     lguName: '',
-    province: assignedProvince ? `Province of ${assignedProvince}` : 'Province of Surigao del Norte',
+    province: `Province of ${getProvinceFullName(currentProvince)}`,
     thruLine: 'MLGOO / CLGOO [NAME]',
     thruOffice: 'DILG - [City/Municipality]',
     attnLine: 'Municipal Engineering Office\nMunicipal Planning and Development Office',
@@ -246,26 +297,32 @@ export default function PdmuTrackerDashboard({
     deadline: 'January 31, 2027',
     engineerName: 'Engr. [Assigned Engineer Name]',
     engineerContact: '09XX-XXX-XXXX',
-    engineerEmail: 'dilgsdnengr@gmail.com',
+    engineerEmail: 'dilg.caraga.engr@gmail.com',
     signatoryName: 'DOMINGO E. BULABOG',
     signatoryTitle: 'Provincial Director',
     letterOfFindingsDate: '[Date]',
   });
 
   useEffect(() => {
-    if (assignedProvince) {
-      setLetterMeta((prev) => ({
-        ...prev,
-        province: `Province of ${assignedProvince}`,
-      }));
-    }
-  }, [assignedProvince]);
+    setLetterMeta((prev) => ({
+      ...prev,
+      province: `Province of ${getProvinceFullName(currentProvince)}`,
+    }));
+  }, [currentProvince]);
 
-  async function fetchTracker(silent = false, targetProgram = selectedProgram) {
+  async function fetchTracker(
+    silent = false,
+    targetProgram = selectedProgram,
+    targetProvince: ProvinceCode = currentProvince
+  ) {
     if (!silent) setIsLoading(true);
     setErrorMsg('');
     try {
-      const endpoint = `/api/pdmu-tracker?sheet=${encodeURIComponent(targetProgram)}`;
+      const params = new URLSearchParams({
+        sheet: targetProgram,
+        province: targetProvince,
+      });
+      const endpoint = `/api/pdmu-tracker?${params.toString()}`;
       const res = await fetch(endpoint, { method: 'GET', cache: 'no-store' });
       const data = await res.json();
       if (!res.ok || data.ok === false) {
@@ -322,12 +379,13 @@ export default function PdmuTrackerDashboard({
   useEffect(() => {
     setCityFilter('ALL');
     setStatusFilter('ALL');
-    fetchTracker(false, selectedProgram);
+    fetchTracker(false, selectedProgram, currentProvince);
     const interval = setInterval(() => {
-      fetchTracker(true, selectedProgram);
+      fetchTracker(true, selectedProgram, currentProvince);
     }, 30000);
     return () => clearInterval(interval);
-  }, [selectedProgram]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedProgram, currentProvince]);
 
   const cities = useMemo(
     () =>
@@ -411,6 +469,7 @@ export default function PdmuTrackerDashboard({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           action,
+          province: currentProvince,
           rowNumber: editingRowNumber,
           sheetName: editingSheetName,
           record: formData,
@@ -422,11 +481,11 @@ export default function PdmuTrackerDashboard({
       }
       setStatusMsg(
         action === 'add'
-          ? `New entry saved to ${editingSheetName} in real time.`
-          : `Row #${editingRowNumber} in ${editingSheetName} updated in real time.`
+          ? `New entry saved to ${currentProvince} (${editingSheetName}) in real time.`
+          : `Row #${editingRowNumber} in ${currentProvince} (${editingSheetName}) updated in real time.`
       );
       setIsModalOpen(false);
-      await fetchTracker(true, selectedProgram);
+      await fetchTracker(true, selectedProgram, currentProvince);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Save error');
     } finally {
@@ -447,7 +506,7 @@ export default function PdmuTrackerDashboard({
     }
 
     const confirmed = window.confirm(
-      `Delete entry "${codeLabel}" (Row #${rowNumber}) from ${targetSheet}?`
+      `Delete entry "${codeLabel}" (Row #${rowNumber}) from ${currentProvince} — ${targetSheet}?`
     );
     if (!confirmed) return;
 
@@ -460,6 +519,7 @@ export default function PdmuTrackerDashboard({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           action: 'delete',
+          province: currentProvince,
           rowNumber,
           sheetName: targetSheet,
           record: row,
@@ -469,8 +529,8 @@ export default function PdmuTrackerDashboard({
       if (!res.ok || data.ok === false) {
         throw new Error(data.error || 'Failed to delete entry from Google Sheet');
       }
-      setStatusMsg(`Row #${rowNumber} deleted from ${targetSheet} in real time.`);
-      await fetchTracker(true, selectedProgram);
+      setStatusMsg(`Row #${rowNumber} deleted from ${currentProvince} — ${targetSheet} in real time.`);
+      await fetchTracker(true, selectedProgram, currentProvince);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Delete error');
     } finally {
@@ -486,6 +546,7 @@ export default function PdmuTrackerDashboard({
     setLetterTemplate(template);
     setLetterMeta((prev) => ({
       ...prev,
+      province: `Province of ${getProvinceFullName(currentProvince)}`,
       lguName: firstCity
         ? `Municipality of ${firstCity.replace(/^Municipality of\s+/i, '')}`
         : prev.lguName,
@@ -667,16 +728,14 @@ ${letterMeta.signatoryTitle}`;
                 PDMU MONITORING &amp; FOLLOW-UP TRACKER
               </span>
               <span className="inline-block rounded-full bg-amber-100 border border-amber-300 px-3 py-1 text-xs font-bold text-[#061534]">
+                Workspace: {currentProvince} — {getProvinceFullName(currentProvince)}
+              </span>
+              <span className="inline-block rounded-full bg-slate-100 border border-slate-300 px-3 py-1 text-xs font-bold text-slate-800">
                 Program: {selectedProgram === 'ALL' ? 'All Programs' : selectedProgram}
               </span>
               {activeSheetFromApi && (
                 <span className="inline-block rounded-full bg-slate-100 border border-slate-300 px-3 py-1 text-xs font-semibold text-slate-800">
                   Source Sheet: {activeSheetFromApi}
-                </span>
-              )}
-              {assignedProvince && (
-                <span className="inline-block rounded-full bg-amber-50 border border-amber-300 px-3 py-1 text-xs font-semibold text-[#061534]">
-                  Focal Province: {assignedProvince}
                 </span>
               )}
               {focalUsername && (
@@ -689,7 +748,9 @@ ${letterMeta.signatoryTitle}`;
               Two-Way Google Sheet Sync &amp; Reminder Letter Generator
             </h2>
             <p className="text-sm text-slate-700">
-              Entries added or updated here save directly to your Google Sheet in real time.
+              Entries added or updated here save directly to the{' '}
+              <span className="font-semibold text-[#061534]">{getProvinceFullName(currentProvince)}</span>{' '}
+              Google Sheet in real time.
               {lastSyncedAt && (
                 <span className="ml-2 text-xs font-medium text-slate-600">
                   Last synced: {lastSyncedAt}
@@ -708,7 +769,7 @@ ${letterMeta.signatoryTitle}`;
             <button
               type="button"
               disabled={isLoading}
-              onClick={() => fetchTracker(false, selectedProgram)}
+              onClick={() => fetchTracker(false, selectedProgram, currentProvince)}
               className="rounded-xl border border-amber-400 bg-amber-50 px-4 py-2 text-sm font-semibold text-[#061534] hover:bg-amber-100 disabled:opacity-50 cursor-pointer"
             >
               {isLoading ? 'Syncing...' : 'Sync Now'}
@@ -723,6 +784,29 @@ ${letterMeta.signatoryTitle}`;
             </button>
           </div>
         </div>
+
+        {/* Admin / Regional Province Switcher */}
+        {canSwitchProvince && (
+          <div className="mt-4 pt-4 border-t border-slate-200 flex flex-wrap items-center gap-2">
+            <span className="text-xs font-bold uppercase tracking-wider text-slate-600 mr-1">
+              Province Workspace:
+            </span>
+            {PROVINCE_OPTIONS.map((prov) => (
+              <button
+                key={prov.code}
+                type="button"
+                onClick={() => handleSelectProvince(prov.code)}
+                className={`rounded-lg px-3 py-1.5 text-xs font-bold transition cursor-pointer ${
+                  currentProvince === prov.code
+                    ? 'bg-amber-500 text-slate-950 shadow-sm'
+                    : 'bg-slate-100 text-slate-800 hover:bg-slate-200'
+                }`}
+              >
+                {prov.label} — {prov.fullName}
+              </button>
+            ))}
+          </div>
+        )}
 
         {/* Program / Sheet Tab Switcher + Dropdown */}
         <div className="mt-4 pt-4 border-t border-slate-200 flex flex-wrap items-center gap-2">
@@ -895,7 +979,7 @@ ${letterMeta.signatoryTitle}`;
                     colSpan={selectedProgram === 'ALL' ? 9 : 8}
                     className="px-3 py-8 text-center font-medium text-[#061534]"
                   >
-                    Fetching live tracker data from Google Sheet...
+                    Fetching live tracker data from {getProvinceFullName(currentProvince)} Google Sheet...
                   </td>
                 </tr>
               ) : filteredRows.length === 0 ? (
@@ -977,8 +1061,8 @@ ${letterMeta.signatoryTitle}`;
           <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-xl bg-white p-6 text-slate-900 shadow-xl">
             <h3 className="text-lg font-bold text-[#061534]">
               {editingRowNumber
-                ? `Edit Entry — ${editingSheetName} (Row #${editingRowNumber})`
-                : `Add New Tracker Entry — ${editingSheetName}`}
+                ? `Edit Entry — ${currentProvince} / ${editingSheetName} (Row #${editingRowNumber})`
+                : `Add New Tracker Entry — ${currentProvince} / ${editingSheetName}`}
             </h3>
             <form onSubmit={handleSaveEntry} className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="sm:col-span-2">
