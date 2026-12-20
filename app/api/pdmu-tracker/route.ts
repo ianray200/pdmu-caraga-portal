@@ -121,7 +121,14 @@ export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
     const action = String(body?.action || '').trim().toLowerCase();
-    const allowedActions = ['add', 'update', 'delete', 'addsheet', 'addcolumn'];
+    const allowedActions = [
+      'add',
+      'update',
+      'delete',
+      'addsheet',
+      'addcolumn',
+      'deletecolumn',
+    ];
     if (!allowedActions.includes(action)) {
       return NextResponse.json(
         { ok: false, error: `Unsupported tracker action: ${action || '(empty)'}` },
