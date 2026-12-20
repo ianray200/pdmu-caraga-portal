@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { requireRole } from '@/lib/auth';
 
 const SUPABASE_URL = process.env.SUPABASE_URL;
-const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY;
+const SUPABASE_KEY =
+  process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY;
 const GOOGLE_APPS_SCRIPT_URL = process.env.GOOGLE_APPS_SCRIPT_URL;
 const GOOGLE_APPS_SCRIPT_TOKEN = process.env.GOOGLE_APPS_SCRIPT_TOKEN || '';
 
@@ -27,12 +29,12 @@ interface IssueRow {
 }
 
 function getCleanSupabaseConfig() {
-  if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
+  if (!SUPABASE_URL || !SUPABASE_KEY) {
     return null;
   }
   return {
     url: SUPABASE_URL.trim().replace(/\/+$/, ''),
-    key: SUPABASE_ANON_KEY.trim(),
+    key: SUPABASE_KEY.trim(),
   };
 }
 
@@ -43,12 +45,17 @@ function normalizePhotoList(raw: unknown): string[] {
     .filter((u) => u.length > 0 && !u.startsWith('blob:'));
 }
 
-export async function GET() {
+export async function GET(req: NextRequest) {
+  const auth = requireRole(req, ['admin']);
+  if (!auth.ok) {
+    return NextResponse.json({ ok: false, error: auth.error }, { status: auth.status });
+  }
+
   try {
     const sb = getCleanSupabaseConfig();
     if (!sb) {
       return NextResponse.json(
-        { error: 'Missing SUPABASE_URL or SUPABASE_ANON_KEY in environment variables.' },
+        { error: 'Missing SUPABASE_URL or Supabase key in environment variables.' },
         { status: 500 }
       );
     }
@@ -118,7 +125,7 @@ export async function POST(req: NextRequest) {
     const sb = getCleanSupabaseConfig();
     if (!sb) {
       return NextResponse.json(
-        { error: 'Missing SUPABASE_URL or SUPABASE_ANON_KEY in environment variables.' },
+        { error: 'Missing SUPABASE_URL or Supabase key in environment variables.' },
         { status: 500 }
       );
     }
@@ -267,11 +274,16 @@ export async function POST(req: NextRequest) {
 }
 
 export async function DELETE(req: NextRequest) {
+  const auth = requireRole(req, ['admin']);
+  if (!auth.ok) {
+    return NextResponse.json({ ok: false, error: auth.error }, { status: auth.status });
+  }
+
   try {
     const sb = getCleanSupabaseConfig();
     if (!sb) {
       return NextResponse.json(
-        { error: 'Missing SUPABASE_URL or SUPABASE_ANON_KEY in environment variables.' },
+        { error: 'Missing SUPABASE_URL or Supabase key in environment variables.' },
         { status: 500 }
       );
     }
