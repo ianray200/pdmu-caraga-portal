@@ -1,7 +1,7 @@
 import crypto from 'crypto';
 import { NextRequest } from 'next/server';
 
-export type UserRole = 'admin' | 'focal';
+export type UserRole = 'admin' | 'focal' | 'docs';
 
 export interface SessionUser {
   username: string;
@@ -82,7 +82,10 @@ export function verifySessionToken(token?: string | null): SessionUser | null {
     if (!parsed || typeof parsed.exp !== 'number' || parsed.exp <= Date.now()) {
       return null;
     }
-    if (!parsed.username || (parsed.role !== 'admin' && parsed.role !== 'focal')) {
+    if (
+      !parsed.username ||
+      (parsed.role !== 'admin' && parsed.role !== 'focal' && parsed.role !== 'docs')
+    ) {
       return null;
     }
     return parsed;
@@ -128,6 +131,7 @@ interface JsonUserEntry {
 
 function getAccounts(): AccountConfig[] {
   const adminUser = cleanEnv(process.env.PDMU_ADMIN_USER).toLowerCase() || 'pdmu.admin';
+  const docsUser = cleanEnv(process.env.PDMU_DOCS_USER).toLowerCase() || 'pdmu.docs';
   const defaultFocalUser = cleanEnv(process.env.PDMU_FOCAL_USER).toLowerCase();
 
   const accounts: AccountConfig[] = [
@@ -137,6 +141,13 @@ function getAccounts(): AccountConfig[] {
       role: 'admin',
       province: 'ALL',
       label: 'PDMU Portal Administrator',
+    },
+    {
+      username: docsUser,
+      envKeys: ['PDMU_PASS_DOCS', 'PDMU_DOCS_PASS'],
+      role: 'docs',
+      province: 'OFFICE',
+      label: 'PDMU Office Documents & Records',
     },
     {
       username: 'pdmu.regional',
@@ -206,6 +217,7 @@ function getJsonUsers(defaultAccounts: AccountConfig[]): JsonUserEntry[] {
     const normalizeRole = (r: unknown, fallback: UserRole): UserRole => {
       const val = String(r || '').trim().toLowerCase();
       if (val === 'admin') return 'admin';
+      if (val === 'docs' || val === 'records') return 'docs';
       if (val === 'focal' || val === 'user') return 'focal';
       return fallback;
     };
@@ -270,10 +282,15 @@ export function authenticateUser(
   if (!username || !password) return null;
 
   const adminUser = cleanEnv(process.env.PDMU_ADMIN_USER).toLowerCase() || 'pdmu.admin';
+  const docsUser = cleanEnv(process.env.PDMU_DOCS_USER).toLowerCase() || 'pdmu.docs';
 
   const aliasMap: Record<string, string> = {
     admin: adminUser,
     'pdmu.admin': adminUser,
+    docs: docsUser,
+    records: docsUser,
+    'pdmu.docs': docsUser,
+    'pdmu.records': docsUser,
     'regional.pdmu@dilgcaraga.gov.ph': 'pdmu.regional',
     'adn.pdmu@dilgcaraga.gov.ph': 'pdmu.adn',
     'ads.pdmu@dilgcaraga.gov.ph': 'pdmu.ads',
@@ -285,7 +302,7 @@ export function authenticateUser(
   const resolvedUsername = aliasMap[username] || username;
   const defaultAccounts = getAccounts();
 
-  // 1. Check PDMU_USERS_JSON first (supports array or object format)
+  // 1. Check PDMU_USERS_JSON first (exact existing behavior)
   const jsonAccount = getJsonUsers(defaultAccounts).find(
     (u) => u.username === resolvedUsername
   );
@@ -298,7 +315,7 @@ export function authenticateUser(
     };
   }
 
-  // 2. Fallback to individual env vars (PDMU_ADMIN_PASS, PDMU_PASS_*, PDMU_FOCAL_PASS)
+  // 2. Fallback to individual env vars (PDMU_ADMIN_PASS, PDMU_PASS_DOCS, PDMU_PASS_*, PDMU_FOCAL_PASS)
   const account = defaultAccounts.find((a) => a.username === resolvedUsername);
   if (!account) return null;
 
