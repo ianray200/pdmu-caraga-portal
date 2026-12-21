@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import PdmuTrackerDashboard from './PdmuTrackerDashboard';
+import AdminOfficeDocTracker from './AdminOfficeDocTracker';
 
 type LoginMode = 'ADMIN' | 'USER';
 
@@ -14,7 +15,7 @@ const PROVINCES = [
 ];
 
 interface SessionUser {
-  role: 'admin' | 'focal';
+  role: 'admin' | 'focal' | 'docs';
   username: string;
   province?: string;
   assignedProvince?: string;
@@ -23,7 +24,8 @@ interface SessionUser {
 
 function normalizeUser(raw: Record<string, unknown>): SessionUser {
   const rawRole = String(raw.role || '').toLowerCase();
-  const role: 'admin' | 'focal' = rawRole === 'admin' ? 'admin' : 'focal';
+  const role: 'admin' | 'focal' | 'docs' =
+    rawRole === 'admin' ? 'admin' : rawRole === 'docs' ? 'docs' : 'focal';
   const assignedProvince =
     typeof raw.assignedProvince === 'string'
       ? raw.assignedProvince
@@ -50,7 +52,9 @@ export default function PdmuPortalAuth() {
   const [loading, setLoading] = useState(false);
   const [checkingSession, setCheckingSession] = useState(true);
   const [session, setSession] = useState<SessionUser | null>(null);
-  const [activeNav, setActiveNav] = useState<'workspace' | 'lacking' | 'letters'>('workspace');
+  const [activeNav, setActiveNav] = useState<
+    'workspace' | 'lacking' | 'letters' | 'office_docs'
+  >('workspace');
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
   // Rehydrate session from HttpOnly cookie on page load / refresh
@@ -65,10 +69,14 @@ export default function PdmuPortalAuth() {
         });
         const data = await res.json();
         if (active && res.ok && data?.authenticated && data?.user) {
-          setSession(normalizeUser(data.user));
+          const normalized = normalizeUser(data.user);
+          setSession(normalized);
+          if (normalized.role === 'docs') {
+            setActiveNav('office_docs');
+          }
         }
       } catch {
-        // Ignore network errors on initial check; user stays on login form
+        // Stay on login form if session check fails
       } finally {
         if (active) setCheckingSession(false);
       }
@@ -107,13 +115,16 @@ export default function PdmuPortalAuth() {
       const normalized = normalizeUser(data.user);
 
       if (role === 'ADMIN' && normalized.role !== 'admin') {
-        throw new Error('This account is a PDMU Focal account. Please switch to USER LOGIN.');
+        throw new Error(
+          'This account is a Focal / Office Documents account. Please switch to USER LOGIN.'
+        );
       }
       if (role === 'USER' && normalized.role === 'admin') {
         throw new Error('This account is an Admin account. Please switch to ADMIN mode.');
       }
 
       setSession(normalized);
+      setActiveNav(normalized.role === 'docs' ? 'office_docs' : 'workspace');
       setPassword('');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Login error.');
@@ -129,7 +140,7 @@ export default function PdmuPortalAuth() {
         credentials: 'include',
       });
     } catch {
-      // Proceed with local sign-out even if logout route fails
+      // Proceed with local sign-out
     } finally {
       setSession(null);
       setPassword('');
@@ -153,11 +164,17 @@ export default function PdmuPortalAuth() {
 
   if (session) {
     const isAdmin = session.role === 'admin';
+    const isDocsUser = session.role === 'docs';
+    const canAccessOfficeDocs = isAdmin || isDocsUser;
     const canSwitchProvince =
       isAdmin || (session.assignedProvince || session.province || '').toUpperCase() === 'ALL';
     const scopeLabel = isAdmin
       ? 'Caraga Region (All Areas)'
+      : isDocsUser
+      ? 'Regional Office • Communications & Records'
       : session.assignedProvince || session.province || 'Assigned Area';
+
+    const showOfficeDocs = isDocsUser || (isAdmin && activeNav === 'office_docs');
 
     const sidebarContent = (
       <div className="flex h-full flex-col justify-between bg-[#061534] text-white">
@@ -167,65 +184,94 @@ export default function PdmuPortalAuth() {
               DILG Caraga • PDMU
             </span>
             <h2 className="mt-2 text-base font-black tracking-tight text-white">
-              {isAdmin ? 'Admin Drive' : 'Focal Drive'}
+              {isAdmin ? 'Admin Drive' : isDocsUser ? 'Office Docs Drive' : 'Focal Drive'}
             </h2>
             <p className="mt-0.5 text-[11px] text-slate-300 truncate">{scopeLabel}</p>
           </div>
 
           <nav className="space-y-1" aria-label="Portal workspace navigation">
-            <button
-              type="button"
-              onClick={() => {
-                setActiveNav('workspace');
-                setMobileNavOpen(false);
-              }}
-              className={`w-full flex items-center justify-between rounded-xl px-3 py-2.5 text-left text-xs font-bold transition cursor-pointer ${
-                activeNav === 'workspace'
-                  ? 'bg-white/15 text-amber-300 border-l-4 border-amber-400'
-                  : 'text-slate-200 hover:bg-white/10'
-              }`}
-            >
-              <span>All Tracker Records</span>
-              <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] text-amber-200">
-                {isAdmin ? 'ADMIN' : 'FOCAL'}
-              </span>
-            </button>
+            {!isDocsUser && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveNav('workspace');
+                    setMobileNavOpen(false);
+                  }}
+                  className={`w-full flex items-center justify-between rounded-xl px-3 py-2.5 text-left text-xs font-bold transition cursor-pointer ${
+                    activeNav === 'workspace'
+                      ? 'bg-white/15 text-amber-300 border-l-4 border-amber-400'
+                      : 'text-slate-200 hover:bg-white/10'
+                  }`}
+                >
+                  <span>All Tracker Records</span>
+                  <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] text-amber-200">
+                    {isAdmin ? 'ADMIN' : 'FOCAL'}
+                  </span>
+                </button>
 
-            <button
-              type="button"
-              onClick={() => {
-                setActiveNav('lacking');
-                setMobileNavOpen(false);
-              }}
-              className={`w-full flex items-center justify-between rounded-xl px-3 py-2.5 text-left text-xs font-bold transition cursor-pointer ${
-                activeNav === 'lacking'
-                  ? 'bg-white/15 text-amber-300 border-l-4 border-amber-400'
-                  : 'text-slate-200 hover:bg-white/10'
-              }`}
-            >
-              <span>Lacking Docs Focus</span>
-              <span className="rounded-full bg-amber-500/20 px-2 py-0.5 text-[10px] text-amber-300">
-                VIEW
-              </span>
-            </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveNav('lacking');
+                    setMobileNavOpen(false);
+                  }}
+                  className={`w-full flex items-center justify-between rounded-xl px-3 py-2.5 text-left text-xs font-bold transition cursor-pointer ${
+                    activeNav === 'lacking'
+                      ? 'bg-white/15 text-amber-300 border-l-4 border-amber-400'
+                      : 'text-slate-200 hover:bg-white/10'
+                  }`}
+                >
+                  <span>Lacking Docs Focus</span>
+                  <span className="rounded-full bg-amber-500/20 px-2 py-0.5 text-[10px] text-amber-300">
+                    VIEW
+                  </span>
+                </button>
 
-            <button
-              type="button"
-              onClick={() => {
-                setActiveNav('letters');
-                setMobileNavOpen(false);
-              }}
-              className={`w-full flex items-center justify-between rounded-xl px-3 py-2.5 text-left text-xs font-bold transition cursor-pointer ${
-                activeNav === 'letters'
-                  ? 'bg-white/15 text-amber-300 border-l-4 border-amber-400'
-                  : 'text-slate-200 hover:bg-white/10'
-              }`}
-            >
-              <span>LGU Follow-Up Letters</span>
-              <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] text-slate-200">
-                DOC
-              </span>
-            </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveNav('letters');
+                    setMobileNavOpen(false);
+                  }}
+                  className={`w-full flex items-center justify-between rounded-xl px-3 py-2.5 text-left text-xs font-bold transition cursor-pointer ${
+                    activeNav === 'letters'
+                      ? 'bg-white/15 text-amber-300 border-l-4 border-amber-400'
+                      : 'text-slate-200 hover:bg-white/10'
+                  }`}
+                >
+                  <span>LGU Follow-Up Letters</span>
+                  <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] text-slate-200">
+                    DOC
+                  </span>
+                </button>
+              </>
+            )}
+
+            {canAccessOfficeDocs && (
+              <div className={isAdmin ? 'pt-3 mt-3 border-t border-white/10' : ''}>
+                <div className="px-3 pb-1.5 text-[10px] font-extrabold uppercase tracking-wider text-amber-300/80">
+                  Office Communications
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveNav('office_docs');
+                    setMobileNavOpen(false);
+                  }}
+                  className={`w-full flex items-center justify-between rounded-xl px-3 py-2.5 text-left text-xs font-bold transition cursor-pointer ${
+                    showOfficeDocs
+                      ? 'bg-white/15 text-amber-300 border-l-4 border-amber-400'
+                      : 'text-slate-200 hover:bg-white/10'
+                  }`}
+                >
+                  <span>Office Document Tracker</span>
+                  <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] text-emerald-300">
+                    DOCS
+                  </span>
+                </button>
+              </div>
+            )}
           </nav>
 
           <div className="rounded-xl border border-white/10 bg-white/5 p-3 text-[11px] space-y-1">
@@ -234,7 +280,12 @@ export default function PdmuPortalAuth() {
             </div>
             <div className="text-slate-200 truncate">User: {session.username}</div>
             <div className="text-slate-300 truncate">
-              Role: {isAdmin ? 'Administrator' : `PDMU Focal (${scopeLabel})`}
+              Role:{' '}
+              {isAdmin
+                ? 'Administrator'
+                : isDocsUser
+                ? 'Office Documents / Records'
+                : `PDMU Focal (${scopeLabel})`}
             </div>
           </div>
         </div>
@@ -281,12 +332,18 @@ export default function PdmuPortalAuth() {
               </button>
               <div>
                 <div className="text-xs sm:text-sm font-black text-[#061534]">
-                  PDMU Monitoring &amp; Follow-Up Workspace
+                  {showOfficeDocs
+                    ? 'PDMU Office Communications & Document Tracker'
+                    : 'PDMU Monitoring & Follow-Up Workspace'}
                 </div>
                 <div className="text-[11px] text-slate-500">
                   Signed in as <strong className="text-slate-900">{session.username}</strong> •{' '}
                   <span className="font-bold text-amber-700">
-                    {isAdmin ? 'Admin' : `PDMU Focal • ${scopeLabel}`}
+                    {isAdmin
+                      ? 'Admin'
+                      : isDocsUser
+                      ? 'Office Documents Focal'
+                      : `PDMU Focal • ${scopeLabel}`}
                   </span>
                 </div>
               </div>
@@ -294,7 +351,7 @@ export default function PdmuPortalAuth() {
 
             <div className="flex items-center gap-2">
               <span className="rounded-full bg-[#061534] px-3 py-1 text-[11px] font-extrabold uppercase tracking-wide text-amber-300">
-                {isAdmin ? 'ADMIN VIEW' : 'FOCAL VIEW'}
+                {isAdmin ? 'ADMIN VIEW' : isDocsUser ? 'OFFICE DOCS' : 'FOCAL VIEW'}
               </span>
               <button
                 type="button"
@@ -307,11 +364,15 @@ export default function PdmuPortalAuth() {
           </header>
 
           <div className="p-3 sm:p-5 flex-1">
-            <PdmuTrackerDashboard
-              assignedProvince={session.assignedProvince}
-              focalUsername={session.username}
-              canSwitchProvince={canSwitchProvince}
-            />
+            {showOfficeDocs ? (
+              <AdminOfficeDocTracker adminUsername={session.username} />
+            ) : (
+              <PdmuTrackerDashboard
+                assignedProvince={session.assignedProvince}
+                focalUsername={session.username}
+                canSwitchProvince={canSwitchProvince}
+              />
+            )}
           </div>
         </div>
       </div>
@@ -325,7 +386,7 @@ export default function PdmuPortalAuth() {
           DILG CARAGA • PDMU WEBPORTAL ACCESS
         </div>
         <span className="rounded-full bg-amber-500 px-2.5 py-0.5 text-[10px] font-black uppercase text-slate-950">
-          {role === 'ADMIN' ? 'ADMIN MODE' : 'FOCAL MODE'}
+          {role === 'ADMIN' ? 'ADMIN MODE' : 'USER MODE'}
         </span>
       </div>
 
@@ -339,7 +400,9 @@ export default function PdmuPortalAuth() {
             <p className="mt-1 text-xs text-slate-500">
               Selected mode:{' '}
               <strong className="text-[#061534]">
-                {role === 'ADMIN' ? 'Admin Login' : 'User Login (PDMU Focal)'}
+                {role === 'ADMIN'
+                  ? 'Admin Login'
+                  : 'User Login (Provincial Focal / Office Docs)'}
               </strong>
             </p>
           </div>
@@ -351,7 +414,11 @@ export default function PdmuPortalAuth() {
                 type="text"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
-                placeholder={role === 'ADMIN' ? 'Enter admin username' : 'Enter PDMU focal username'}
+                placeholder={
+                  role === 'ADMIN'
+                    ? 'Enter admin username'
+                    : 'Enter focal or pdmu.docs username'
+                }
                 className="w-full rounded-xl border border-slate-300 bg-slate-50 focus:bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-[#061534] focus:outline-none"
               />
             </div>
@@ -379,7 +446,7 @@ export default function PdmuPortalAuth() {
             {role === 'USER' && (
               <div>
                 <label className="mb-1 block text-xs font-bold text-slate-700">
-                  Assigned Province
+                  Assigned Area (for Provincial Focals)
                 </label>
                 <select
                   value={province}
@@ -391,6 +458,7 @@ export default function PdmuPortalAuth() {
                       {prov}
                     </option>
                   ))}
+                  <option value="OFFICE">Regional Office — Office Documents</option>
                 </select>
               </div>
             )}
