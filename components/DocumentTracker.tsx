@@ -194,6 +194,8 @@ export default function DocumentTracker() {
   const [modalSource, setModalSource] = useState<RecordSource>('DMS');
   const [editingRow, setEditingRow] = useState<DocRow | null>(null);
   const [form, setForm] = useState<DocRow>({});
+  const [customClassification, setCustomClassification] = useState('');
+  const [saveCustomToDropdown, setSaveCustomToDropdown] = useState(true);
   const [pendingFile, setPendingFile] = useState<File | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -239,10 +241,12 @@ export default function DocumentTracker() {
     [dmsRows, nonDmsRows]
   );
 
-  // Dynamic Dropdown Lists
+  // Dynamic Dropdown Lists (always ensure "Others" is available at the end)
   const classificationOptions = useMemo(() => {
     const fromSheet = dropdowns['Classifications'] || dropdowns['Document Types'] || [];
-    return fromSheet.length ? fromSheet : DEFAULT_CLASSIFICATIONS;
+    const base = fromSheet.length ? [...fromSheet] : [...DEFAULT_CLASSIFICATIONS];
+    if (!base.includes('Others')) base.push('Others');
+    return base;
   }, [dropdowns]);
 
   const forwardedToOptions = useMemo(() => {
@@ -410,6 +414,8 @@ export default function DocumentTracker() {
     setModalSource(source);
     setEditingRow(null);
     setPendingFile(null);
+    setCustomClassification('');
+    setSaveCustomToDropdown(true);
     setForm({
       Date: today,
       'DMS No.': '',
@@ -435,6 +441,8 @@ export default function DocumentTracker() {
     setModalSource(source);
     setEditingRow(row);
     setPendingFile(null);
+    setCustomClassification('');
+    setSaveCustomToDropdown(true);
     setForm({ ...row });
     setShowModal(true);
   }
@@ -530,6 +538,32 @@ export default function DocumentTracker() {
     setNotice('');
     try {
       const payloadRecord = { ...form };
+
+      // Handle "Others" custom classification entry
+      if (payloadRecord['Classification'] === 'Others') {
+        const cleanCustom = customClassification.trim();
+        if (!cleanCustom) {
+          setSaving(false);
+          setError('Palihug isulat ang bag-ong Classification sa ubos sa "Others".');
+          return;
+        }
+        payloadRecord['Classification'] = cleanCustom;
+
+        // Automatically add new classification to Google Sheet Dropdowns if checked
+        if (saveCustomToDropdown && !classificationOptions.includes(cleanCustom)) {
+          const withoutOthers = classificationOptions.filter((c) => c !== 'Others');
+          const updatedClasses = [...withoutOthers, cleanCustom, 'Others'];
+          await fetch('/api/doc-tracker', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              action: 'saveDropdowns',
+              classifications: updatedClasses,
+            }),
+          });
+        }
+      }
+
       const recordDate = payloadRecord['Date'] || new Date().toISOString().slice(0, 10);
 
       if (pendingFile) {
@@ -557,6 +591,7 @@ export default function DocumentTracker() {
       if (!data.ok) throw new Error(data.error || 'Save failed.');
 
       setShowModal(false);
+      setCustomClassification('');
       setNotice('Na-save na sa Google Sheet ug Google Drive.');
       await fetchTracker();
     } catch (err) {
@@ -685,7 +720,7 @@ export default function DocumentTracker() {
       {/* MAIN CONTROLS & WORKSPACE */}
       <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          {/* Tabs + Track Document + Manage Lists */}
+          {/* Tabs + Track Document */}
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
@@ -791,11 +826,13 @@ export default function DocumentTracker() {
             className="border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-800"
           >
             <option value="ALL">All Classifications</option>
-            {classificationOptions.map((c) => (
-              <option key={c} value={c}>
-                {c}
-              </option>
-            ))}
+            {classificationOptions
+              .filter((c) => c !== 'Others')
+              .map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
           </select>
 
           {tab === 'Files' ? (
@@ -1177,7 +1214,8 @@ export default function DocumentTracker() {
                         e.preventDefault();
                         const val = newClassName.trim();
                         if (val && !editClassList.includes(val)) {
-                          setEditClassList([...editClassList, val]);
+                          const withoutOthers = editClassList.filter((c) => c !== 'Others');
+                          setEditClassList([...withoutOthers, val, 'Others']);
                           setNewClassName('');
                         }
                       }
@@ -1188,7 +1226,8 @@ export default function DocumentTracker() {
                     onClick={() => {
                       const val = newClassName.trim();
                       if (val && !editClassList.includes(val)) {
-                        setEditClassList([...editClassList, val]);
+                        const withoutOthers = editClassList.filter((c) => c !== 'Others');
+                        setEditClassList([...withoutOthers, val, 'Others']);
                         setNewClassName('');
                       }
                     }}
@@ -1204,13 +1243,15 @@ export default function DocumentTracker() {
                       className="flex items-center justify-between bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5"
                     >
                       <span className="font-medium text-slate-800">{item}</span>
-                      <button
-                        type="button"
-                        onClick={() => setEditClassList(editClassList.filter((c) => c !== item))}
-                        className="text-red-600 font-bold hover:underline cursor-pointer"
-                      >
-                        Remove
-                      </button>
+                      {item !== 'Others' && (
+                        <button
+                          type="button"
+                          onClick={() => setEditClassList(editClassList.filter((c) => c !== item))}
+                          className="text-red-600 font-bold hover:underline cursor-pointer"
+                        >
+                          Remove
+                        </button>
+                      )}
                     </div>
                   ))}
                 </div>
@@ -1485,15 +1526,51 @@ export default function DocumentTracker() {
                   <select
                     required
                     value={form['Classification'] || ''}
-                    onChange={(e) => setForm({ ...form, Classification: e.target.value })}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setForm({ ...form, Classification: val });
+                      if (val !== 'Others') setCustomClassification('');
+                    }}
                     className="w-full border border-slate-300 bg-white rounded-lg px-3 py-2 mt-1"
                   >
                     <option value="">— Select Type —</option>
                     {classificationOptions.map((c) => (
                       <option key={c} value={c}>{c}</option>
                     ))}
+                    {form['Classification'] &&
+                      form['Classification'] !== 'Others' &&
+                      !classificationOptions.includes(form['Classification']) && (
+                        <option value={form['Classification']}>{form['Classification']}</option>
+                      )}
                   </select>
                 </div>
+
+                {/* Custom Classification Input when "Others" is selected */}
+                {form['Classification'] === 'Others' && (
+                  <div className="sm:col-span-3 bg-indigo-50 border border-indigo-200 rounded-xl p-3 space-y-2">
+                    <label className="block font-bold text-indigo-950">
+                      Specify New Classification *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      autoFocus
+                      placeholder="e.g. Transmittal Letter, Special Order, Notice of Meeting..."
+                      value={customClassification}
+                      onChange={(e) => setCustomClassification(e.target.value)}
+                      className="w-full border border-indigo-300 bg-white rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-indigo-600"
+                    />
+                    <label className="inline-flex items-center gap-2 text-[11px] font-semibold text-indigo-900 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={saveCustomToDropdown}
+                        onChange={(e) => setSaveCustomToDropdown(e.target.checked)}
+                        className="rounded border-indigo-400"
+                      />
+                      I-dugang sab ni sa Classification dropdown list (para mapilian na sa sunod)
+                    </label>
+                  </div>
+                )}
 
                 <div className="sm:col-span-3">
                   <label className="font-bold text-slate-700">Subject *</label>
