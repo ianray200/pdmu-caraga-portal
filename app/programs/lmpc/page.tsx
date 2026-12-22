@@ -39,6 +39,7 @@ interface LpmcRecord {
 const KNOWN_PROVINCES = [
   'Agusan del Norte',
   'Agusan del Sur',
+  'Butuan City',
   'Surigao del Norte',
   'Surigao del Sur',
   'Dinagat Islands',
@@ -64,6 +65,20 @@ function normalizeKey(value: string): string {
 
 function cleanCellText(raw: string): string {
   return raw.replace(/\s+/g, ' ').trim();
+}
+
+function isButuanCity(raw: string): boolean {
+  const cleaned = cleanCellText(raw);
+  if (!cleaned) return false;
+  const k = normalizeKey(cleaned);
+  return (
+    k === 'butuan' ||
+    k === 'butuan city' ||
+    k === 'city of butuan' ||
+    k === 'huc butuan' ||
+    k.includes('butuan city') ||
+    k.includes('city of butuan')
+  );
 }
 
 function matchKnownProvince(raw: string): string | null {
@@ -540,6 +555,12 @@ function mapCsvToLpmcRecords(csvText: string): LpmcRecord[] {
 
     if (scoreLguCandidate(nameCell) <= 0) continue;
 
+    // Separate Butuan City (HUC) from Agusan del Norte without affecting other ADN LGUs
+    const isButuanRow =
+      isButuanCity(nameCell) ||
+      (provinceColIndex !== -1 && isButuanCity(row[provinceColIndex] || ''));
+    const recordProvince = isButuanRow ? 'Butuan City' : currentProvince;
+
     const docStatuses: Array<{
       label: string;
       checked: boolean;
@@ -591,8 +612,8 @@ function mapCsvToLpmcRecords(csvText: string): LpmcRecord[] {
     const hasSubmission = checkedCount > 0 || computedPercent > 0;
 
     results.push({
-      id: `${normalizeKey(currentProvince)}-${normalizeKey(nameCell)}-${r}`,
-      province: currentProvince,
+      id: `${normalizeKey(recordProvince)}-${normalizeKey(nameCell)}-${r}`,
+      province: recordProvince,
       lgu: nameCell,
       checkedCount,
       totalChecks,
@@ -1080,7 +1101,7 @@ export default function Page() {
     const fromRecords = Array.from(
       new Set(records.map((r) => r.province))
     ).filter(Boolean);
-    const merged = Array.from(new Set([...fromRecords, ...KNOWN_PROVINCES]));
+    const merged = Array.from(new Set([...KNOWN_PROVINCES, ...fromRecords]));
     return ['All', ...merged];
   }, [records]);
 
@@ -1382,7 +1403,7 @@ export default function Page() {
                 htmlFor="lpmc-province"
                 className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5"
               >
-                Province
+                Province / HUC
               </label>
               <select
                 id="lpmc-province"
@@ -1395,7 +1416,7 @@ export default function Page() {
               >
                 {provinces.map((prov) => (
                   <option key={prov} value={prov}>
-                    {prov === 'All' ? 'All Provinces' : prov}
+                    {prov === 'All' ? 'All Provinces / HUC' : prov}
                   </option>
                 ))}
               </select>
