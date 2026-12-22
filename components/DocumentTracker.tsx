@@ -5,6 +5,63 @@ import React, { useEffect, useMemo, useState } from 'react';
 type TabType = 'Incoming' | 'Outgoing';
 type DocRow = Record<string, string>;
 
+const MAX_UPLOAD_BYTES = 4 * 1024 * 1024; // 4 MB (Vercel limit is 4.5 MB)
+
+async function parseResponseSafely(res: Response) {
+  const text = await res.text();
+  try {
+    return JSON.parse(text);
+  } catch {
+    if (res.status === 413 || text.toLowerCase().includes('request entity too large')) {
+      return {
+        ok: false,
+        error: 'Dako ra kaayo ang file (lapas 4 MB limit sa server). Palihug i-compress una ang PDF o i-scan sa 150 DPI.',
+      };
+    }
+    return { ok: false, error: text.slice(0, 160) || `Server error (${res.status})` };
+  }
+}
+
+async function compressImageIfNeeded(file: File): Promise<File> {
+  if (!file.type.startsWith('image/') || file.size <= 1.5 * 1024 * 1024) {
+    return file;
+  }
+  return new Promise((resolve) => {
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      const maxDim = 1800;
+      let { width, height } = img;
+      if (width > maxDim || height > maxDim) {
+        const ratio = Math.min(maxDim / width, maxDim / height);
+        width = Math.round(width * ratio);
+        height = Math.round(height * ratio);
+      }
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return resolve(file);
+      ctx.drawImage(img, 0, 0, width, height);
+      canvas.toBlob(
+        (blob) => {
+          if (!blob || blob.size >= file.size) return resolve(file);
+          const baseName = file.name.replace(/\.[^.]+$/, '');
+          resolve(new File([blob], `${baseName}.jpg`, { type: 'image/jpeg' }));
+        },
+        'image/jpeg',
+        0.78
+      );
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      resolve(file);
+    };
+    img.src = url;
+  });
+}
+
 export default function DocumentTracker() {
   const [tab, setTab] = useState<TabType>('Incoming');
   const [incoming, setIncoming] = useState<DocRow[]>([]);
@@ -12,6 +69,7 @@ export default function DocumentTracker() {
   const [dropdowns, setDropdowns] = useState<Record<string, string[]>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [uploadingId, setUploadingId] = useState<string | null>(null);
@@ -28,7 +86,7 @@ export default function DocumentTracker() {
     setError('');
     try {
       const res = await fetch('/api/doc-tracker', { cache: 'no-store' });
-      const data = await res.json();
+      const data = await parseResponseSafely(res);
       if (!data.ok) throw new Error(data.error || 'Failed to sync tracker.');
       setIncoming(data.incoming || []);
       setOutgoing(data.outgoing || []);
@@ -55,7 +113,6 @@ export default function DocumentTracker() {
     });
   }, [activeRows, search, statusFilter]);
 
-  // Website KPI Dashboard metrics
   const kpis = useMemo(() => {
     const pendingIn = incoming.filter((r) =>
       ['Received', 'For Review', 'For Action'].includes(r['Status'])
@@ -111,25 +168,46 @@ export default function DocumentTracker() {
     setShowModal(true);
   }
 
-  async function uploadScannedFile(file: File, recordId: string, controlNo: string) {
+  async function uploadScannedFile(
+    rawFile: File,
+    recordId: string,
+    controlNo: string,
+    folderDate: string
+  ) {
+    const fileToUpload = await compressImageIfNeeded(rawFile);
+    if (fileToUpload.size > MAX_UPLOAD_BYTES) {
+      throw new Error(
+        `Dako ra kaayo ang "${rawFile.name}" (${(fileToUpload.size / (1024 * 1024)).toFixed(1)} MB). Maximum 4 MB ang upload limit — palihug i-compress una ang PDF o i-scan sa 150 DPI.`
+      );
+    }
+
     const fd = new FormData();
-    fd.append('file', file);
+    fd.append('file', fileToUpload);
     fd.append('tab', tab);
     fd.append('recordId', recordId);
     fd.append('controlNo', controlNo);
+    fd.append('folderDate', folderDate || new Date().toISOString().slice(0, 10));
 
     const res = await fetch('/api/doc-tracker', { method: 'POST', body: fd });
-    const data = await res.json();
+    const data = await parseResponseSafely(res);
     if (!data.ok) throw new Error(data.error || 'Upload failed.');
-    return data as { fileName: string; fileUrl: string };
+    return data as { fileName: string; fileUrl: string; folderName?: string };
   }
 
   async function handleQuickRowUpload(row: DocRow, file: File) {
     const id = row['Record ID'];
+    const rowDate =
+      (tab === 'Incoming' ? row['Date Received'] : row['Date Released']) ||
+      new Date().toISOString().slice(0, 10);
+
     setUploadingId(id);
     setError('');
+    setNotice('');
     try {
-      await uploadScannedFile(file, id, row['Control No.'] || '');
+      const uploaded = await uploadScannedFile(file, id, row['Control No.'] || '', rowDate);
+      setNotice(
+        `Uploaded "${uploaded.fileName}" sa Drive folder: ${uploaded.folderName || rowDate}`
+      );
       await fetchTracker();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'File upload failed.');
@@ -142,13 +220,20 @@ export default function DocumentTracker() {
     e.preventDefault();
     setSaving(true);
     setError('');
+    setNotice('');
     try {
       const payloadRecord = { ...form };
+      const recordDate =
+        (tab === 'Incoming'
+          ? payloadRecord['Date Received']
+          : payloadRecord['Date Released']) || new Date().toISOString().slice(0, 10);
+
       if (pendingFile) {
         const uploaded = await uploadScannedFile(
           pendingFile,
           editingRow ? editingRow['Record ID'] : '',
-          payloadRecord['Control No.'] || ''
+          payloadRecord['Control No.'] || '',
+          recordDate
         );
         payloadRecord['Scanned File Name'] = uploaded.fileName;
         payloadRecord['Scanned File Link'] = uploaded.fileUrl;
@@ -163,10 +248,11 @@ export default function DocumentTracker() {
           record: payloadRecord,
         }),
       });
-      const data = await res.json();
+      const data = await parseResponseSafely(res);
       if (!data.ok) throw new Error(data.error || 'Save failed.');
 
       setShowModal(false);
+      setNotice('Na-save na sa Google Sheet ug Google Drive.');
       await fetchTracker();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to save record.');
@@ -178,13 +264,14 @@ export default function DocumentTracker() {
   async function handleDelete(recordId: string) {
     if (!confirm(`Delete record ${recordId} from ${tab}?`)) return;
     setError('');
+    setNotice('');
     try {
       const res = await fetch('/api/doc-tracker', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'delete', tab, recordId }),
       });
-      const data = await res.json();
+      const data = await parseResponseSafely(res);
       if (!data.ok) throw new Error(data.error || 'Delete failed.');
       await fetchTracker();
     } catch (err) {
@@ -210,7 +297,7 @@ export default function DocumentTracker() {
         ];
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-5 text-slate-800">
       {/* Website KPI Dashboard */}
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
         <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
@@ -246,7 +333,7 @@ export default function DocumentTracker() {
                   setTab(t);
                   setStatusFilter('ALL');
                 }}
-                className={`px-4 py-2 rounded-xl text-xs font-bold transition ${
+                className={`px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer ${
                   tab === t
                     ? 'bg-blue-950 text-amber-300 shadow'
                     : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
@@ -262,13 +349,13 @@ export default function DocumentTracker() {
           <div className="flex gap-2">
             <button
               onClick={openAddModal}
-              className="px-4 py-2 rounded-xl bg-blue-950 hover:bg-blue-900 text-white text-xs font-bold"
+              className="px-4 py-2 rounded-xl bg-blue-950 hover:bg-blue-900 text-white text-xs font-bold cursor-pointer"
             >
               + Add {tab} Document
             </button>
             <button
               onClick={fetchTracker}
-              className="px-4 py-2 rounded-xl border border-amber-400 text-amber-800 hover:bg-amber-50 text-xs font-bold"
+              className="px-4 py-2 rounded-xl border border-amber-400 text-amber-800 hover:bg-amber-50 text-xs font-bold cursor-pointer"
             >
               {loading ? 'Syncing...' : 'Sync Now'}
             </button>
@@ -281,12 +368,12 @@ export default function DocumentTracker() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search control no., subject, office, province, filename..."
-            className="flex-1 min-w-[240px] border border-slate-300 rounded-xl px-3 py-2 text-xs"
+            className="flex-1 min-w-[240px] border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-900 placeholder:text-slate-400"
           />
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="border border-slate-300 rounded-xl px-3 py-2 text-xs"
+            className="border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-800"
           >
             <option value="ALL">All Statuses</option>
             {statusOptions.map((s) => (
@@ -298,8 +385,14 @@ export default function DocumentTracker() {
         </div>
 
         {error && (
-          <div className="bg-red-50 border border-red-200 text-red-700 text-xs rounded-xl px-4 py-2.5">
+          <div className="bg-red-50 border border-red-200 text-red-700 text-xs rounded-xl px-4 py-2.5 font-medium">
             {error}
+          </div>
+        )}
+
+        {notice && (
+          <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs rounded-xl px-4 py-2.5 font-medium">
+            {notice}
           </div>
         )}
 
@@ -318,14 +411,14 @@ export default function DocumentTracker() {
                 <th className="p-2.5 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-slate-100 text-slate-700">
               {filteredRows.map((row) => (
                 <tr key={row['Record ID']} className="hover:bg-slate-50">
                   <td className="p-2.5 font-bold text-blue-950 whitespace-nowrap">
                     {row['Control No.']}
-                    <div className="text-[10px] font-normal text-slate-400">{row['Record ID']}</div>
+                    <div className="text-[10px] font-normal text-slate-500">{row['Record ID']}</div>
                   </td>
-                  <td className="p-2.5 whitespace-nowrap">
+                  <td className="p-2.5 whitespace-nowrap text-slate-700">
                     {tab === 'Incoming' ? row['Date Received'] : row['Date Released']}
                   </td>
                   <td className="p-2.5 max-w-xs">
@@ -334,12 +427,12 @@ export default function DocumentTracker() {
                     </span>
                     <span className="font-medium text-slate-900">{row['Subject / Particulars']}</span>
                   </td>
-                  <td className="p-2.5">
+                  <td className="p-2.5 text-slate-700">
                     {tab === 'Incoming'
                       ? row['Source / Sender Office']
                       : row['Recipient / Destination Office']}
                   </td>
-                  <td className="p-2.5 whitespace-nowrap">{row['Province / Area']}</td>
+                  <td className="p-2.5 whitespace-nowrap text-slate-700">{row['Province / Area']}</td>
                   <td className="p-2.5 whitespace-nowrap">
                     <span className="px-2 py-1 rounded-full bg-blue-50 text-blue-800 font-semibold text-[11px]">
                       {row['Status']}
@@ -377,13 +470,13 @@ export default function DocumentTracker() {
                   <td className="p-2.5 text-right whitespace-nowrap space-x-2">
                     <button
                       onClick={() => openEditModal(row)}
-                      className="text-blue-700 hover:underline font-semibold"
+                      className="text-blue-700 hover:underline font-semibold cursor-pointer"
                     >
                       Edit
                     </button>
                     <button
                       onClick={() => handleDelete(row['Record ID'])}
-                      className="text-red-600 hover:underline font-semibold"
+                      className="text-red-600 hover:underline font-semibold cursor-pointer"
                     >
                       Delete
                     </button>
@@ -407,7 +500,7 @@ export default function DocumentTracker() {
         <div className="fixed inset-0 bg-slate-950/50 z-50 flex items-center justify-center p-4">
           <form
             onSubmit={handleSave}
-            className="bg-white rounded-2xl max-w-2xl w-full p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto"
+            className="bg-white rounded-2xl max-w-2xl w-full p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto text-slate-800"
           >
             <h3 className="text-base font-black text-blue-950">
               {editingRow ? `Edit ${tab} Document` : `Add New ${tab} Document`}
@@ -420,7 +513,7 @@ export default function DocumentTracker() {
                   type="text"
                   value={form['Control No.'] || ''}
                   onChange={(e) => setForm({ ...form, 'Control No.': e.target.value })}
-                  className="w-full border rounded-lg px-3 py-2 mt-1"
+                  className="w-full border border-slate-300 rounded-lg px-3 py-2 mt-1 text-slate-900"
                 />
               </div>
               <div>
@@ -437,7 +530,7 @@ export default function DocumentTracker() {
                       [tab === 'Incoming' ? 'Date Received' : 'Date Released']: e.target.value,
                     })
                   }
-                  className="w-full border rounded-lg px-3 py-2 mt-1"
+                  className="w-full border border-slate-300 rounded-lg px-3 py-2 mt-1 text-slate-900"
                 />
               </div>
               <div>
@@ -445,7 +538,7 @@ export default function DocumentTracker() {
                 <select
                   value={form['Document Type'] || ''}
                   onChange={(e) => setForm({ ...form, 'Document Type': e.target.value })}
-                  className="w-full border rounded-lg px-3 py-2 mt-1"
+                  className="w-full border border-slate-300 rounded-lg px-3 py-2 mt-1 text-slate-900"
                 >
                   {(
                     dropdowns['Document Types'] || [
@@ -468,7 +561,7 @@ export default function DocumentTracker() {
                 <select
                   value={form['Province / Area'] || ''}
                   onChange={(e) => setForm({ ...form, 'Province / Area': e.target.value })}
-                  className="w-full border rounded-lg px-3 py-2 mt-1"
+                  className="w-full border border-slate-300 rounded-lg px-3 py-2 mt-1 text-slate-900"
                 >
                   {(
                     dropdowns['Provinces / Areas'] || [
@@ -494,7 +587,7 @@ export default function DocumentTracker() {
                   required
                   value={form['Subject / Particulars'] || ''}
                   onChange={(e) => setForm({ ...form, 'Subject / Particulars': e.target.value })}
-                  className="w-full border rounded-lg px-3 py-2 mt-1"
+                  className="w-full border border-slate-300 rounded-lg px-3 py-2 mt-1 text-slate-900"
                 />
               </div>
               <div>
@@ -517,7 +610,7 @@ export default function DocumentTracker() {
                         : 'Recipient / Destination Office']: e.target.value,
                     })
                   }
-                  className="w-full border rounded-lg px-3 py-2 mt-1"
+                  className="w-full border border-slate-300 rounded-lg px-3 py-2 mt-1 text-slate-900"
                 />
               </div>
               <div>
@@ -525,7 +618,7 @@ export default function DocumentTracker() {
                 <select
                   value={form['Status'] || ''}
                   onChange={(e) => setForm({ ...form, Status: e.target.value })}
-                  className="w-full border rounded-lg px-3 py-2 mt-1"
+                  className="w-full border border-slate-300 rounded-lg px-3 py-2 mt-1 text-slate-900"
                 >
                   {statusOptions.map((opt) => (
                     <option key={opt} value={opt}>
@@ -536,13 +629,13 @@ export default function DocumentTracker() {
               </div>
               <div className="sm:col-span-2">
                 <label className="font-bold text-slate-600">
-                  Upload Scanned Document (PDF / JPG / PNG — saves to Google Drive)
+                  Upload Scanned Document (PDF max 4 MB / JPG &amp; PNG auto-compressed — saves to Date folder in Drive)
                 </label>
                 <input
                   type="file"
                   accept=".pdf,.jpg,.jpeg,.png,.webp"
                   onChange={(e) => setPendingFile(e.target.files?.[0] || null)}
-                  className="w-full border rounded-lg px-3 py-2 mt-1"
+                  className="w-full border border-slate-300 rounded-lg px-3 py-2 mt-1 text-slate-900"
                 />
               </div>
               <div className="sm:col-span-2">
@@ -551,7 +644,7 @@ export default function DocumentTracker() {
                   rows={2}
                   value={form['Remarks'] || ''}
                   onChange={(e) => setForm({ ...form, Remarks: e.target.value })}
-                  className="w-full border rounded-lg px-3 py-2 mt-1"
+                  className="w-full border border-slate-300 rounded-lg px-3 py-2 mt-1 text-slate-900"
                 />
               </div>
             </div>
@@ -560,14 +653,14 @@ export default function DocumentTracker() {
               <button
                 type="button"
                 onClick={() => setShowModal(false)}
-                className="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold"
+                className="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={saving}
-                className="px-4 py-2 rounded-xl bg-blue-950 text-white text-xs font-bold"
+                className="px-4 py-2 rounded-xl bg-blue-950 text-white text-xs font-bold cursor-pointer"
               >
                 {saving ? 'Saving...' : 'Save to Sheet & Drive'}
               </button>
