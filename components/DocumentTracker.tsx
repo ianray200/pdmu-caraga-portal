@@ -6,6 +6,13 @@ type TabType = 'DMS' | 'Non-DMS' | 'Files';
 type RecordSource = 'DMS' | 'Non-DMS';
 type DocRow = Record<string, string>;
 
+type BusyTone = 'blue' | 'emerald' | 'amber' | 'rose';
+interface BusyState {
+  title: string;
+  subtitle: string;
+  tone?: BusyTone;
+}
+
 const MAX_UPLOAD_BYTES = 4 * 1024 * 1024; // 4 MB
 
 const MONTH_NAMES = [
@@ -169,12 +176,47 @@ function getStageInfo(row: DocRow) {
   return { step: 1, acted: false, released: false, label: 'Incoming / Logged', color: 'bg-sky-100 text-sky-800' };
 }
 
+const TONE_STYLES: Record<
+  BusyTone,
+  { ring: string; glow: string; badge: string; bar: string }
+> = {
+  blue: {
+    ring: 'border-t-[#061534] border-r-sky-500',
+    glow: 'bg-sky-400/20',
+    badge: 'bg-sky-100 text-[#061534]',
+    bar: 'bg-gradient-to-r from-[#061534] via-sky-500 to-[#061534]',
+  },
+  emerald: {
+    ring: 'border-t-emerald-600 border-r-teal-400',
+    glow: 'bg-emerald-400/20',
+    badge: 'bg-emerald-100 text-emerald-900',
+    bar: 'bg-gradient-to-r from-emerald-600 via-teal-400 to-emerald-600',
+  },
+  amber: {
+    ring: 'border-t-amber-500 border-r-orange-400',
+    glow: 'bg-amber-400/20',
+    badge: 'bg-amber-100 text-amber-950',
+    bar: 'bg-gradient-to-r from-amber-500 via-yellow-400 to-amber-500',
+  },
+  rose: {
+    ring: 'border-t-rose-600 border-r-pink-400',
+    glow: 'bg-rose-400/20',
+    badge: 'bg-rose-100 text-rose-900',
+    bar: 'bg-gradient-to-r from-rose-600 via-pink-400 to-rose-600',
+  },
+};
+
 export default function DocumentTracker() {
   const [tab, setTab] = useState<TabType>('DMS');
   const [dmsRows, setDmsRows] = useState<DocRow[]>([]);
   const [nonDmsRows, setNonDmsRows] = useState<DocRow[]>([]);
   const [dropdowns, setDropdowns] = useState<Record<string, string[]>>({});
   const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState<BusyState | null>({
+    title: 'Loading Document Tracker',
+    subtitle: 'Syncing records from Google Sheet...',
+    tone: 'blue',
+  });
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
@@ -212,9 +254,16 @@ export default function DocumentTracker() {
   const [newClassName, setNewClassName] = useState('');
   const [savingLists, setSavingLists] = useState(false);
 
-  async function fetchTracker() {
+  async function fetchTracker(showOverlay = true) {
     setLoading(true);
     setError('');
+    if (showOverlay) {
+      setBusy({
+        title: 'Syncing Document Tracker',
+        subtitle: 'Fetching latest DMS, Non-DMS, and Dropdown records from Google Sheet...',
+        tone: 'blue',
+      });
+    }
     try {
       const res = await fetch('/api/doc-tracker', { cache: 'no-store' });
       const data = await parseResponseSafely(res);
@@ -226,11 +275,12 @@ export default function DocumentTracker() {
       setError(e instanceof Error ? e.message : 'Sync failed.');
     } finally {
       setLoading(false);
+      if (showOverlay) setBusy(null);
     }
   }
 
   useEffect(() => {
-    fetchTracker();
+    fetchTracker(true);
   }, []);
 
   const allDocs = useMemo(
@@ -241,7 +291,6 @@ export default function DocumentTracker() {
     [dmsRows, nonDmsRows]
   );
 
-  // Dynamic Dropdown Lists (always ensure "Others" is available at the end)
   const classificationOptions = useMemo(() => {
     const fromSheet = dropdowns['Classifications'] || dropdowns['Document Types'] || [];
     const base = fromSheet.length ? [...fromSheet] : [...DEFAULT_CLASSIFICATIONS];
@@ -267,7 +316,6 @@ export default function DocumentTracker() {
     ? Array.from(new Set(['Released via DMS', ...dropdowns['Mode of Release']]))
     : DEFAULT_RELEASE_MODES;
 
-  // Available Years for Monthly Dashboard
   const availableYears = useMemo(() => {
     const years = new Set<string>([String(new Date().getFullYear())]);
     allDocs.forEach(({ row }) => {
@@ -279,7 +327,6 @@ export default function DocumentTracker() {
     return Array.from(years).sort((a, b) => b.localeCompare(a));
   }, [allDocs]);
 
-  // Monthly Statistics (Incoming / Acted Upon / Outgoing Released)
   const monthlyStats = useMemo(() => {
     const stats = MONTH_NAMES.map((name, idx) => ({
       monthIdx: idx,
@@ -323,7 +370,6 @@ export default function DocumentTracker() {
     [monthlyStats]
   );
 
-  // Uploaded Files Grouped by Date
   const uploadedFilesByDate = useMemo(() => {
     const q = search.trim().toLowerCase();
     const groups: Record<string, Array<{ source: RecordSource; row: DocRow; fileId: string | null }>> = {};
@@ -461,10 +507,56 @@ export default function DocumentTracker() {
     setShowListsModal(true);
   }
 
+  async function handleDownloadFile(fileId: string, fallbackName?: string) {
+    setError('');
+    setNotice('');
+    setBusy({
+      title: 'Downloading Scanned File',
+      subtitle: fallbackName
+        ? `Preparing "${fallbackName}" from Google Drive...`
+        : 'Fetching file from Google Drive...',
+      tone: 'emerald',
+    });
+    try {
+      const res = await fetch(`/api/doc-tracker?downloadId=${encodeURIComponent(fileId)}`, {
+        cache: 'no-store',
+      });
+      const contentType = res.headers.get('content-type') || '';
+      if (!res.ok || contentType.includes('application/json')) {
+        const data = await parseResponseSafely(res);
+        throw new Error(data.error || 'Unable to download file.');
+      }
+
+      const blob = await res.blob();
+      const disposition = res.headers.get('content-disposition') || '';
+      const nameMatch = disposition.match(/filename="([^"]+)"/i);
+      const downloadName = nameMatch?.[1] || fallbackName || 'scanned_document.pdf';
+
+      const blobUrl = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = blobUrl;
+      a.download = downloadName;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 2000);
+      setNotice(`Downloaded "${downloadName}" successfully.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Download failed.');
+    } finally {
+      setBusy(null);
+    }
+  }
+
   async function handleSaveLists() {
     setSavingLists(true);
     setError('');
     setNotice('');
+    setBusy({
+      title: 'Saving Dropdown Lists',
+      subtitle: 'Updating Forwarded To names and Classifications in Google Sheet...',
+      tone: 'blue',
+    });
     try {
       const res = await fetch('/api/doc-tracker', {
         method: 'POST',
@@ -484,6 +576,7 @@ export default function DocumentTracker() {
       setError(e instanceof Error ? e.message : 'Unable to save lists.');
     } finally {
       setSavingLists(false);
+      setBusy(null);
     }
   }
 
@@ -520,14 +613,25 @@ export default function DocumentTracker() {
     setUploadingId(id);
     setError('');
     setNotice('');
+    setBusy({
+      title: 'Uploading Scanned File',
+      subtitle: `Saving "${file.name}" to Drive Date Folder (${rowDate})...`,
+      tone: 'amber',
+    });
     try {
       const uploaded = await uploadScannedFile(file, source, id, row['DMS No.'] || id, rowDate);
+      setBusy({
+        title: 'Syncing Updated Record',
+        subtitle: 'Linking scanned copy to Google Sheet...',
+        tone: 'blue',
+      });
+      await fetchTracker(false);
       setNotice(`Uploaded "${uploaded.fileName}" sa Drive folder: ${uploaded.folderName || rowDate}`);
-      await fetchTracker();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'File upload failed.');
     } finally {
       setUploadingId(null);
+      setBusy(null);
     }
   }
 
@@ -539,7 +643,6 @@ export default function DocumentTracker() {
     try {
       const payloadRecord = { ...form };
 
-      // Handle "Others" custom classification entry
       if (payloadRecord['Classification'] === 'Others') {
         const cleanCustom = customClassification.trim();
         if (!cleanCustom) {
@@ -549,8 +652,12 @@ export default function DocumentTracker() {
         }
         payloadRecord['Classification'] = cleanCustom;
 
-        // Automatically add new classification to Google Sheet Dropdowns if checked
         if (saveCustomToDropdown && !classificationOptions.includes(cleanCustom)) {
+          setBusy({
+            title: 'Adding New Classification',
+            subtitle: `Saving "${cleanCustom}" to Google Sheet dropdowns...`,
+            tone: 'blue',
+          });
           const withoutOthers = classificationOptions.filter((c) => c !== 'Others');
           const updatedClasses = [...withoutOthers, cleanCustom, 'Others'];
           await fetch('/api/doc-tracker', {
@@ -567,6 +674,11 @@ export default function DocumentTracker() {
       const recordDate = payloadRecord['Date'] || new Date().toISOString().slice(0, 10);
 
       if (pendingFile) {
+        setBusy({
+          title: 'Uploading Scanned Copy',
+          subtitle: `Uploading "${pendingFile.name}" to Drive folder (${recordDate})...`,
+          tone: 'amber',
+        });
         const uploaded = await uploadScannedFile(
           pendingFile,
           modalSource,
@@ -577,6 +689,12 @@ export default function DocumentTracker() {
         payloadRecord['Scanned File Name'] = uploaded.fileName;
         payloadRecord['Scanned File Link'] = uploaded.fileUrl;
       }
+
+      setBusy({
+        title: editingRow ? 'Updating Document Record' : 'Saving New Document',
+        subtitle: 'Writing changes to Google Sheet...',
+        tone: 'blue',
+      });
 
       const res = await fetch('/api/doc-tracker', {
         method: 'POST',
@@ -592,12 +710,18 @@ export default function DocumentTracker() {
 
       setShowModal(false);
       setCustomClassification('');
+      setBusy({
+        title: 'Refreshing Tracker',
+        subtitle: 'Syncing updated records...',
+        tone: 'blue',
+      });
+      await fetchTracker(false);
       setNotice('Na-save na sa Google Sheet ug Google Drive.');
-      await fetchTracker();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to save record.');
     } finally {
       setSaving(false);
+      setBusy(null);
     }
   }
 
@@ -605,6 +729,11 @@ export default function DocumentTracker() {
     if (!confirm(`Delete record ${recordId} from ${source} Tracker?`)) return;
     setError('');
     setNotice('');
+    setBusy({
+      title: 'Deleting Document Record',
+      subtitle: `Removing ${recordId} from ${source} Tracker...`,
+      tone: 'rose',
+    });
     try {
       const res = await fetch('/api/doc-tracker', {
         method: 'POST',
@@ -613,14 +742,57 @@ export default function DocumentTracker() {
       });
       const data = await parseResponseSafely(res);
       if (!data.ok) throw new Error(data.error || 'Delete failed.');
-      await fetchTracker();
+      await fetchTracker(false);
+      setNotice(`Record ${recordId} has been deleted.`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to delete record.');
+    } finally {
+      setBusy(null);
     }
   }
 
+  const activeTone = TONE_STYLES[busy?.tone || 'blue'];
+
   return (
-    <div className="space-y-5 text-slate-800">
+    <div className="space-y-5 text-slate-800 relative">
+      {/* MODERN GLASSMORPHISM LOADING OVERLAY */}
+      {busy && (
+        <div
+          className="fixed inset-0 z-[100] bg-slate-950/55 backdrop-blur-sm flex items-center justify-center p-4"
+          role="status"
+          aria-live="polite"
+        >
+          <div className="w-full max-w-sm rounded-3xl bg-white/95 border border-white/60 shadow-2xl p-6 text-center space-y-4">
+            {/* Dual Animated Spinner */}
+            <div className="relative mx-auto w-16 h-16 flex items-center justify-center">
+              <div className={`absolute inset-0 rounded-full animate-ping ${activeTone.glow}`} />
+              <div className="absolute inset-0 rounded-full border-4 border-slate-200" />
+              <div
+                className={`absolute inset-0 rounded-full border-4 border-transparent animate-spin ${activeTone.ring}`}
+              />
+              <div className="w-7 h-7 rounded-full bg-[#061534] text-amber-300 flex items-center justify-center text-[10px] font-black shadow-inner">
+                PDMU
+              </div>
+            </div>
+
+            <div className="space-y-1">
+              <span
+                className={`inline-block rounded-full px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider ${activeTone.badge}`}
+              >
+                Please Wait
+              </span>
+              <h4 className="text-sm font-black text-[#061534]">{busy.title}</h4>
+              <p className="text-xs text-slate-500 leading-relaxed">{busy.subtitle}</p>
+            </div>
+
+            {/* Animated Progress Bar */}
+            <div className="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden">
+              <div className={`h-full w-2/3 rounded-full animate-pulse ${activeTone.bar}`} />
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Top KPI Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
         <div className="bg-white border border-sky-200 rounded-xl p-4 shadow-sm">
@@ -798,7 +970,7 @@ export default function DocumentTracker() {
 
             <button
               type="button"
-              onClick={fetchTracker}
+              onClick={() => fetchTracker(true)}
               className="px-3.5 py-2 rounded-xl border border-amber-400 text-amber-800 hover:bg-amber-50 text-xs font-bold cursor-pointer"
             >
               {loading ? 'Syncing...' : 'Sync Now'}
@@ -933,12 +1105,13 @@ export default function DocumentTracker() {
                             View in Drive
                           </a>
                           {fileId && (
-                            <a
-                              href={`/api/doc-tracker?downloadId=${encodeURIComponent(fileId)}`}
-                              className="px-3 py-1.5 rounded-lg bg-[#061534] hover:bg-blue-900 text-white font-bold text-[11px]"
+                            <button
+                              type="button"
+                              onClick={() => handleDownloadFile(fileId, row['Scanned File Name'])}
+                              className="px-3 py-1.5 rounded-lg bg-[#061534] hover:bg-blue-900 text-white font-bold text-[11px] cursor-pointer"
                             >
                               ⬇ Download
-                            </a>
+                            </button>
                           )}
                         </div>
                       </div>
@@ -1051,13 +1224,14 @@ export default function DocumentTracker() {
                                 View
                               </a>
                               {fileId && (
-                                <a
-                                  href={`/api/doc-tracker?downloadId=${encodeURIComponent(fileId)}`}
-                                  className="text-emerald-700 hover:underline font-bold"
+                                <button
+                                  type="button"
+                                  onClick={() => handleDownloadFile(fileId, row['Scanned File Name'])}
+                                  className="text-emerald-700 hover:underline font-bold cursor-pointer"
                                   title="Download file directly"
                                 >
                                   DL
-                                </a>
+                                </button>
                               )}
                             </>
                           ) : (
@@ -1437,12 +1611,13 @@ export default function DocumentTracker() {
                               View in Drive →
                             </a>
                             {fileId && (
-                              <a
-                                href={`/api/doc-tracker?downloadId=${encodeURIComponent(fileId)}`}
-                                className="px-2.5 py-1 rounded-lg bg-[#061534] text-white font-bold text-[11px]"
+                              <button
+                                type="button"
+                                onClick={() => handleDownloadFile(fileId, row['Scanned File Name'])}
+                                className="px-2.5 py-1 rounded-lg bg-[#061534] text-white font-bold text-[11px] cursor-pointer"
                               >
                                 ⬇ Download File
-                              </a>
+                              </button>
                             )}
                           </>
                         ) : (
