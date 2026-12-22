@@ -53,6 +53,11 @@ function cleanCellText(raw: string): string {
   return raw.replace(/\s+/g, ' ').trim();
 }
 
+function formatProvinceOptionLabel(prov: string): string {
+  if (prov === 'Dinagat Islands') return 'Province of Dinagat Islands';
+  return prov;
+}
+
 function isButuanCity(raw: string): boolean {
   const cleaned = cleanCellText(raw);
   if (!cleaned) return false;
@@ -95,6 +100,21 @@ function isProvinceSummaryRowName(raw: string): boolean {
     k === 'sdn' ||
     k === 'sds' ||
     k === 'pdi'
+  );
+}
+
+function isSummaryOrRateRowName(raw: string): boolean {
+  const lower = cleanCellText(raw).toLowerCase();
+  return (
+    lower === 'rate' ||
+    lower === 'average' ||
+    lower === 'avg' ||
+    lower.startsWith('average') ||
+    lower.startsWith('total') ||
+    lower.startsWith('total submission') ||
+    lower.startsWith('grand total') ||
+    lower.startsWith('summary') ||
+    lower.startsWith('legend')
   );
 }
 
@@ -357,19 +377,10 @@ function mapCsvToIaRecords(csvText: string): IaRecord[] {
     const nameCell = cleanCellText(row[lguColIndex] || '');
     if (!nameCell) continue;
 
-    const lowerName = nameCell.toLowerCase();
-    if (
-      lowerName.startsWith('total') ||
-      lowerName.startsWith('grand total') ||
-      lowerName.startsWith('summary') ||
-      lowerName.startsWith('legend') ||
-      lowerName === 'average' ||
-      lowerName === 'avg'
-    ) {
+    if (isSummaryOrRateRowName(nameCell)) {
       continue;
     }
 
-    // Province summary/count rows (e.g., "AGUSAN DEL NORTE" with count numbers) are not LGUs
     if (isProvinceSummaryRowName(nameCell)) {
       const matchedProv = matchKnownProvince(nameCell);
       if (matchedProv) {
@@ -386,9 +397,9 @@ function mapCsvToIaRecords(csvText: string): IaRecord[] {
     const isAllCapsSectionHeader =
       nameCell === nameCell.toUpperCase() &&
       !isButuanCity(nameCell) &&
-      !lowerName.includes('plgu') &&
-      !lowerName.includes('city') &&
-      !lowerName.includes('municipality') &&
+      !nameCell.toLowerCase().includes('plgu') &&
+      !nameCell.toLowerCase().includes('city') &&
+      !nameCell.toLowerCase().includes('municipality') &&
       otherCellsText.length === 0;
 
     if (isAllCapsSectionHeader) {
@@ -396,7 +407,6 @@ function mapCsvToIaRecords(csvText: string): IaRecord[] {
       continue;
     }
 
-    // Separate Butuan City (HUC) from Agusan del Norte without affecting other ADN LGUs
     const isButuanRow =
       isButuanCity(nameCell) ||
       (provinceColIndex !== -1 && isButuanCity(row[provinceColIndex] || ''));
@@ -633,7 +643,7 @@ async function exportSingleIaLguPng(record: IaRecord) {
     width,
     badgeText: 'DILG Caraga • Infrastructure Audit Scorecard',
     mainTitle: record.lgu,
-    subtitleText: `${record.province} • As of ${formatAsOfDate()}`,
+    subtitleText: `${formatProvinceOptionLabel(record.province)} • As of ${formatAsOfDate()}`,
     ratingPercent: record.ratingPercent,
     metricSummary: `${record.checkedCount} / ${record.totalChecks} Checked • ${record.lackingCount} Lacking`,
     dilgImg,
@@ -746,7 +756,7 @@ async function exportProvinceIaSummaryPng(
   drawPortalBannerHeader(ctx, {
     width,
     badgeText: 'DILG Caraga • Province Infrastructure Audit Matrix',
-    mainTitle: provinceName,
+    mainTitle: formatProvinceOptionLabel(provinceName),
     subtitleText: `Infrastructure Audit Summary • As of ${formatAsOfDate()}`,
     ratingPercent: avgRating,
     metricSummary: `${rowCount} LGUs • ${totalLacking} Total Lacking Items`,
@@ -954,7 +964,8 @@ export default function Page() {
       const matchesQuery =
         !q ||
         item.lgu.toLowerCase().includes(q) ||
-        item.province.toLowerCase().includes(q);
+        item.province.toLowerCase().includes(q) ||
+        formatProvinceOptionLabel(item.province).toLowerCase().includes(q);
 
       return (
         matchesProvince &&
@@ -1113,7 +1124,7 @@ export default function Page() {
                 }
                 className="rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-950 px-3.5 py-2 text-xs font-bold transition cursor-pointer"
               >
-                Export Province PNG ({targetExportProvince})
+                Export Province PNG ({formatProvinceOptionLabel(targetExportProvince)})
               </button>
             )}
 
@@ -1234,7 +1245,9 @@ export default function Page() {
               >
                 {provinces.map((prov) => (
                   <option key={prov} value={prov}>
-                    {prov === 'All' ? 'All Provinces / HUC' : prov}
+                    {prov === 'All'
+                      ? 'All Provinces / HUC'
+                      : formatProvinceOptionLabel(prov)}
                   </option>
                 ))}
               </select>
@@ -1353,7 +1366,7 @@ export default function Page() {
                           <td className="py-3.5 px-4 align-top">
                             <p className="font-bold text-slate-900">{item.lgu}</p>
                             <p className="text-xs text-slate-500">
-                              {item.province}
+                              {formatProvinceOptionLabel(item.province)}
                             </p>
                           </td>
 
@@ -1481,7 +1494,7 @@ export default function Page() {
                       {selectedRecord.lgu}
                     </h3>
                     <p className="text-xs text-slate-500">
-                      {selectedRecord.province} &bull;{' '}
+                      {formatProvinceOptionLabel(selectedRecord.province)} &bull;{' '}
                       <span className="font-semibold text-rose-700">
                         {selectedRecord.lackingCount} lacking
                       </span>
