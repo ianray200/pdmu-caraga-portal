@@ -2,10 +2,38 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 
-type TabType = 'DMS' | 'Non-DMS';
+type TabType = 'DMS' | 'Non-DMS' | 'Files';
+type RecordSource = 'DMS' | 'Non-DMS';
 type DocRow = Record<string, string>;
 
 const MAX_UPLOAD_BYTES = 4 * 1024 * 1024; // 4 MB
+
+const MONTH_NAMES = [
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December',
+];
+
+const DEFAULT_CLASSIFICATIONS = [
+  'Memorandum',
+  'Letter',
+  'Request',
+  'Report',
+  'Endorsement',
+  'Liquidation / MOV',
+  'Resolution',
+  'Issuance / Advisory',
+  'Travel Order',
+  'Voucher / Financial',
+  'Invitation',
+  'Others',
+];
+
+const DEFAULT_FORWARDED_TO = [
+  'PDMU Chief',
+  'Regional Focal',
+  'Admin / Records',
+  'Jojo A. Serenado',
+];
 
 const DEFAULT_STATUSES = [
   'Received',
@@ -36,6 +64,26 @@ const DEFAULT_RELEASE_MODES = [
   'Portal / Google Drive',
   'Pick-Up',
 ];
+
+function extractDriveFileId(url: string): string | null {
+  if (!url) return null;
+  const match = url.match(/\/d\/([a-zA-Z0-9_-]+)/) || url.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+  return match ? match[1] : null;
+}
+
+function parseYearMonth(dateStr: string): { year: string; monthIdx: number } | null {
+  const clean = String(dateStr || '').trim();
+  const iso = clean.match(/^(\d{4})-(\d{2})/);
+  if (iso) {
+    const m = parseInt(iso[2], 10) - 1;
+    if (m >= 0 && m <= 11) return { year: iso[1], monthIdx: m };
+  }
+  const parsed = new Date(clean);
+  if (!isNaN(parsed.getTime())) {
+    return { year: String(parsed.getFullYear()), monthIdx: parsed.getMonth() };
+  }
+  return null;
+}
 
 async function parseResponseSafely(res: Response) {
   const text = await res.text();
@@ -93,23 +141,32 @@ async function compressImageIfNeeded(file: File): Promise<File> {
 }
 
 function getStageInfo(row: DocRow) {
+  const status = (row['Status'] || '').trim();
   const hasOutgoing = Boolean(
     (row['Date of Release'] || '').trim() ||
       (row['DMS No. After Release'] || '').trim() ||
       (row['Release Mode'] || '').trim() ||
-      ['Released', 'Filed / Archived'].includes((row['Status'] || '').trim())
+      ['Released', 'Filed / Archived'].includes(status)
+  );
+  const hasActed = Boolean(
+    hasOutgoing ||
+      (row['Action Date'] || '').trim() ||
+      ['Complied / Acted Upon', 'Ongoing', 'For Signature'].includes(status)
   );
   const hasAction = Boolean(
-    (row['Action Needed'] || '').trim() ||
+    hasActed ||
+      (row['Action Needed'] || '').trim() ||
       (row['Forwarded to'] || '').trim() ||
-      (row['Action Date'] || '').trim() ||
-      ['For Review', 'For Action', 'Ongoing', 'For Signature', 'Complied / Acted Upon'].includes(
-        (row['Status'] || '').trim()
-      )
+      ['For Review', 'For Action'].includes(status)
   );
-  if (hasOutgoing) return { step: 3, label: 'Released / Outgoing', color: 'bg-emerald-100 text-emerald-800' };
-  if (hasAction) return { step: 2, label: 'For Action / In Process', color: 'bg-amber-100 text-amber-800' };
-  return { step: 1, label: 'Incoming / Logged', color: 'bg-sky-100 text-sky-800' };
+
+  if (hasOutgoing) {
+    return { step: 3, acted: true, released: true, label: 'Released / Outgoing', color: 'bg-emerald-100 text-emerald-800' };
+  }
+  if (hasAction) {
+    return { step: 2, acted: hasActed, released: false, label: 'For Action / In Process', color: 'bg-amber-100 text-amber-800' };
+  }
+  return { step: 1, acted: false, released: false, label: 'Incoming / Logged', color: 'bg-sky-100 text-sky-800' };
 }
 
 export default function DocumentTracker() {
@@ -120,12 +177,21 @@ export default function DocumentTracker() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+
+  // Filters
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
+  const [classFilter, setClassFilter] = useState('ALL');
+  const [fileDateFilter, setFileDateFilter] = useState('ALL');
   const [uploadingId, setUploadingId] = useState<string | null>(null);
+
+  // Monthly Dashboard
+  const [showMonthly, setShowMonthly] = useState(true);
+  const [selectedYear, setSelectedYear] = useState(String(new Date().getFullYear()));
 
   // Add / Edit Modal
   const [showModal, setShowModal] = useState(false);
+  const [modalSource, setModalSource] = useState<RecordSource>('DMS');
   const [editingRow, setEditingRow] = useState<DocRow | null>(null);
   const [form, setForm] = useState<DocRow>({});
   const [pendingFile, setPendingFile] = useState<File | null>(null);
@@ -134,7 +200,15 @@ export default function DocumentTracker() {
   // Track Document Modal
   const [showTrackModal, setShowTrackModal] = useState(false);
   const [trackQuery, setTrackQuery] = useState('');
-  const [trackedDoc, setTrackedDoc] = useState<{ source: TabType; row: DocRow } | null>(null);
+  const [trackedDoc, setTrackedDoc] = useState<{ source: RecordSource; row: DocRow } | null>(null);
+
+  // Manage Lists Modal (Forwarded To & Classifications)
+  const [showListsModal, setShowListsModal] = useState(false);
+  const [editForwardedList, setEditForwardedList] = useState<string[]>([]);
+  const [editClassList, setEditClassList] = useState<string[]>([]);
+  const [newForwardedName, setNewForwardedName] = useState('');
+  const [newClassName, setNewClassName] = useState('');
+  const [savingLists, setSavingLists] = useState(false);
 
   async function fetchTracker() {
     setLoading(true);
@@ -159,22 +233,147 @@ export default function DocumentTracker() {
 
   const allDocs = useMemo(
     () => [
-      ...dmsRows.map((row) => ({ source: 'DMS' as TabType, row })),
-      ...nonDmsRows.map((row) => ({ source: 'Non-DMS' as TabType, row })),
+      ...dmsRows.map((row) => ({ source: 'DMS' as RecordSource, row })),
+      ...nonDmsRows.map((row) => ({ source: 'Non-DMS' as RecordSource, row })),
     ],
     [dmsRows, nonDmsRows]
   );
 
-  const activeRows = tab === 'DMS' ? dmsRows : nonDmsRows;
+  // Dynamic Dropdown Lists
+  const classificationOptions = useMemo(() => {
+    const fromSheet = dropdowns['Classifications'] || dropdowns['Document Types'] || [];
+    return fromSheet.length ? fromSheet : DEFAULT_CLASSIFICATIONS;
+  }, [dropdowns]);
+
+  const forwardedToOptions = useMemo(() => {
+    const fromSheet = dropdowns['Forwarded To'] || [];
+    return fromSheet.length ? fromSheet : DEFAULT_FORWARDED_TO;
+  }, [dropdowns]);
+
+  const statusOptions = useMemo(() => {
+    const fromSheet = dropdowns['Incoming Statuses'] || [];
+    return fromSheet.length ? Array.from(new Set([...fromSheet, ...DEFAULT_STATUSES])) : DEFAULT_STATUSES;
+  }, [dropdowns]);
+
+  const actionOptions = dropdowns['Action Required']?.length
+    ? dropdowns['Action Required']
+    : DEFAULT_ACTIONS;
+
+  const releaseModeOptions = dropdowns['Mode of Release']?.length
+    ? Array.from(new Set(['Released via DMS', ...dropdowns['Mode of Release']]))
+    : DEFAULT_RELEASE_MODES;
+
+  // Available Years for Monthly Dashboard
+  const availableYears = useMemo(() => {
+    const years = new Set<string>([String(new Date().getFullYear())]);
+    allDocs.forEach(({ row }) => {
+      const d1 = parseYearMonth(row['Date']);
+      const d2 = parseYearMonth(row['Date of Release']);
+      if (d1) years.add(d1.year);
+      if (d2) years.add(d2.year);
+    });
+    return Array.from(years).sort((a, b) => b.localeCompare(a));
+  }, [allDocs]);
+
+  // Monthly Statistics (Incoming / Acted Upon / Outgoing Released)
+  const monthlyStats = useMemo(() => {
+    const stats = MONTH_NAMES.map((name, idx) => ({
+      monthIdx: idx,
+      monthName: name,
+      incoming: 0,
+      acted: 0,
+      outgoing: 0,
+    }));
+
+    allDocs.forEach(({ row }) => {
+      const stage = getStageInfo(row);
+      const inDate = parseYearMonth(row['Date']);
+      if (inDate && inDate.year === selectedYear) {
+        stats[inDate.monthIdx].incoming += 1;
+        if (stage.acted) {
+          stats[inDate.monthIdx].acted += 1;
+        }
+      }
+
+      if (stage.released) {
+        const outDate = parseYearMonth(row['Date of Release']) || inDate;
+        if (outDate && outDate.year === selectedYear) {
+          stats[outDate.monthIdx].outgoing += 1;
+        }
+      }
+    });
+
+    return stats;
+  }, [allDocs, selectedYear]);
+
+  const yearlyTotals = useMemo(
+    () =>
+      monthlyStats.reduce(
+        (acc, m) => ({
+          incoming: acc.incoming + m.incoming,
+          acted: acc.acted + m.acted,
+          outgoing: acc.outgoing + m.outgoing,
+        }),
+        { incoming: 0, acted: 0, outgoing: 0 }
+      ),
+    [monthlyStats]
+  );
+
+  // Uploaded Files Grouped by Date
+  const uploadedFilesByDate = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    const groups: Record<string, Array<{ source: RecordSource; row: DocRow; fileId: string | null }>> = {};
+
+    allDocs.forEach(({ source, row }) => {
+      const link = (row['Scanned File Link'] || '').trim();
+      if (!link) return;
+      if (classFilter !== 'ALL' && (row['Classification'] || '') !== classFilter) return;
+
+      const folderDate = (row['Date'] || 'Undated').trim();
+      if (fileDateFilter !== 'ALL' && folderDate !== fileDateFilter) return;
+
+      if (q) {
+        const hay = [
+          row['DMS No.'],
+          row['Record ID'],
+          row['Classification'],
+          row['Subject'],
+          row['Scanned File Name'],
+          folderDate,
+        ]
+          .join(' ')
+          .toLowerCase();
+        if (!hay.includes(q)) return;
+      }
+
+      if (!groups[folderDate]) groups[folderDate] = [];
+      groups[folderDate].push({ source, row, fileId: extractDriveFileId(link) });
+    });
+
+    return Object.entries(groups).sort(([a], [b]) => b.localeCompare(a));
+  }, [allDocs, search, classFilter, fileDateFilter]);
+
+  const allFileDates = useMemo(() => {
+    const dates = new Set<string>();
+    allDocs.forEach(({ row }) => {
+      if ((row['Scanned File Link'] || '').trim()) {
+        dates.add((row['Date'] || 'Undated').trim());
+      }
+    });
+    return Array.from(dates).sort((a, b) => b.localeCompare(a));
+  }, [allDocs]);
+
+  const activeRows = tab === 'Non-DMS' ? nonDmsRows : dmsRows;
 
   const filteredRows = useMemo(() => {
     const q = search.trim().toLowerCase();
     return activeRows.filter((row) => {
       if (statusFilter !== 'ALL' && row['Status'] !== statusFilter) return false;
+      if (classFilter !== 'ALL' && (row['Classification'] || '') !== classFilter) return false;
       if (!q) return true;
       return Object.values(row).some((v) => String(v).toLowerCase().includes(q));
     });
-  }, [activeRows, search, statusFilter]);
+  }, [activeRows, search, statusFilter, classFilter]);
 
   const trackMatches = useMemo(() => {
     const q = trackQuery.trim().toLowerCase();
@@ -184,6 +383,7 @@ export default function DocumentTracker() {
         row['DMS No.'],
         row['DMS No. After Release'],
         row['Record ID'],
+        row['Classification'],
         row['Subject'],
         row['Forwarded to'],
         row['Recipient'],
@@ -193,35 +393,27 @@ export default function DocumentTracker() {
 
   const kpis = useMemo(() => {
     const all = [...dmsRows, ...nonDmsRows];
-    const released = all.filter((r) => getStageInfo(r).step === 3).length;
-    const forAction = all.filter((r) => getStageInfo(r).step < 3).length;
+    const released = all.filter((r) => getStageInfo(r).released).length;
+    const acted = all.filter((r) => getStageInfo(r).acted).length;
     const scanned = all.filter((r) => (r['Scanned File Link'] || '').trim().length > 0).length;
     return {
       dmsCount: dmsRows.length,
       nonDmsCount: nonDmsRows.length,
-      forAction,
+      acted,
       released,
       scanned,
     };
   }, [dmsRows, nonDmsRows]);
 
-  const statusOptions = dropdowns['Incoming Statuses']?.length
-    ? Array.from(new Set([...dropdowns['Incoming Statuses'], ...DEFAULT_STATUSES]))
-    : DEFAULT_STATUSES;
-  const actionOptions = dropdowns['Action Required']?.length
-    ? dropdowns['Action Required']
-    : DEFAULT_ACTIONS;
-  const releaseModeOptions = dropdowns['Mode of Release']?.length
-    ? Array.from(new Set(['Released via DMS', ...dropdowns['Mode of Release']]))
-    : DEFAULT_RELEASE_MODES;
-
-  function openAddModal() {
+  function openAddModal(source: RecordSource) {
     const today = new Date().toISOString().slice(0, 10);
+    setModalSource(source);
     setEditingRow(null);
     setPendingFile(null);
     setForm({
       Date: today,
       'DMS No.': '',
+      Classification: classificationOptions[0] || 'Memorandum',
       Subject: '',
       Remarks: '',
       'Forwarded to': '',
@@ -239,21 +431,57 @@ export default function DocumentTracker() {
     setShowModal(true);
   }
 
-  function openEditModal(row: DocRow) {
+  function openEditModal(source: RecordSource, row: DocRow) {
+    setModalSource(source);
     setEditingRow(row);
     setPendingFile(null);
     setForm({ ...row });
     setShowModal(true);
   }
 
-  function openTrackForRow(source: TabType, row: DocRow) {
+  function openTrackForRow(source: RecordSource, row: DocRow) {
     setTrackedDoc({ source, row });
     setTrackQuery(row['DMS No.'] || row['Record ID'] || '');
     setShowTrackModal(true);
   }
 
+  function openListsModal() {
+    setEditForwardedList([...forwardedToOptions]);
+    setEditClassList([...classificationOptions]);
+    setNewForwardedName('');
+    setNewClassName('');
+    setShowListsModal(true);
+  }
+
+  async function handleSaveLists() {
+    setSavingLists(true);
+    setError('');
+    setNotice('');
+    try {
+      const res = await fetch('/api/doc-tracker', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'saveDropdowns',
+          forwardedTo: editForwardedList,
+          classifications: editClassList,
+        }),
+      });
+      const data = await parseResponseSafely(res);
+      if (!data.ok) throw new Error(data.error || 'Failed to save lists.');
+      if (data.dropdowns) setDropdowns(data.dropdowns);
+      setShowListsModal(false);
+      setNotice('Na-update na ang Forwarded To ug Classification lists sa Google Sheet.');
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Unable to save lists.');
+    } finally {
+      setSavingLists(false);
+    }
+  }
+
   async function uploadScannedFile(
     rawFile: File,
+    source: RecordSource,
     recordId: string,
     dmsNo: string,
     folderDate: string
@@ -267,7 +495,7 @@ export default function DocumentTracker() {
 
     const fd = new FormData();
     fd.append('file', fileToUpload);
-    fd.append('tab', tab);
+    fd.append('tab', source);
     fd.append('recordId', recordId);
     fd.append('dmsNo', dmsNo);
     fd.append('folderDate', folderDate || new Date().toISOString().slice(0, 10));
@@ -278,14 +506,14 @@ export default function DocumentTracker() {
     return data as { fileName: string; fileUrl: string; folderName?: string };
   }
 
-  async function handleQuickRowUpload(row: DocRow, file: File) {
+  async function handleQuickRowUpload(source: RecordSource, row: DocRow, file: File) {
     const id = row['Record ID'];
     const rowDate = row['Date'] || new Date().toISOString().slice(0, 10);
     setUploadingId(id);
     setError('');
     setNotice('');
     try {
-      const uploaded = await uploadScannedFile(file, id, row['DMS No.'] || id, rowDate);
+      const uploaded = await uploadScannedFile(file, source, id, row['DMS No.'] || id, rowDate);
       setNotice(`Uploaded "${uploaded.fileName}" sa Drive folder: ${uploaded.folderName || rowDate}`);
       await fetchTracker();
     } catch (e) {
@@ -307,6 +535,7 @@ export default function DocumentTracker() {
       if (pendingFile) {
         const uploaded = await uploadScannedFile(
           pendingFile,
+          modalSource,
           editingRow ? editingRow['Record ID'] : '',
           payloadRecord['DMS No.'] || '',
           recordDate
@@ -320,7 +549,7 @@ export default function DocumentTracker() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           action: editingRow ? 'update' : 'add',
-          tab,
+          tab: modalSource,
           record: payloadRecord,
         }),
       });
@@ -337,15 +566,15 @@ export default function DocumentTracker() {
     }
   }
 
-  async function handleDelete(recordId: string) {
-    if (!confirm(`Delete record ${recordId} from ${tab} Tracker?`)) return;
+  async function handleDelete(source: RecordSource, recordId: string) {
+    if (!confirm(`Delete record ${recordId} from ${source} Tracker?`)) return;
     setError('');
     setNotice('');
     try {
       const res = await fetch('/api/doc-tracker', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'delete', tab, recordId }),
+        body: JSON.stringify({ action: 'delete', tab: source, recordId }),
       });
       const data = await parseResponseSafely(res);
       if (!data.ok) throw new Error(data.error || 'Delete failed.');
@@ -357,7 +586,7 @@ export default function DocumentTracker() {
 
   return (
     <div className="space-y-5 text-slate-800">
-      {/* KPI Dashboard */}
+      {/* Top KPI Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
         <div className="bg-white border border-sky-200 rounded-xl p-4 shadow-sm">
           <p className="text-xs font-bold uppercase text-sky-800">DMS Documents</p>
@@ -368,23 +597,95 @@ export default function DocumentTracker() {
           <p className="text-2xl font-black text-violet-900 mt-1">{kpis.nonDmsCount}</p>
         </div>
         <div className="bg-white border border-rose-200 rounded-xl p-4 shadow-sm">
-          <p className="text-xs font-bold uppercase text-rose-700">Incoming / For Action</p>
-          <p className="text-2xl font-black text-rose-600 mt-1">{kpis.forAction}</p>
+          <p className="text-xs font-bold uppercase text-rose-700">Acted Upon</p>
+          <p className="text-2xl font-black text-rose-600 mt-1">{kpis.acted}</p>
         </div>
         <div className="bg-white border border-amber-200 rounded-xl p-4 shadow-sm">
           <p className="text-xs font-bold uppercase text-amber-800">Released / Outgoing</p>
           <p className="text-2xl font-black text-amber-600 mt-1">{kpis.released}</p>
         </div>
         <div className="bg-white border border-emerald-200 rounded-xl p-4 shadow-sm">
-          <p className="text-xs font-bold uppercase text-emerald-700">Scanned Files Linked</p>
+          <p className="text-xs font-bold uppercase text-emerald-700">Uploaded Scans</p>
           <p className="text-2xl font-black text-emerald-600 mt-1">{kpis.scanned}</p>
         </div>
       </div>
 
-      {/* Main Controls & Table */}
+      {/* MONTHLY SUMMARY DASHBOARD */}
+      <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-3">
+            <h3 className="text-xs font-black uppercase tracking-wider text-[#061534]">
+              Monthly Document Summary ({selectedYear})
+            </h3>
+            <span className="text-[11px] bg-sky-50 text-sky-900 px-2.5 py-0.5 rounded-full font-bold">
+              Incoming: {yearlyTotals.incoming}
+            </span>
+            <span className="text-[11px] bg-rose-50 text-rose-800 px-2.5 py-0.5 rounded-full font-bold">
+              Acted Upon: {yearlyTotals.acted}
+            </span>
+            <span className="text-[11px] bg-amber-50 text-amber-900 px-2.5 py-0.5 rounded-full font-bold">
+              Outgoing: {yearlyTotals.outgoing}
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <select
+              value={selectedYear}
+              onChange={(e) => setSelectedYear(e.target.value)}
+              className="border border-slate-300 rounded-lg px-2.5 py-1 text-xs font-bold text-slate-800"
+            >
+              {availableYears.map((y) => (
+                <option key={y} value={y}>
+                  Year {y}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              onClick={() => setShowMonthly((prev) => !prev)}
+              className="text-xs font-bold text-blue-900 hover:underline cursor-pointer"
+            >
+              {showMonthly ? 'Hide Monthly Grid' : 'Show Monthly Grid'}
+            </button>
+          </div>
+        </div>
+
+        {showMonthly && (
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+            {monthlyStats.map((m) => (
+              <div
+                key={m.monthName}
+                className={`rounded-xl border p-2.5 text-xs ${
+                  m.incoming > 0 || m.outgoing > 0
+                    ? 'border-blue-200 bg-slate-50/70'
+                    : 'border-slate-100 bg-white opacity-70'
+                }`}
+              >
+                <div className="font-black text-[#061534] text-[11px] uppercase mb-1.5">
+                  {m.monthName}
+                </div>
+                <div className="flex justify-between text-[11px]">
+                  <span className="text-sky-800 font-semibold">Incoming:</span>
+                  <span className="font-black text-sky-950">{m.incoming}</span>
+                </div>
+                <div className="flex justify-between text-[11px]">
+                  <span className="text-rose-700 font-semibold">Acted:</span>
+                  <span className="font-black text-rose-800">{m.acted}</span>
+                </div>
+                <div className="flex justify-between text-[11px]">
+                  <span className="text-amber-800 font-semibold">Outgoing:</span>
+                  <span className="font-black text-amber-900">{m.outgoing}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* MAIN CONTROLS & WORKSPACE */}
       <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          {/* Tabs + Track Document Button */}
+          {/* Tabs + Track Document + Manage Lists */}
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
@@ -392,7 +693,7 @@ export default function DocumentTracker() {
                 setTab('DMS');
                 setStatusFilter('ALL');
               }}
-              className={`px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer ${
+              className={`px-3.5 py-2 rounded-xl text-xs font-bold transition cursor-pointer ${
                 tab === 'DMS'
                   ? 'bg-[#061534] text-amber-300 shadow'
                   : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
@@ -407,7 +708,7 @@ export default function DocumentTracker() {
                 setTab('Non-DMS');
                 setStatusFilter('ALL');
               }}
-              className={`px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer ${
+              className={`px-3.5 py-2 rounded-xl text-xs font-bold transition cursor-pointer ${
                 tab === 'Non-DMS'
                   ? 'bg-[#061534] text-amber-300 shadow'
                   : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
@@ -418,56 +719,112 @@ export default function DocumentTracker() {
 
             <button
               type="button"
+              onClick={() => setTab('Files')}
+              className={`px-3.5 py-2 rounded-xl text-xs font-bold transition cursor-pointer ${
+                tab === 'Files'
+                  ? 'bg-[#061534] text-amber-300 shadow'
+                  : 'bg-sky-50 text-sky-900 border border-sky-200 hover:bg-sky-100'
+              }`}
+            >
+              📁 Uploaded Files by Date ({kpis.scanned})
+            </button>
+
+            <button
+              type="button"
               onClick={() => {
                 setTrackedDoc(null);
                 setTrackQuery('');
                 setShowTrackModal(true);
               }}
-              className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-sm transition cursor-pointer"
+              className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-sm transition cursor-pointer"
             >
               🔍 Track Document
             </button>
           </div>
 
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <button
               type="button"
-              onClick={openAddModal}
-              className="px-4 py-2 rounded-xl bg-[#061534] hover:bg-blue-900 text-white text-xs font-bold cursor-pointer"
+              onClick={openListsModal}
+              className="px-3.5 py-2 rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-800 text-xs font-bold cursor-pointer"
             >
-              + Add {tab === 'DMS' ? 'DMS' : 'Non-DMS'} Document
+              ⚙️ Manage Forwarded To / Types
             </button>
+
+            {tab !== 'Files' && (
+              <button
+                type="button"
+                onClick={() => openAddModal(tab)}
+                className="px-4 py-2 rounded-xl bg-[#061534] hover:bg-blue-900 text-white text-xs font-bold cursor-pointer"
+              >
+                + Add {tab} Document
+              </button>
+            )}
+
             <button
               type="button"
               onClick={fetchTracker}
-              className="px-4 py-2 rounded-xl border border-amber-400 text-amber-800 hover:bg-amber-50 text-xs font-bold cursor-pointer"
+              className="px-3.5 py-2 rounded-xl border border-amber-400 text-amber-800 hover:bg-amber-50 text-xs font-bold cursor-pointer"
             >
               {loading ? 'Syncing...' : 'Sync Now'}
             </button>
           </div>
         </div>
 
-        {/* Search & Filter */}
+        {/* Search & Filters */}
         <div className="flex flex-wrap gap-3">
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search DMS No., subject, forwarded to, recipient, status..."
-            className="flex-1 min-w-[240px] border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-900 placeholder:text-slate-400"
+            placeholder={
+              tab === 'Files'
+                ? 'Search filename, DMS No., subject, date...'
+                : 'Search DMS No., subject, classification, forwarded to, recipient...'
+            }
+            className="flex-1 min-w-[220px] border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-900 placeholder:text-slate-400"
           />
+
           <select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
+            value={classFilter}
+            onChange={(e) => setClassFilter(e.target.value)}
             className="border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-800"
           >
-            <option value="ALL">All Statuses</option>
-            {statusOptions.map((s) => (
-              <option key={s} value={s}>
-                {s}
+            <option value="ALL">All Classifications</option>
+            {classificationOptions.map((c) => (
+              <option key={c} value={c}>
+                {c}
               </option>
             ))}
           </select>
+
+          {tab === 'Files' ? (
+            <select
+              value={fileDateFilter}
+              onChange={(e) => setFileDateFilter(e.target.value)}
+              className="border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-800"
+            >
+              <option value="ALL">All Upload Dates</option>
+              {allFileDates.map((d) => (
+                <option key={d} value={d}>
+                  Folder: {d}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              className="border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-800"
+            >
+              <option value="ALL">All Statuses</option>
+              {statusOptions.map((s) => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))}
+            </select>
+          )}
         </div>
 
         {error && (
@@ -481,151 +838,405 @@ export default function DocumentTracker() {
           </div>
         )}
 
-        {/* Color-Coded Lifecycle Table (Matching Reference Sheet) */}
-        <div className="overflow-x-auto border border-slate-200 rounded-xl">
-          <table className="w-full text-left border-collapse text-xs">
-            <thead>
-              <tr className="text-[11px] font-black uppercase tracking-wider text-center">
-                <th colSpan={5} className="py-1.5 bg-sky-200 text-sky-950 border-r border-slate-300">
-                  INCOMING
-                </th>
-                <th colSpan={3} className="py-1.5 bg-rose-200 text-rose-950 border-r border-slate-300">
-                  FOR ACTION
-                </th>
-                <th colSpan={4} className="py-1.5 bg-amber-200 text-amber-950 border-r border-slate-300">
-                  OUTGOING
-                </th>
-                <th colSpan={2} className="py-1.5 bg-slate-200 text-slate-800">
-                  SCAN &amp; ACTIONS
-                </th>
-              </tr>
-              <tr className="bg-slate-50 text-slate-700 border-b border-slate-200 text-[11px]">
-                <th className="p-2 whitespace-nowrap">Date</th>
-                <th className="p-2 whitespace-nowrap">{tab === 'DMS' ? 'DMS No.' : 'Tracking No.'}</th>
-                <th className="p-2 min-w-[220px]">Subject</th>
-                <th className="p-2">Remarks</th>
-                <th className="p-2 whitespace-nowrap border-r border-slate-200">Forwarded to</th>
-                <th className="p-2 whitespace-nowrap">Action Needed</th>
-                <th className="p-2 whitespace-nowrap">Action Date / Mode</th>
-                <th className="p-2 whitespace-nowrap border-r border-slate-200">Status</th>
-                <th className="p-2 whitespace-nowrap">Date of Release</th>
-                <th className="p-2">Recipient</th>
-                <th className="p-2 whitespace-nowrap">DMS No. After Release</th>
-                <th className="p-2 whitespace-nowrap border-r border-slate-200">Released by / Mode</th>
-                <th className="p-2 whitespace-nowrap">Scanned Copy</th>
-                <th className="p-2 text-right whitespace-nowrap">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 text-slate-800">
-              {filteredRows.map((row) => {
-                const stage = getStageInfo(row);
-                return (
-                  <tr key={row['Record ID']} className="hover:bg-slate-50 align-top">
-                    <td className="p-2 whitespace-nowrap text-slate-700">{row['Date']}</td>
-                    <td className="p-2 font-bold text-blue-950 whitespace-nowrap">
-                      {row['DMS No.'] || row['Record ID']}
-                      <div className="text-[10px] font-normal text-slate-400">{row['Record ID']}</div>
-                    </td>
-                    <td className="p-2 font-medium text-slate-900">{row['Subject']}</td>
-                    <td className="p-2 text-slate-600">{row['Remarks']}</td>
-                    <td className="p-2 whitespace-nowrap border-r border-slate-200 font-semibold text-slate-700">
-                      {row['Forwarded to'] || '—'}
-                    </td>
-
-                    <td className="p-2 whitespace-nowrap">{row['Action Needed'] || '—'}</td>
-                    <td className="p-2 whitespace-nowrap text-slate-600">
-                      <div>{row['Action Date'] || '—'}</div>
-                      {row['Action Mode'] && (
-                        <div className="text-[10px] text-slate-500">{row['Action Mode']}</div>
-                      )}
-                    </td>
-                    <td className="p-2 whitespace-nowrap border-r border-slate-200">
-                      <span className={`px-2 py-0.5 rounded-full font-bold text-[10px] ${stage.color}`}>
-                        {row['Status'] || stage.label}
+        {/* TAB VIEW: UPLOADED FILES BY DATE */}
+        {tab === 'Files' ? (
+          <div className="space-y-4">
+            {uploadedFilesByDate.length === 0 ? (
+              <div className="border border-slate-200 rounded-xl p-8 text-center text-xs text-slate-400">
+                Walay uploaded scanned files nga nakit-an.
+              </div>
+            ) : (
+              uploadedFilesByDate.map(([folderDate, items]) => (
+                <div key={folderDate} className="border border-slate-200 rounded-xl overflow-hidden">
+                  <div className="bg-slate-100 px-4 py-2.5 flex items-center justify-between border-b border-slate-200">
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm">📂</span>
+                      <span className="text-xs font-black text-[#061534]">
+                        Date Folder: {folderDate}
                       </span>
-                    </td>
+                    </div>
+                    <span className="text-[11px] font-bold bg-white border border-slate-300 px-2.5 py-0.5 rounded-full text-slate-700">
+                      {items.length} file{items.length > 1 ? 's' : ''}
+                    </span>
+                  </div>
 
-                    <td className="p-2 whitespace-nowrap">{row['Date of Release'] || '—'}</td>
-                    <td className="p-2">{row['Recipient'] || '—'}</td>
-                    <td className="p-2 whitespace-nowrap font-semibold text-slate-800">
-                      {row['DMS No. After Release'] || '—'}
-                    </td>
-                    <td className="p-2 whitespace-nowrap border-r border-slate-200">
-                      <div className="font-semibold text-slate-800">{row['Released by'] || '—'}</div>
-                      {row['Release Mode'] && (
-                        <div className="text-[10px] text-amber-800 bg-amber-50 px-1.5 py-0.5 rounded inline-block mt-0.5">
-                          {row['Release Mode']}
+                  <div className="divide-y divide-slate-100">
+                    {items.map(({ source, row, fileId }) => (
+                      <div
+                        key={`${source}-${row['Record ID']}`}
+                        className="p-3 flex flex-wrap items-center justify-between gap-3 hover:bg-slate-50 text-xs"
+                      >
+                        <div className="min-w-0 flex-1 space-y-0.5">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="px-1.5 py-0.5 rounded bg-[#061534] text-amber-300 text-[10px] font-bold">
+                              {source}
+                            </span>
+                            {row['Classification'] && (
+                              <span className="px-2 py-0.5 rounded bg-indigo-50 text-indigo-800 text-[10px] font-bold">
+                                {row['Classification']}
+                              </span>
+                            )}
+                            <span className="font-black text-blue-950">
+                              {row['DMS No.'] || row['Record ID']}
+                            </span>
+                            <span className="text-slate-500 text-[11px] truncate">
+                              {row['Scanned File Name'] || 'Scanned Document'}
+                            </span>
+                          </div>
+                          <p className="text-slate-700 font-medium truncate">{row['Subject']}</p>
                         </div>
-                      )}
-                    </td>
 
-                    <td className="p-2 whitespace-nowrap">
-                      <div className="flex items-center gap-1.5">
-                        {row['Scanned File Link'] ? (
+                        <div className="flex items-center gap-2 shrink-0">
                           <a
                             href={row['Scanned File Link']}
                             target="_blank"
                             rel="noreferrer"
-                            className="text-sky-700 hover:underline font-bold"
+                            className="px-3 py-1.5 rounded-lg border border-sky-300 bg-sky-50 hover:bg-sky-100 text-sky-900 font-bold text-[11px]"
                           >
-                            View
+                            View in Drive
                           </a>
-                        ) : (
-                          <span className="text-slate-400">None</span>
-                        )}
-                        <label className="cursor-pointer px-2 py-0.5 rounded bg-amber-100 hover:bg-amber-200 text-amber-950 font-bold text-[10px]">
-                          {uploadingId === row['Record ID'] ? '...' : 'Upload'}
-                          <input
-                            type="file"
-                            accept=".pdf,.jpg,.jpeg,.png,.webp"
-                            className="hidden"
-                            onChange={(e) => {
-                              const f = e.target.files?.[0];
-                              if (f) handleQuickRowUpload(row, f);
-                              e.currentTarget.value = '';
-                            }}
-                          />
-                        </label>
+                          {fileId && (
+                            <a
+                              href={`/api/doc-tracker?downloadId=${encodeURIComponent(fileId)}`}
+                              className="px-3 py-1.5 rounded-lg bg-[#061534] hover:bg-blue-900 text-white font-bold text-[11px]"
+                            >
+                              ⬇ Download
+                            </a>
+                          )}
+                        </div>
                       </div>
-                    </td>
+                    ))}
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        ) : (
+          /* TAB VIEW: DMS / NON-DMS LIFECYCLE TABLE */
+          <div className="overflow-x-auto border border-slate-200 rounded-xl">
+            <table className="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr className="text-[11px] font-black uppercase tracking-wider text-center">
+                  <th colSpan={6} className="py-1.5 bg-sky-200 text-sky-950 border-r border-slate-300">
+                    INCOMING
+                  </th>
+                  <th colSpan={3} className="py-1.5 bg-rose-200 text-rose-950 border-r border-slate-300">
+                    FOR ACTION
+                  </th>
+                  <th colSpan={4} className="py-1.5 bg-amber-200 text-amber-950 border-r border-slate-300">
+                    OUTGOING
+                  </th>
+                  <th colSpan={2} className="py-1.5 bg-slate-200 text-slate-800">
+                    SCAN &amp; ACTIONS
+                  </th>
+                </tr>
+                <tr className="bg-slate-50 text-slate-700 border-b border-slate-200 text-[11px]">
+                  <th className="p-2 whitespace-nowrap">Date</th>
+                  <th className="p-2 whitespace-nowrap">{tab === 'DMS' ? 'DMS No.' : 'Tracking No.'}</th>
+                  <th className="p-2 whitespace-nowrap">Classification</th>
+                  <th className="p-2 min-w-[200px]">Subject</th>
+                  <th className="p-2">Remarks</th>
+                  <th className="p-2 whitespace-nowrap border-r border-slate-200">Forwarded to</th>
+                  <th className="p-2 whitespace-nowrap">Action Needed</th>
+                  <th className="p-2 whitespace-nowrap">Action Date / Mode</th>
+                  <th className="p-2 whitespace-nowrap border-r border-slate-200">Status</th>
+                  <th className="p-2 whitespace-nowrap">Date of Release</th>
+                  <th className="p-2">Recipient</th>
+                  <th className="p-2 whitespace-nowrap">DMS No. After Release</th>
+                  <th className="p-2 whitespace-nowrap border-r border-slate-200">Released by / Mode</th>
+                  <th className="p-2 whitespace-nowrap">Scanned Copy</th>
+                  <th className="p-2 text-right whitespace-nowrap">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 text-slate-800">
+                {filteredRows.map((row) => {
+                  const stage = getStageInfo(row);
+                  const fileId = extractDriveFileId(row['Scanned File Link'] || '');
+                  return (
+                    <tr key={row['Record ID']} className="hover:bg-slate-50 align-top">
+                      <td className="p-2 whitespace-nowrap text-slate-700">{row['Date']}</td>
+                      <td className="p-2 font-bold text-blue-950 whitespace-nowrap">
+                        {row['DMS No.'] || row['Record ID']}
+                        <div className="text-[10px] font-normal text-slate-400">{row['Record ID']}</div>
+                      </td>
+                      <td className="p-2 whitespace-nowrap">
+                        {row['Classification'] ? (
+                          <span className="px-2 py-0.5 rounded bg-indigo-50 text-indigo-800 font-semibold text-[10px]">
+                            {row['Classification']}
+                          </span>
+                        ) : (
+                          <span className="text-slate-400">—</span>
+                        )}
+                      </td>
+                      <td className="p-2 font-medium text-slate-900">{row['Subject']}</td>
+                      <td className="p-2 text-slate-600">{row['Remarks']}</td>
+                      <td className="p-2 whitespace-nowrap border-r border-slate-200 font-semibold text-slate-700">
+                        {row['Forwarded to'] || '—'}
+                      </td>
 
-                    <td className="p-2 text-right whitespace-nowrap space-x-2">
-                      <button
-                        type="button"
-                        onClick={() => openTrackForRow(tab, row)}
-                        className="text-emerald-700 hover:underline font-bold cursor-pointer"
-                      >
-                        Track
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => openEditModal(row)}
-                        className="text-blue-700 hover:underline font-semibold cursor-pointer"
-                      >
-                        Edit
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleDelete(row['Record ID'])}
-                        className="text-red-600 hover:underline font-semibold cursor-pointer"
-                      >
-                        Delete
-                      </button>
+                      <td className="p-2 whitespace-nowrap">{row['Action Needed'] || '—'}</td>
+                      <td className="p-2 whitespace-nowrap text-slate-600">
+                        <div>{row['Action Date'] || '—'}</div>
+                        {row['Action Mode'] && (
+                          <div className="text-[10px] text-slate-500">{row['Action Mode']}</div>
+                        )}
+                      </td>
+                      <td className="p-2 whitespace-nowrap border-r border-slate-200">
+                        <span className={`px-2 py-0.5 rounded-full font-bold text-[10px] ${stage.color}`}>
+                          {row['Status'] || stage.label}
+                        </span>
+                      </td>
+
+                      <td className="p-2 whitespace-nowrap">{row['Date of Release'] || '—'}</td>
+                      <td className="p-2">{row['Recipient'] || '—'}</td>
+                      <td className="p-2 whitespace-nowrap font-semibold text-slate-800">
+                        {row['DMS No. After Release'] || '—'}
+                      </td>
+                      <td className="p-2 whitespace-nowrap border-r border-slate-200">
+                        <div className="font-semibold text-slate-800">{row['Released by'] || '—'}</div>
+                        {row['Release Mode'] && (
+                          <div className="text-[10px] text-amber-800 bg-amber-50 px-1.5 py-0.5 rounded inline-block mt-0.5">
+                            {row['Release Mode']}
+                          </div>
+                        )}
+                      </td>
+
+                      <td className="p-2 whitespace-nowrap">
+                        <div className="flex items-center gap-1.5">
+                          {row['Scanned File Link'] ? (
+                            <>
+                              <a
+                                href={row['Scanned File Link']}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="text-sky-700 hover:underline font-bold"
+                              >
+                                View
+                              </a>
+                              {fileId && (
+                                <a
+                                  href={`/api/doc-tracker?downloadId=${encodeURIComponent(fileId)}`}
+                                  className="text-emerald-700 hover:underline font-bold"
+                                  title="Download file directly"
+                                >
+                                  DL
+                                </a>
+                              )}
+                            </>
+                          ) : (
+                            <span className="text-slate-400">None</span>
+                          )}
+                          <label className="cursor-pointer px-2 py-0.5 rounded bg-amber-100 hover:bg-amber-200 text-amber-950 font-bold text-[10px]">
+                            {uploadingId === row['Record ID'] ? '...' : 'Upload'}
+                            <input
+                              type="file"
+                              accept=".pdf,.jpg,.jpeg,.png,.webp"
+                              className="hidden"
+                              onChange={(e) => {
+                                const f = e.target.files?.[0];
+                                if (f) handleQuickRowUpload(tab, row, f);
+                                e.currentTarget.value = '';
+                              }}
+                            />
+                          </label>
+                        </div>
+                      </td>
+
+                      <td className="p-2 text-right whitespace-nowrap space-x-2">
+                        <button
+                          type="button"
+                          onClick={() => openTrackForRow(tab, row)}
+                          className="text-emerald-700 hover:underline font-bold cursor-pointer"
+                        >
+                          Track
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => openEditModal(tab, row)}
+                          className="text-blue-700 hover:underline font-semibold cursor-pointer"
+                        >
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDelete(tab, row['Record ID'])}
+                          className="text-red-600 hover:underline font-semibold cursor-pointer"
+                        >
+                          Delete
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+                {!loading && filteredRows.length === 0 && (
+                  <tr>
+                    <td colSpan={15} className="p-8 text-center text-slate-400">
+                      No {tab} documents found.
                     </td>
                   </tr>
-                );
-              })}
-              {!loading && filteredRows.length === 0 && (
-                <tr>
-                  <td colSpan={14} className="p-8 text-center text-slate-400">
-                    No {tab} documents recorded yet. Click <strong>+ Add {tab} Document</strong> to log one.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
+                )}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
+
+      {/* MANAGE DROPDOWN LISTS MODAL (Forwarded To & Classifications) */}
+      {showListsModal && (
+        <div className="fixed inset-0 bg-slate-950/60 z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-2xl w-full p-6 shadow-2xl space-y-5 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+              <div>
+                <h3 className="text-base font-black text-[#061534]">
+                  Manage Dropdown Lists
+                </h3>
+                <p className="text-xs text-slate-500">
+                  I-set ang mga pangalan para sa &ldquo;Forwarded To&rdquo; ug Document Classifications (syncs to Google Sheet).
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowListsModal(false)}
+                className="text-xs font-bold text-slate-500 hover:text-slate-900 cursor-pointer"
+              >
+                ✕ Close
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+              {/* Forwarded To List */}
+              <div className="border border-slate-200 rounded-xl p-3.5 space-y-3">
+                <div className="font-black text-[#061534] uppercase text-[11px]">
+                  Forwarded To (Names / Offices)
+                </div>
+                <div className="flex gap-1.5">
+                  <input
+                    type="text"
+                    value={newForwardedName}
+                    onChange={(e) => setNewForwardedName(e.target.value)}
+                    placeholder="Add name (e.g. Engr. Cruz)"
+                    className="flex-1 border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs"
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        const val = newForwardedName.trim();
+                        if (val && !editForwardedList.includes(val)) {
+                          setEditForwardedList([...editForwardedList, val]);
+                          setNewForwardedName('');
+                        }
+                      }
+                    }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const val = newForwardedName.trim();
+                      if (val && !editForwardedList.includes(val)) {
+                        setEditForwardedList([...editForwardedList, val]);
+                        setNewForwardedName('');
+                      }
+                    }}
+                    className="px-3 py-1.5 rounded-lg bg-[#061534] text-white font-bold cursor-pointer"
+                  >
+                    Add
+                  </button>
+                </div>
+                <div className="max-h-56 overflow-y-auto space-y-1.5">
+                  {editForwardedList.map((name) => (
+                    <div
+                      key={name}
+                      className="flex items-center justify-between bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5"
+                    >
+                      <span className="font-medium text-slate-800">{name}</span>
+                      <button
+                        type="button"
+                        onClick={() => setEditForwardedList(editForwardedList.filter((n) => n !== name))}
+                        className="text-red-600 font-bold hover:underline cursor-pointer"
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Classifications List */}
+              <div className="border border-slate-200 rounded-xl p-3.5 space-y-3">
+                <div className="font-black text-[#061534] uppercase text-[11px]">
+                  Document Classifications
+                </div>
+                <div className="flex gap-1.5">
+                  <input
+                    type="text"
+                    value={newClassName}
+                    onChange={(e) => setNewClassName(e.target.value)}
+                    placeholder="Add type (e.g. Special Order)"
+                    className="flex-1 border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs"
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        const val = newClassName.trim();
+                        if (val && !editClassList.includes(val)) {
+                          setEditClassList([...editClassList, val]);
+                          setNewClassName('');
+                        }
+                      }
+                    }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const val = newClassName.trim();
+                      if (val && !editClassList.includes(val)) {
+                        setEditClassList([...editClassList, val]);
+                        setNewClassName('');
+                      }
+                    }}
+                    className="px-3 py-1.5 rounded-lg bg-[#061534] text-white font-bold cursor-pointer"
+                  >
+                    Add
+                  </button>
+                </div>
+                <div className="max-h-56 overflow-y-auto space-y-1.5">
+                  {editClassList.map((item) => (
+                    <div
+                      key={item}
+                      className="flex items-center justify-between bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5"
+                    >
+                      <span className="font-medium text-slate-800">{item}</span>
+                      <button
+                        type="button"
+                        onClick={() => setEditClassList(editClassList.filter((c) => c !== item))}
+                        className="text-red-600 font-bold hover:underline cursor-pointer"
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setShowListsModal(false)}
+                className="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={savingLists}
+                onClick={handleSaveLists}
+                className="px-4 py-2 rounded-xl bg-[#061534] text-white text-xs font-bold cursor-pointer"
+              >
+                {savingLists ? 'Saving...' : 'Save Dropdown Lists'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* TRACK DOCUMENT MODAL */}
       {showTrackModal && (
@@ -635,7 +1246,7 @@ export default function DocumentTracker() {
               <div>
                 <h3 className="text-base font-black text-[#061534]">Track Document Status</h3>
                 <p className="text-xs text-slate-500">
-                  Search by DMS No., Non-DMS Tracking No., Subject, or Forwarded To.
+                  Search by DMS No., Non-DMS Tracking No., Classification, Subject, or Forwarded To.
                 </p>
               </div>
               <button
@@ -655,7 +1266,7 @@ export default function DocumentTracker() {
                 setTrackQuery(e.target.value);
                 setTrackedDoc(null);
               }}
-              placeholder="Enter DMS No. (e.g. CARAGA-2026-10-01-001) or Subject..."
+              placeholder="Enter DMS No., Classification, or Subject..."
               className="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none focus:border-[#061534]"
             />
 
@@ -675,6 +1286,11 @@ export default function DocumentTracker() {
                           <span className="px-2 py-0.5 rounded bg-slate-200 text-slate-800 text-[10px] font-bold">
                             {source}
                           </span>
+                          {row['Classification'] && (
+                            <span className="px-2 py-0.5 rounded bg-indigo-50 text-indigo-800 text-[10px] font-bold">
+                              {row['Classification']}
+                            </span>
+                          )}
                           <span className="font-black text-xs text-[#061534]">
                             {row['DMS No.'] || row['Record ID']}
                           </span>
@@ -700,14 +1316,20 @@ export default function DocumentTracker() {
               (() => {
                 const { source, row } = trackedDoc;
                 const stage = getStageInfo(row);
+                const fileId = extractDriveFileId(row['Scanned File Link'] || '');
                 return (
                   <div className="space-y-4">
                     <div className="bg-slate-50 border border-slate-200 rounded-xl p-4">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div>
-                          <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-[#061534] text-amber-300 mr-2">
+                        <div className="flex items-center gap-2">
+                          <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-[#061534] text-amber-300">
                             {source}
                           </span>
+                          {row['Classification'] && (
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-indigo-100 text-indigo-800">
+                              {row['Classification']}
+                            </span>
+                          )}
                           <span className="text-sm font-black text-[#061534]">
                             {row['DMS No.'] || row['Record ID']}
                           </span>
@@ -719,7 +1341,6 @@ export default function DocumentTracker() {
                       <p className="text-xs font-semibold text-slate-900 mt-2">{row['Subject']}</p>
                     </div>
 
-                    {/* 3-Stage Stepper */}
                     <div className="grid grid-cols-3 gap-2 text-center text-xs">
                       <div className="rounded-xl p-3 border bg-sky-50 border-sky-300">
                         <div className="font-black text-sky-900">1. INCOMING</div>
@@ -762,17 +1383,27 @@ export default function DocumentTracker() {
                       <div><span className="text-slate-500">Recipient:</span> <strong>{row['Recipient'] || '—'}</strong></div>
                       <div><span className="text-slate-500">DMS No. After Release:</span> <strong>{row['DMS No. After Release'] || '—'}</strong></div>
                       <div className="col-span-2"><span className="text-slate-500">Remarks:</span> {row['Remarks'] || '—'}</div>
-                      <div className="col-span-2">
-                        <span className="text-slate-500">Scanned Copy:</span>{' '}
+                      <div className="col-span-2 flex flex-wrap items-center gap-3 pt-1">
+                        <span className="text-slate-500">Scanned Copy:</span>
                         {row['Scanned File Link'] ? (
-                          <a
-                            href={row['Scanned File Link']}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="text-sky-700 hover:underline font-bold"
-                          >
-                            Open Scanned File in Google Drive →
-                          </a>
+                          <>
+                            <a
+                              href={row['Scanned File Link']}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="text-sky-700 hover:underline font-bold"
+                            >
+                              View in Drive →
+                            </a>
+                            {fileId && (
+                              <a
+                                href={`/api/doc-tracker?downloadId=${encodeURIComponent(fileId)}`}
+                                className="px-2.5 py-1 rounded-lg bg-[#061534] text-white font-bold text-[11px]"
+                              >
+                                ⬇ Download File
+                              </a>
+                            )}
+                          </>
                         ) : (
                           <span className="text-slate-400">No scanned file uploaded yet</span>
                         )}
@@ -792,7 +1423,7 @@ export default function DocumentTracker() {
                         onClick={() => {
                           setShowTrackModal(false);
                           setTab(source);
-                          openEditModal(row);
+                          openEditModal(source, row);
                         }}
                         className="px-4 py-2 rounded-xl bg-[#061534] text-white text-xs font-bold cursor-pointer"
                       >
@@ -807,7 +1438,7 @@ export default function DocumentTracker() {
         </div>
       )}
 
-      {/* ADD / EDIT MODAL (Grouped into INCOMING -> FOR ACTION -> OUTGOING) */}
+      {/* ADD / EDIT MODAL */}
       {showModal && (
         <div className="fixed inset-0 bg-slate-950/60 z-50 flex items-center justify-center p-4">
           <form
@@ -816,16 +1447,16 @@ export default function DocumentTracker() {
           >
             <h3 className="text-base font-black text-[#061534]">
               {editingRow
-                ? `Update ${tab} Document (${editingRow['DMS No.'] || editingRow['Record ID']})`
-                : `Add New ${tab} Document`}
+                ? `Update ${modalSource} Document (${editingRow['DMS No.'] || editingRow['Record ID']})`
+                : `Add New ${modalSource} Document`}
             </h3>
 
-            {/* Section 1: INCOMING */}
+            {/* 1. INCOMING */}
             <div className="border border-sky-200 bg-sky-50/40 rounded-xl p-4 space-y-3 text-xs">
               <div className="font-black text-sky-950 uppercase tracking-wider text-[11px]">
                 1. Incoming Details
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
                   <label className="font-bold text-slate-700">Date</label>
                   <input
@@ -838,18 +1469,33 @@ export default function DocumentTracker() {
                 </div>
                 <div>
                   <label className="font-bold text-slate-700">
-                    {tab === 'DMS' ? 'DMS No. *' : 'Non-DMS Tracking No. (leave blank for auto)'}
+                    {modalSource === 'DMS' ? 'DMS No. *' : 'Non-DMS Tracking No.'}
                   </label>
                   <input
                     type="text"
-                    required={tab === 'DMS'}
-                    placeholder={tab === 'DMS' ? 'e.g. CARAGA-2026-10-01-001' : 'Auto-generated if blank'}
+                    required={modalSource === 'DMS'}
+                    placeholder={modalSource === 'DMS' ? 'e.g. CARAGA-2026-10-01-001' : 'Auto if blank'}
                     value={form['DMS No.'] || ''}
                     onChange={(e) => setForm({ ...form, 'DMS No.': e.target.value })}
                     className="w-full border border-slate-300 bg-white rounded-lg px-3 py-2 mt-1"
                   />
                 </div>
-                <div className="sm:col-span-2">
+                <div>
+                  <label className="font-bold text-slate-700">Classification *</label>
+                  <select
+                    required
+                    value={form['Classification'] || ''}
+                    onChange={(e) => setForm({ ...form, Classification: e.target.value })}
+                    className="w-full border border-slate-300 bg-white rounded-lg px-3 py-2 mt-1"
+                  >
+                    <option value="">— Select Type —</option>
+                    {classificationOptions.map((c) => (
+                      <option key={c} value={c}>{c}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="sm:col-span-3">
                   <label className="font-bold text-slate-700">Subject *</label>
                   <input
                     type="text"
@@ -859,17 +1505,25 @@ export default function DocumentTracker() {
                     className="w-full border border-slate-300 bg-white rounded-lg px-3 py-2 mt-1"
                   />
                 </div>
+
                 <div>
                   <label className="font-bold text-slate-700">Forwarded to</label>
-                  <input
-                    type="text"
-                    placeholder="e.g. PDMU Chief / Engr. Dela Cruz"
+                  <select
                     value={form['Forwarded to'] || ''}
                     onChange={(e) => setForm({ ...form, 'Forwarded to': e.target.value })}
                     className="w-full border border-slate-300 bg-white rounded-lg px-3 py-2 mt-1"
-                  />
+                  >
+                    <option value="">— Select Person / Office —</option>
+                    {forwardedToOptions.map((name) => (
+                      <option key={name} value={name}>{name}</option>
+                    ))}
+                    {form['Forwarded to'] && !forwardedToOptions.includes(form['Forwarded to']) && (
+                      <option value={form['Forwarded to']}>{form['Forwarded to']}</option>
+                    )}
+                  </select>
                 </div>
-                <div>
+
+                <div className="sm:col-span-2">
                   <label className="font-bold text-slate-700">Remarks</label>
                   <input
                     type="text"
@@ -881,7 +1535,7 @@ export default function DocumentTracker() {
               </div>
             </div>
 
-            {/* Section 2: FOR ACTION */}
+            {/* 2. FOR ACTION */}
             <div className="border border-rose-200 bg-rose-50/40 rounded-xl p-4 space-y-3 text-xs">
               <div className="font-black text-rose-950 uppercase tracking-wider text-[11px]">
                 2. For Action
@@ -943,7 +1597,7 @@ export default function DocumentTracker() {
               </div>
             </div>
 
-            {/* Section 3: OUTGOING */}
+            {/* 3. OUTGOING */}
             <div className="border border-amber-200 bg-amber-50/40 rounded-xl p-4 space-y-3 text-xs">
               <div className="font-black text-amber-950 uppercase tracking-wider text-[11px]">
                 3. Outgoing / Release (Optional until released)
