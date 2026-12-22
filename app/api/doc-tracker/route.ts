@@ -37,6 +37,37 @@ export async function GET(req: NextRequest) {
   }
 
   try {
+    const downloadId = req.nextUrl.searchParams.get('downloadId')?.trim();
+
+    // 1. Direct Download from Google Drive via Apps Script
+    if (downloadId) {
+      const url = new URL(SCRIPT_URL);
+      url.searchParams.set('token', SCRIPT_TOKEN);
+      url.searchParams.set('action', 'download');
+      url.searchParams.set('fileId', downloadId);
+
+      const res = await fetch(url.toString(), { cache: 'no-store', redirect: 'follow' });
+      const data = safeParseJson(await res.text());
+      if (!data.ok || !data.base64Data) {
+        return NextResponse.json(
+          { ok: false, error: data.error || 'Unable to download file.' },
+          { status: 502 }
+        );
+      }
+
+      const fileBuffer = Buffer.from(data.base64Data, 'base64');
+      const safeName = String(data.fileName || 'document.pdf').replace(/["\r\n]/g, '_');
+      return new NextResponse(new Uint8Array(fileBuffer), {
+        status: 200,
+        headers: {
+          'Content-Type': data.mimeType || 'application/octet-stream',
+          'Content-Disposition': `attachment; filename="${safeName}"`,
+          'Cache-Control': 'no-store',
+        },
+      });
+    }
+
+    // 2. Standard Tracker Sync
     const url = new URL(SCRIPT_URL);
     url.searchParams.set('token', SCRIPT_TOKEN);
 
@@ -125,7 +156,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(data, { status: res.ok && data.ok !== false ? 200 : 502 });
     }
 
-    // 2. Add / Update / Delete JSON actions -> Google Sheet
+    // 2. JSON Actions (add, update, delete, saveDropdowns)
     const body = await req.json();
     const res = await fetch(SCRIPT_URL, {
       method: 'POST',
