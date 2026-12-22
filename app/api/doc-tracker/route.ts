@@ -10,8 +10,7 @@ const ALLOWED_MIME_TYPES = new Set([
   'image/png',
   'image/webp',
 ]);
-// Vercel serverless request body hard limit is 4.5 MB
-const MAX_FILE_BYTES = 4 * 1024 * 1024; // 4 MB
+const MAX_FILE_BYTES = 4 * 1024 * 1024; // 4 MB Vercel-safe limit
 
 function safeParseJson(text: string) {
   try {
@@ -68,13 +67,13 @@ export async function POST(req: NextRequest) {
   try {
     const contentType = req.headers.get('content-type') || '';
 
-    // 1. Scanned Document Upload (multipart/form-data -> Google Drive date folder)
+    // 1. Scanned Document Upload -> Google Drive Date Folder
     if (contentType.includes('multipart/form-data')) {
       const formData = await req.formData();
       const file = formData.get('file') as File | null;
-      const tab = String(formData.get('tab') || 'Incoming');
+      const tab = String(formData.get('tab') || 'DMS');
       const recordId = String(formData.get('recordId') || '').trim();
-      const controlNo = String(formData.get('controlNo') || '').trim();
+      const dmsNo = String(formData.get('dmsNo') || '').trim();
       const folderDate = String(formData.get('folderDate') || '').trim();
 
       if (!file) {
@@ -98,10 +97,11 @@ export async function POST(req: NextRequest) {
       const datePrefix = /^\d{4}-\d{2}-\d{2}$/.test(folderDate)
         ? folderDate
         : new Date().toISOString().slice(0, 10);
-      const prefix = tab === 'Outgoing' ? 'OUT' : 'INC';
+      const prefix = tab === 'Non-DMS' ? 'NONDMS' : 'DMS';
       const cleanOriginal = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
-      const standardizedName = controlNo
-        ? `${prefix}_${datePrefix}_${controlNo}_${cleanOriginal}`
+      const cleanDms = dmsNo.replace(/[^a-zA-Z0-9._-]/g, '_');
+      const standardizedName = cleanDms
+        ? `${prefix}_${datePrefix}_${cleanDms}_${cleanOriginal}`
         : `${prefix}_${datePrefix}_${cleanOriginal}`;
 
       const res = await fetch(SCRIPT_URL, {
