@@ -24,7 +24,7 @@ function safeParseJson(text: string) {
 }
 
 export async function GET(req: NextRequest) {
-  const auth = requireRole(req, ['admin', 'focal']);
+  const auth = requireRole(req, ['admin', 'docs']);
   if (!auth.ok) {
     return NextResponse.json({ ok: false, error: auth.error }, { status: auth.status });
   }
@@ -52,7 +52,7 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  const auth = requireRole(req, ['admin', 'focal']);
+  const auth = requireRole(req, ['admin', 'docs']);
   if (!auth.ok) {
     return NextResponse.json({ ok: false, error: auth.error }, { status: auth.status });
   }
