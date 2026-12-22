@@ -32,21 +32,17 @@ export default async function OpenGraphImage() {
           background: 'linear-gradient(135deg, #061534 0%, #0d2558 100%)',
           color: '#ffffff',
           fontFamily: 'sans-serif',
-          gap: '44px',
+          gap: '48px',
         }}
       >
         <div
           style={{
-            width: '230px',
-            height: '230px',
-            borderRadius: '28px',
-            background: '#ffffff',
+            width: '250px',
+            height: '250px',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            padding: '18px',
             flexShrink: 0,
-            border: '4px solid #f59e0b',
           }}
         >
           {logoSrc ? (
@@ -62,9 +58,9 @@ export default async function OpenGraphImage() {
           ) : (
             <div
               style={{
-                fontSize: '42px',
+                fontSize: '48px',
                 fontWeight: 900,
-                color: '#061534',
+                color: '#ffffff',
               }}
             >
               PDMU
