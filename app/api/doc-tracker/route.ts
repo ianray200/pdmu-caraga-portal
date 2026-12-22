@@ -10,7 +10,8 @@ const ALLOWED_MIME_TYPES = new Set([
   'image/png',
   'image/webp',
 ]);
-const MAX_FILE_BYTES = 15 * 1024 * 1024; // 15 MB
+// Vercel serverless request body hard limit is 4.5 MB
+const MAX_FILE_BYTES = 4 * 1024 * 1024; // 4 MB
 
 function safeParseJson(text: string) {
   try {
@@ -67,13 +68,14 @@ export async function POST(req: NextRequest) {
   try {
     const contentType = req.headers.get('content-type') || '';
 
-    // 1. Scanned Document Upload (multipart/form-data -> Google Drive)
+    // 1. Scanned Document Upload (multipart/form-data -> Google Drive date folder)
     if (contentType.includes('multipart/form-data')) {
       const formData = await req.formData();
       const file = formData.get('file') as File | null;
       const tab = String(formData.get('tab') || 'Incoming');
       const recordId = String(formData.get('recordId') || '').trim();
       const controlNo = String(formData.get('controlNo') || '').trim();
+      const folderDate = String(formData.get('folderDate') || '').trim();
 
       if (!file) {
         return NextResponse.json({ ok: false, error: 'No file selected.' }, { status: 400 });
@@ -86,19 +88,21 @@ export async function POST(req: NextRequest) {
       }
       if (file.size > MAX_FILE_BYTES) {
         return NextResponse.json(
-          { ok: false, error: 'File exceeds 15 MB limit.' },
-          { status: 400 }
+          { ok: false, error: 'File exceeds 4 MB Vercel upload limit. Please compress the PDF or scan at 150 DPI.' },
+          { status: 413 }
         );
       }
 
       const arrayBuffer = await file.arrayBuffer();
       const base64Data = Buffer.from(arrayBuffer).toString('base64');
-      const today = new Date().toISOString().slice(0, 10);
+      const datePrefix = /^\d{4}-\d{2}-\d{2}$/.test(folderDate)
+        ? folderDate
+        : new Date().toISOString().slice(0, 10);
       const prefix = tab === 'Outgoing' ? 'OUT' : 'INC';
       const cleanOriginal = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
       const standardizedName = controlNo
-        ? `${prefix}_${today}_${controlNo}_${cleanOriginal}`
-        : `${prefix}_${today}_${cleanOriginal}`;
+        ? `${prefix}_${datePrefix}_${controlNo}_${cleanOriginal}`
+        : `${prefix}_${datePrefix}_${cleanOriginal}`;
 
       const res = await fetch(SCRIPT_URL, {
         method: 'POST',
@@ -108,6 +112,7 @@ export async function POST(req: NextRequest) {
           action: 'upload',
           tab,
           recordId,
+          folderDate: datePrefix,
           fileName: standardizedName,
           mimeType: file.type,
           base64Data,
