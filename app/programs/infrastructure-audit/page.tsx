@@ -39,6 +39,7 @@ interface IaRecord {
 const KNOWN_PROVINCES = [
   'Agusan del Norte',
   'Agusan del Sur',
+  'Butuan City',
   'Surigao del Norte',
   'Surigao del Sur',
   'Dinagat Islands',
@@ -50,6 +51,20 @@ function normalizeKey(value: string): string {
 
 function cleanCellText(raw: string): string {
   return raw.replace(/\s+/g, ' ').trim();
+}
+
+function isButuanCity(raw: string): boolean {
+  const cleaned = cleanCellText(raw);
+  if (!cleaned) return false;
+  const k = normalizeKey(cleaned);
+  return (
+    k === 'butuan' ||
+    k === 'butuan city' ||
+    k === 'city of butuan' ||
+    k === 'huc butuan' ||
+    k.includes('butuan city') ||
+    k.includes('city of butuan')
+  );
 }
 
 function matchKnownProvince(raw: string): string | null {
@@ -85,6 +100,7 @@ function isProvinceSummaryRowName(raw: string): boolean {
 
 function toProperProvinceName(raw: string): string {
   const cleaned = cleanCellText(raw);
+  if (isButuanCity(cleaned)) return 'Butuan City';
   return matchKnownProvince(cleaned) || cleaned;
 }
 
@@ -333,7 +349,7 @@ function mapCsvToIaRecords(csvText: string): IaRecord[] {
 
     if (provinceColIndex !== -1 && provinceColIndex !== lguColIndex) {
       const provVal = cleanCellText(row[provinceColIndex] || '');
-      if (provVal) {
+      if (provVal && !isButuanCity(provVal)) {
         currentProvince = toProperProvinceName(provVal);
       }
     }
@@ -369,6 +385,7 @@ function mapCsvToIaRecords(csvText: string): IaRecord[] {
 
     const isAllCapsSectionHeader =
       nameCell === nameCell.toUpperCase() &&
+      !isButuanCity(nameCell) &&
       !lowerName.includes('plgu') &&
       !lowerName.includes('city') &&
       !lowerName.includes('municipality') &&
@@ -378,6 +395,12 @@ function mapCsvToIaRecords(csvText: string): IaRecord[] {
       currentProvince = toProperProvinceName(nameCell);
       continue;
     }
+
+    // Separate Butuan City (HUC) from Agusan del Norte without affecting other ADN LGUs
+    const isButuanRow =
+      isButuanCity(nameCell) ||
+      (provinceColIndex !== -1 && isButuanCity(row[provinceColIndex] || ''));
+    const recordProvince = isButuanRow ? 'Butuan City' : currentProvince;
 
     const docStatuses: Array<{
       label: string;
@@ -405,8 +428,8 @@ function mapCsvToIaRecords(csvText: string): IaRecord[] {
     const hasSubmission = checkedCount > 0;
 
     results.push({
-      id: `${normalizeKey(currentProvince)}-${normalizeKey(nameCell)}-${r}`,
-      province: currentProvince,
+      id: `${normalizeKey(recordProvince)}-${normalizeKey(nameCell)}-${r}`,
+      province: recordProvince,
       lgu: nameCell,
       checkedCount,
       totalChecks,
@@ -896,7 +919,7 @@ export default function Page() {
     const fromRecords = Array.from(
       new Set(records.map((r) => r.province))
     ).filter(Boolean);
-    const merged = Array.from(new Set([...fromRecords, ...KNOWN_PROVINCES]));
+    const merged = Array.from(new Set([...KNOWN_PROVINCES, ...fromRecords]));
     return ['All', ...merged];
   }, [records]);
 
@@ -1188,7 +1211,7 @@ export default function Page() {
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="e.g. Cabadbaran City, Agusan del Norte..."
+                placeholder="e.g. Butuan City, Cabadbaran City, Agusan del Norte..."
                 className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#061534]"
               />
             </div>
@@ -1198,7 +1221,7 @@ export default function Page() {
                 htmlFor="ia-province"
                 className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5"
               >
-                Province
+                Province / HUC
               </label>
               <select
                 id="ia-province"
@@ -1211,7 +1234,7 @@ export default function Page() {
               >
                 {provinces.map((prov) => (
                   <option key={prov} value={prov}>
-                    {prov === 'All' ? 'All Provinces' : prov}
+                    {prov === 'All' ? 'All Provinces / HUC' : prov}
                   </option>
                 ))}
               </select>
