@@ -242,13 +242,13 @@ function looksLikeNonLguText(text: string): boolean {
 function scoreLguCandidate(text: string): number {
   const cleaned = cleanCellText(text);
   if (!cleaned || looksLikeNonLguText(cleaned)) return -10;
-  if (matchKnownProvince(cleaned)) return -5;
-  if (cleaned.length > 45) return -5;
+  if (cleaned.length > 55) return -5;
 
   const lower = cleaned.toLowerCase();
   let score = 1;
 
   if (
+    lower.startsWith('province of ') ||
     lower.includes('city') ||
     lower.includes('municipality') ||
     lower.includes('plgu') ||
@@ -374,7 +374,10 @@ function mapCsvToLpmcRecords(csvText: string): LpmcRecord[] {
       (c) => c === 'eo' || c.includes('executive order')
     );
     const foundWfp = norm.findIndex(
-      (c) => c === 'wfp' || c.includes('work and financial')
+      (c) =>
+        c === 'wfp' ||
+        c === 'awfp' ||
+        c.includes('work and financial')
     );
     const foundTraining = norm.findIndex((c) => c === 'training');
     const foundRpmes = norm.findIndex((c) => c.includes('rpmes'));
@@ -459,7 +462,9 @@ function mapCsvToLpmcRecords(csvText: string): LpmcRecord[] {
     const topLower = rawTop.toLowerCase();
     if (
       rawTop &&
-      !['eo', 'wfp', 'training', 'q1', 'q2', 'q3', 'q4'].includes(topLower) &&
+      !['eo', 'wfp', 'awfp', 'training', 'q1', 'q2', 'q3', 'q4'].includes(
+        topLower
+      ) &&
       !/^\d+$/.test(rawTop)
     ) {
       activeParentGroup = rawTop;
@@ -467,7 +472,7 @@ function mapCsvToLpmcRecords(csvText: string): LpmcRecord[] {
       activeParentGroup = 'RPMES Form 3 of Quarterly Monitoring';
     } else if (defaultLabel.startsWith('Minutes of Quarterly Meeting')) {
       activeParentGroup = 'Minutes of Quarterly Meeting';
-    } else if (['eo', 'wfp', 'training'].includes(topLower)) {
+    } else if (['eo', 'wfp', 'awfp', 'training'].includes(topLower)) {
       activeParentGroup = '';
     }
 
@@ -527,25 +532,27 @@ function mapCsvToLpmcRecords(csvText: string): LpmcRecord[] {
 
   let currentProvince = 'Agusan del Norte';
   const results: LpmcRecord[] = [];
+  const seenKeys = new Set<string>();
 
   for (let r = dataStartRowIndex; r < rows.length; r++) {
     const row = rows[r];
 
-    const rowProvBanner = row
-      .map((c) => matchKnownProvince(c))
-      .find((m): m is string => Boolean(m));
-
     const nameCell = cleanCellText(row[bestLguCol] || '');
     if (!nameCell) continue;
+
+    const lowerName = nameCell.toLowerCase();
+    if (
+      lowerName === 'average' ||
+      lowerName.startsWith('average') ||
+      lowerName.startsWith('total') ||
+      lowerName.startsWith('grand total')
+    ) {
+      continue;
+    }
 
     if (provinceColIndex !== -1) {
       const pVal = matchKnownProvince(row[provinceColIndex] || '');
       if (pVal) currentProvince = pVal;
-    }
-
-    if (rowProvBanner && scoreLguCandidate(nameCell) < 2) {
-      currentProvince = rowProvBanner;
-      continue;
     }
 
     const inferredFromName = matchKnownProvince(nameCell);
@@ -555,11 +562,16 @@ function mapCsvToLpmcRecords(csvText: string): LpmcRecord[] {
 
     if (scoreLguCandidate(nameCell) <= 0) continue;
 
-    // Separate Butuan City (HUC) from Agusan del Norte without affecting other ADN LGUs
     const isButuanRow =
       isButuanCity(nameCell) ||
       (provinceColIndex !== -1 && isButuanCity(row[provinceColIndex] || ''));
-    const recordProvince = isButuanRow ? 'Butuan City' : currentProvince;
+    const recordProvince = isButuanRow
+      ? 'Butuan City'
+      : inferredFromName || currentProvince;
+
+    const dedupeKey = `${normalizeKey(recordProvince)}::${normalizeKey(nameCell)}`;
+    if (seenKeys.has(dedupeKey)) continue;
+    seenKeys.add(dedupeKey);
 
     const docStatuses: Array<{
       label: string;
