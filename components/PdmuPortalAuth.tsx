@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import PdmuTrackerDashboard from './PdmuTrackerDashboard';
-import AdminOfficeDocTracker from './AdminOfficeDocTracker';
+import DocumentTracker from './DocumentTracker';
 
 type LoginMode = 'ADMIN' | 'USER';
 
@@ -365,7 +365,7 @@ export default function PdmuPortalAuth() {
 
           <div className="p-3 sm:p-5 flex-1">
             {showOfficeDocs ? (
-              <AdminOfficeDocTracker adminUsername={session.username} />
+              <DocumentTracker />
             ) : (
               <PdmuTrackerDashboard
                 assignedProvince={session.assignedProvince}
