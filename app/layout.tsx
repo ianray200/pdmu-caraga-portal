@@ -13,6 +13,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://www.pdmu13.com"),
   title: {
     default: "PDMU Webportal • DILG Caraga Region XIII",
     template: "%s | PDMU Webportal",
@@ -25,6 +26,27 @@ export const metadata: Metadata = {
     ],
     shortcut: "/logo/pdmu-logo.png",
     apple: "/logo/pdmu-logo.png",
+  },
+  openGraph: {
+    type: "website",
+    url: "https://www.pdmu13.com",
+    siteName: "PDMU Webportal",
+    title: "PDMU Webportal • DILG Caraga Region XIII",
+    description:
+      "Project Development and Management Unit (PDMU) Web Portal — DILG Caraga Region XIII.",
+    images: [
+      {
+        url: "/logo/pdmu-logo.png",
+        alt: "PDMU Caraga Logo",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "PDMU Webportal • DILG Caraga Region XIII",
+    description:
+      "Project Development and Management Unit (PDMU) Web Portal — DILG Caraga Region XIII.",
+    images: ["/logo/pdmu-logo.png"],
   },
 };
 
