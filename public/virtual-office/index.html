@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#030954">
-<title>PDMU Virtual Office 3D — Enhanced</title>
+<title>PDMU Virtual Office 3D — Clean & Interactive</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&family=Plus+Jakarta+Sans:wght@700;800&display=swap" rel="stylesheet">
@@ -14,7 +14,7 @@
     --navy-deep: #020636;
     --navy-main: #030954;
     --navy-mid: #07116e;
-    --navy-glass: rgba(7, 17, 110, 0.78);
+    --navy-glass: rgba(3, 9, 84, 0.88);
     --gold-main: #fbbf24;
     --gold-bright: #fde047;
     --gold-dark: #f59e0b;
@@ -41,7 +41,6 @@
     padding: 12px;
   }
 
-  /* Custom sleek scrollbars */
   ::-webkit-scrollbar { width: 6px; height: 6px; }
   ::-webkit-scrollbar-track { background: rgba(3, 9, 84, 0.4); border-radius: 99px; }
   ::-webkit-scrollbar-thumb { background: rgba(251, 191, 36, 0.45); border-radius: 99px; }
@@ -49,7 +48,7 @@
 
   .vo-shell {
     width: 100%;
-    max-width: 1400px;
+    max-width: 1440px;
     margin: 0 auto;
     background: linear-gradient(160deg, #040c63 0%, #030954 55%, #020638 100%);
     border: 1.5px solid var(--border-gold-strong);
@@ -74,21 +73,14 @@
     justify-content: space-between;
     align-items: center;
     gap: 10px;
-    margin-bottom: 10px;
+    margin-bottom: 8px;
     padding-bottom: 8px;
     border-bottom: 1px solid rgba(251, 191, 36, 0.22);
   }
-  .vo-brand {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-  }
+  .vo-brand { display: flex; align-items: center; gap: 10px; }
   .vo-brand-dot {
-    width: 10px;
-    height: 10px;
-    border-radius: 50%;
-    background: #4ade80;
-    box-shadow: 0 0 10px #4ade80;
+    width: 10px; height: 10px; border-radius: 50%;
+    background: #4ade80; box-shadow: 0 0 10px #4ade80;
     animation: pulseDot 2s infinite;
   }
   @keyframes pulseDot {
@@ -97,94 +89,95 @@
   }
   .vo-header h2 {
     font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
-    font-size: 18px;
-    font-weight: 800;
-    letter-spacing: 0.3px;
-    color: var(--gold-main);
-    display: flex;
-    align-items: center;
-    gap: 8px;
+    font-size: 18px; font-weight: 800; letter-spacing: 0.3px;
+    color: var(--gold-main); display: flex; align-items: center; gap: 8px;
   }
   .badge-3d {
     background: linear-gradient(135deg, #f97316, #ea580c);
-    color: #fff;
-    font-size: 10px;
-    font-weight: 900;
-    padding: 2px 8px;
-    border-radius: 999px;
-    border: 1px solid var(--gold-bright);
-    box-shadow: 0 2px 8px rgba(249, 115, 22, 0.4);
+    color: #fff; font-size: 10px; font-weight: 900;
+    padding: 2px 8px; border-radius: 999px; border: 1px solid var(--gold-bright);
   }
 
-  .header-pills {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    align-items: center;
-  }
+  .header-pills { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
   .sync-pill {
-    font-size: 10.5px;
-    padding: 4px 10px;
-    border-radius: 999px;
-    background: rgba(15, 23, 42, 0.75);
-    backdrop-filter: blur(8px);
-    border: 1px solid rgba(74, 222, 128, 0.65);
-    color: #4ade80;
-    font-weight: 800;
+    font-size: 10.5px; padding: 4px 10px; border-radius: 999px;
+    background: rgba(15, 23, 42, 0.75); border: 1px solid rgba(74, 222, 128, 0.65);
+    color: #4ade80; font-weight: 800;
   }
   .after-hours-pill {
-    font-size: 10.5px;
-    padding: 4px 10px;
-    border-radius: 999px;
-    background: rgba(88, 28, 135, 0.85);
-    border: 1px solid #e879f9;
-    color: #f5d0fe;
-    font-weight: 800;
-    display: none;
+    font-size: 10.5px; padding: 4px 10px; border-radius: 999px;
+    background: rgba(88, 28, 135, 0.85); border: 1px solid #e879f9;
+    color: #f5d0fe; font-weight: 800; display: none;
   }
   .after-hours-pill.active { display: inline-flex; }
   .view-only-pill {
-    font-size: 10.5px;
-    padding: 4px 10px;
-    border-radius: 999px;
-    background: rgba(127, 29, 29, 0.88);
-    border: 1px solid #fca5a5;
-    color: #fecaca;
-    font-weight: 800;
-    display: none;
+    font-size: 10.5px; padding: 4px 10px; border-radius: 999px;
+    background: rgba(127, 29, 29, 0.88); border: 1px solid #fca5a5;
+    color: #fecaca; font-weight: 800; display: none;
   }
   .view-only-pill.active { display: inline-flex; }
   .install-pwa-btn {
-    background: linear-gradient(135deg, #16a34a, #15803d);
-    color: #fff;
-    border: 1px solid #bbf7d0;
-    border-radius: 999px;
-    padding: 4px 10px;
-    font-family: inherit;
-    font-size: 10.5px;
-    font-weight: 800;
-    cursor: pointer;
-    display: none;
-    align-items: center;
-    gap: 4px;
-    transition: transform 0.15s ease;
+    background: linear-gradient(135deg, #16a34a, #15803d); color: #fff;
+    border: 1px solid #bbf7d0; border-radius: 999px; padding: 4px 10px;
+    font-family: inherit; font-size: 10.5px; font-weight: 800; cursor: pointer;
+    display: none; align-items: center; gap: 4px;
   }
   .install-pwa-btn.visible { display: inline-flex; }
-  .install-pwa-btn:hover { transform: translateY(-1px); }
 
-  /* Top Controls + Summary Strip */
+  /* Live Attendance Ticker */
+  .ticker-bar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: rgba(2, 6, 54, 0.78);
+    border: 1px solid rgba(251, 191, 36, 0.28);
+    border-radius: 8px;
+    padding: 5px 10px;
+    margin-bottom: 8px;
+    overflow: hidden;
+    font-size: 10.5px;
+  }
+  .ticker-badge {
+    background: var(--gold-main);
+    color: var(--navy-main);
+    font-size: 9px;
+    font-weight: 900;
+    padding: 2px 7px;
+    border-radius: 999px;
+    flex-shrink: 0;
+    letter-spacing: 0.4px;
+  }
+  .ticker-track {
+    flex: 1;
+    overflow: hidden;
+    white-space: nowrap;
+    color: #e2e8f0;
+    font-weight: 600;
+  }
+  .ticker-content {
+    display: inline-block;
+    padding-left: 100%;
+    animation: tickerScroll 32s linear infinite;
+  }
+  .ticker-track:hover .ticker-content { animation-play-state: paused; }
+  @keyframes tickerScroll {
+    0% { transform: translateX(0); }
+    100% { transform: translateX(-100%); }
+  }
+
+  /* Top Controls + Search + Summary Strip */
   .vo-top-bar {
     display: flex;
     flex-wrap: wrap;
     justify-content: space-between;
     align-items: stretch;
-    gap: 10px;
+    gap: 8px;
     margin-bottom: 10px;
   }
   .vo-tools {
     display: flex;
     flex-wrap: wrap;
-    gap: 6px;
+    gap: 5px;
     align-items: center;
   }
   .vo-tools select, .vo-tools button, .vo-tools label {
@@ -192,52 +185,100 @@
     color: #fff;
     border: 1.5px solid var(--border-gold);
     border-radius: var(--radius-sm);
-    padding: 6px 9px;
+    padding: 6px 8px;
     font-family: inherit;
-    font-size: 11px;
+    font-size: 10.5px;
     font-weight: 700;
     cursor: pointer;
     display: inline-flex;
     align-items: center;
-    gap: 5px;
+    gap: 4px;
     transition: all 0.16s ease;
   }
-  .vo-tools select:hover, .vo-tools label:hover {
-    border-color: var(--gold-main);
-    background: rgba(12, 26, 145, 0.95);
-  }
+  .vo-tools select:hover, .vo-tools label:hover { border-color: var(--gold-main); }
   .vo-tools button:hover {
     background: var(--gold-main);
     color: var(--navy-main);
     border-color: var(--gold-bright);
     transform: translateY(-1px);
   }
+  .vo-tools button.field-btn { background: linear-gradient(135deg, #ea580c, #c2410c); border-color: #fed7aa; }
   .vo-tools button.dance-btn { background: linear-gradient(135deg, #ec4899, #db2777); border-color: #fbcfe8; }
   .vo-tools button.snow-btn { background: linear-gradient(135deg, #0284c7, #0369a1); border-color: #bae6fd; }
   .vo-tools button.log-btn { background: linear-gradient(135deg, #0ea5e9, #0284c7); border-color: #bae6fd; }
   .vo-tools button.cam-btn { background: linear-gradient(135deg, #4f46e5, #4338ca); border-color: #c7d2fe; }
+  .vo-tools button.field-btn:hover,
   .vo-tools button.dance-btn:hover,
   .vo-tools button.snow-btn:hover,
   .vo-tools button.log-btn:hover,
   .vo-tools button.cam-btn:hover { color: #fff; filter: brightness(1.12); }
 
+  /* Quick Staff Search */
+  .staff-search-wrap { position: relative; display: inline-flex; align-items: center; }
+  .staff-search-input {
+    background: rgba(2, 6, 54, 0.92);
+    color: #fff;
+    border: 1.5px solid var(--border-gold);
+    border-radius: var(--radius-sm);
+    padding: 6px 8px 6px 26px;
+    font-family: inherit;
+    font-size: 10.5px;
+    font-weight: 600;
+    width: 155px;
+    outline: none;
+    transition: all 0.15s ease;
+  }
+  .staff-search-input:focus { border-color: var(--gold-bright); width: 185px; }
+  .staff-search-icon {
+    position: absolute; left: 8px; font-size: 11px; pointer-events: none; opacity: 0.8;
+  }
+  .staff-search-results {
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 0;
+    width: 240px;
+    max-height: 240px;
+    overflow-y: auto;
+    background: #030954;
+    border: 1.5px solid var(--gold-main);
+    border-radius: 10px;
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55);
+    z-index: 200;
+    display: none;
+    flex-direction: column;
+  }
+  .staff-search-results.open { display: flex; }
+  .search-item {
+    display: flex; align-items: center; gap: 8px;
+    padding: 7px 10px; cursor: pointer;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    font-size: 11px;
+  }
+  .search-item:hover { background: rgba(251, 191, 36, 0.16); }
+  .search-item img {
+    width: 24px; height: 24px; border-radius: 50%; object-fit: cover; object-position: center top;
+    border: 1px solid var(--gold-main);
+  }
+  .search-item-meta { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+  .search-item-name { font-weight: 800; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .search-item-sub { font-size: 9.5px; color: var(--text-muted); }
+
   .summary-strip {
-    flex: 1 1 380px;
+    flex: 1 1 360px;
     min-width: 0;
     background: rgba(7, 17, 110, 0.65);
-    backdrop-filter: blur(8px);
     border: 1.5px solid var(--border-gold);
     border-radius: 10px;
-    padding: 5px 6px;
+    padding: 4px 5px;
     display: grid;
     grid-template-columns: repeat(8, minmax(0, 1fr));
-    gap: 5px;
+    gap: 4px;
   }
   .stat-card {
     background: rgba(3, 9, 84, 0.85);
     border: 1px solid rgba(251, 191, 36, 0.28);
     border-radius: 7px;
-    padding: 4px 4px;
+    padding: 4px 3px;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -246,43 +287,28 @@
     min-width: 0;
     transition: all 0.16s ease;
   }
-  .stat-card:hover {
-    border-color: var(--gold-main);
-    transform: translateY(-1px);
-    background: rgba(15, 28, 128, 0.9);
-  }
-  .stat-num { font-size: 13.5px; font-weight: 900; line-height: 1.1; }
+  .stat-card:hover { border-color: var(--gold-main); transform: translateY(-1px); }
+  .stat-num { font-size: 13px; font-weight: 900; line-height: 1.1; }
   .stat-lbl {
-    font-size: 7.5px;
-    font-weight: 800;
-    letter-spacing: 0.3px;
-    color: #e2e8f0;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    max-width: 100%;
-    margin-top: 1px;
+    font-size: 7.5px; font-weight: 800; color: #e2e8f0;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; margin-top: 1px;
   }
   .c-total { color: #fde047; } .c-online { color: #4ade80; } .c-activity { color: #fb923c; }
   .c-passlip { color: #facc15; } .c-ptl { color: #2dd4bf; } .c-leave { color: #60a5fa; }
   .c-absent { color: #cbd5e1; } .c-offline { color: #e879f9; }
 
-  @media (max-width: 1180px) {
+  @media (max-width: 1200px) {
     .summary-strip { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-    .stat-lbl { font-size: 8px; }
   }
 
   /* Main Layout */
   .vo-main-grid {
     display: grid;
-    grid-template-columns: 295px minmax(0, 1fr);
+    grid-template-columns: 290px minmax(0, 1fr);
     gap: 10px;
     align-items: stretch;
   }
-  body.standalone-full .vo-main-grid {
-    grid-template-columns: 320px minmax(0, 1fr);
-    flex: 1;
-  }
+  body.standalone-full .vo-main-grid { grid-template-columns: 315px minmax(0, 1fr); flex: 1; }
   .chat-panel-slot, .stage-wrap-slot { min-width: 0; width: 100%; }
 
   /* Chat Panel */
@@ -296,238 +322,63 @@
     justify-content: space-between;
     height: 550px;
     overflow: hidden;
-    box-shadow: 0 10px 26px rgba(2, 6, 23, 0.32);
   }
-  body.standalone-full .chat-panel {
-    height: calc(100vh - 220px);
-    min-height: 510px;
-  }
-  .chat-top {
-    border-bottom: 1px solid rgba(251, 191, 36, 0.3);
-    padding-bottom: 7px;
-    margin-bottom: 8px;
-  }
-  .chat-title {
-    font-size: 13px;
-    font-weight: 900;
-    color: var(--gold-main);
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 6px;
-  }
+  body.standalone-full .chat-panel { height: calc(100vh - 255px); min-height: 490px; }
+  .chat-top { border-bottom: 1px solid rgba(251, 191, 36, 0.3); padding-bottom: 7px; margin-bottom: 8px; }
+  .chat-title { font-size: 13px; font-weight: 900; color: var(--gold-main); display: flex; justify-content: space-between; align-items: center; gap: 6px; }
   .chat-lock-top-btn {
-    background: rgba(3, 9, 84, 0.9);
-    color: var(--gold-bright);
-    border: 1px solid var(--border-gold);
-    border-radius: 6px;
-    padding: 3px 8px;
-    font-family: inherit;
-    font-size: 10px;
-    font-weight: 800;
-    cursor: pointer;
-    transition: all 0.15s ease;
+    background: rgba(3, 9, 84, 0.9); color: var(--gold-bright);
+    border: 1px solid var(--border-gold); border-radius: 6px;
+    padding: 3px 8px; font-family: inherit; font-size: 10px; font-weight: 800; cursor: pointer;
   }
   .chat-lock-top-btn:hover { background: var(--gold-main); color: var(--navy-main); }
   .chat-sub { font-size: 10.5px; color: var(--text-muted); margin-top: 2px; }
-
   .chat-gate-box {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    text-align: center;
-    padding: 18px 12px;
-    gap: 10px;
-    background: rgba(2, 6, 54, 0.72);
-    border: 1.5px dashed rgba(251, 191, 36, 0.5);
-    border-radius: 10px;
-    margin-bottom: 8px;
+    flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; padding: 18px 12px; gap: 10px;
+    background: rgba(2, 6, 54, 0.72); border: 1.5px dashed rgba(251, 191, 36, 0.5);
+    border-radius: 10px; margin-bottom: 8px;
   }
   .chat-gate-title { font-size: 13px; font-weight: 900; color: var(--gold-bright); }
   .chat-gate-desc { font-size: 10.5px; color: var(--text-muted); max-width: 220px; line-height: 1.4; }
   .chat-gate-input {
-    width: 100%;
-    max-width: 210px;
-    background: var(--navy-mid);
-    color: #fff;
-    border: 1.5px solid var(--gold-main);
-    border-radius: 7px;
-    padding: 7px 10px;
-    font-family: inherit;
-    font-size: 11.5px;
-    text-align: center;
-    outline: none;
+    width: 100%; max-width: 210px; background: var(--navy-mid); color: #fff;
+    border: 1.5px solid var(--gold-main); border-radius: 7px; padding: 7px 10px;
+    font-family: inherit; font-size: 11.5px; text-align: center; outline: none;
   }
-  .chat-gate-input:focus { box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.25); }
   .chat-gate-btn {
-    background: linear-gradient(135deg, #fbbf24, #f59e0b);
-    color: var(--navy-main);
-    border: none;
-    border-radius: 7px;
-    padding: 7px 16px;
-    font-family: inherit;
-    font-size: 11.5px;
-    font-weight: 900;
-    cursor: pointer;
-    box-shadow: 0 4px 12px rgba(245, 158, 11, 0.35);
+    background: linear-gradient(135deg, #fbbf24, #f59e0b); color: var(--navy-main);
+    border: none; border-radius: 7px; padding: 7px 16px;
+    font-family: inherit; font-size: 11.5px; font-weight: 900; cursor: pointer;
   }
-
-  .chat-messages {
-    flex: 1;
-    min-height: 0;
-    overflow-y: auto;
-    display: none;
-    flex-direction: column;
-    gap: 9px;
-    padding-right: 4px;
-    margin-bottom: 8px;
-  }
+  .chat-messages { flex: 1; min-height: 0; overflow-y: auto; display: none; flex-direction: column; gap: 9px; padding-right: 4px; margin-bottom: 8px; }
   .chat-messages.unlocked { display: flex; }
   .msg-row { display: flex; align-items: flex-end; gap: 7px; }
   .msg-row.mine { flex-direction: row-reverse; }
-  .msg-avatar {
-    width: 30px;
-    height: 30px;
-    border-radius: 50%;
-    object-fit: cover;
-    object-position: center top;
-    border: 1.5px solid var(--gold-main);
-    background: var(--navy-main);
-    flex-shrink: 0;
-  }
+  .msg-avatar { width: 30px; height: 30px; border-radius: 50%; object-fit: cover; object-position: center top; border: 1.5px solid var(--gold-main); background: var(--navy-main); flex-shrink: 0; }
   .msg-col { display: flex; flex-direction: column; max-width: 78%; }
   .msg-row.mine .msg-col { align-items: flex-end; }
   .msg-sender { font-size: 9.5px; font-weight: 800; color: var(--gold-bright); margin-bottom: 2px; }
-  .msg-bubble {
-    background: rgba(3, 9, 84, 0.92);
-    border: 1px solid rgba(255, 255, 255, 0.16);
-    border-radius: 12px;
-    padding: 7px 10px;
-    font-size: 11.5px;
-    line-height: 1.38;
-    color: #fff;
-    word-break: break-word;
-  }
-  .msg-row.mine .msg-bubble {
-    background: linear-gradient(135deg, #2563eb, #1d4ed8);
-    border-color: #93c5fd;
-  }
-  .msg-reply-quote {
-    background: rgba(255, 255, 255, 0.08);
-    border-left: 2.5px solid var(--gold-main);
-    border-radius: 4px;
-    padding: 3px 6px;
-    margin-bottom: 4px;
-    font-size: 9.5px;
-    color: #e2e8f0;
-  }
+  .msg-bubble { background: rgba(3, 9, 84, 0.92); border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 12px; padding: 7px 10px; font-size: 11.5px; line-height: 1.38; color: #fff; word-break: break-word; }
+  .msg-row.mine .msg-bubble { background: linear-gradient(135deg, #2563eb, #1d4ed8); border-color: #93c5fd; }
+  .msg-reply-quote { background: rgba(255, 255, 255, 0.08); border-left: 2.5px solid var(--gold-main); border-radius: 4px; padding: 3px 6px; margin-bottom: 4px; font-size: 9.5px; color: #e2e8f0; }
   .msg-time { font-size: 8.5px; color: #94a3b8; margin-top: 2px; }
   .msg-actions-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; margin-top: 3px; }
-  .msg-act-btn {
-    background: rgba(3, 9, 84, 0.85);
-    color: #e2e8f0;
-    border: 1px solid rgba(251, 191, 36, 0.3);
-    border-radius: 999px;
-    padding: 1px 6px;
-    font-size: 9.5px;
-    cursor: pointer;
-    transition: all 0.12s ease;
-  }
-  .msg-act-btn:hover, .msg-act-btn.reacted {
-    background: var(--gold-main);
-    color: var(--navy-main);
-    font-weight: 800;
-  }
-  .reply-banner {
-    display: none;
-    justify-content: space-between;
-    align-items: center;
-    gap: 6px;
-    background: var(--navy-main);
-    border-left: 3px solid var(--gold-main);
-    border-radius: 6px;
-    padding: 5px 8px;
-    margin-bottom: 6px;
-    font-size: 10px;
-    color: #fde68a;
-  }
+  .msg-act-btn { background: rgba(3, 9, 84, 0.85); color: #e2e8f0; border: 1px solid rgba(251, 191, 36, 0.3); border-radius: 999px; padding: 1px 6px; font-size: 9.5px; cursor: pointer; }
+  .msg-act-btn:hover, .msg-act-btn.reacted { background: var(--gold-main); color: var(--navy-main); font-weight: 800; }
+  .reply-banner { display: none; justify-content: space-between; align-items: center; gap: 6px; background: var(--navy-main); border-left: 3px solid var(--gold-main); border-radius: 6px; padding: 5px 8px; margin-bottom: 6px; font-size: 10px; color: #fde68a; }
   .reply-banner.active { display: flex; }
   .reply-cancel-btn { background: transparent; color: #fca5a5; border: none; font-weight: 900; font-size: 11px; cursor: pointer; }
-  .chat-form {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    border-top: 1px solid rgba(251, 191, 36, 0.3);
-    padding-top: 7px;
-  }
+  .chat-form { display: flex; flex-direction: column; gap: 6px; border-top: 1px solid rgba(251, 191, 36, 0.3); padding-top: 7px; }
   .chat-form.locked-ui { opacity: 0.55; pointer-events: none; }
   .chat-user-row { display: flex; gap: 5px; align-items: center; }
-  .chat-user-select {
-    flex: 1;
-    min-width: 0;
-    background: var(--navy-main);
-    color: var(--gold-bright);
-    border: 1px solid var(--border-gold);
-    border-radius: 6px;
-    padding: 5px 6px;
-    font-family: inherit;
-    font-size: 10.5px;
-    font-weight: 800;
-  }
-  .chat-pin-input {
-    width: 64px;
-    background: var(--navy-main);
-    color: #fff;
-    border: 1px solid var(--border-gold);
-    border-radius: 6px;
-    padding: 5px 5px;
-    font-family: inherit;
-    font-size: 10.5px;
-    font-weight: 800;
-    text-align: center;
-  }
-  .chat-pin-badge {
-    font-size: 9px;
-    font-weight: 800;
-    padding: 3px 6px;
-    border-radius: 5px;
-    background: rgba(248, 113, 113, 0.18);
-    border: 1px solid #f87171;
-    color: #fca5a5;
-    white-space: nowrap;
-  }
-  .chat-pin-badge.unlocked {
-    background: rgba(74, 222, 128, 0.18);
-    border-color: #4ade80;
-    color: #4ade80;
-  }
+  .chat-user-select { flex: 1; min-width: 0; background: var(--navy-main); color: var(--gold-bright); border: 1px solid var(--border-gold); border-radius: 6px; padding: 5px 6px; font-family: inherit; font-size: 10.5px; font-weight: 800; }
+  .chat-pin-input { width: 64px; background: var(--navy-main); color: #fff; border: 1px solid var(--border-gold); border-radius: 6px; padding: 5px; font-family: inherit; font-size: 10.5px; font-weight: 800; text-align: center; }
+  .chat-pin-badge { font-size: 9px; font-weight: 800; padding: 3px 6px; border-radius: 5px; background: rgba(248, 113, 113, 0.18); border: 1px solid #f87171; color: #fca5a5; white-space: nowrap; }
+  .chat-pin-badge.unlocked { background: rgba(74, 222, 128, 0.18); border-color: #4ade80; color: #4ade80; }
   .chat-input-row { display: flex; gap: 6px; }
-  .chat-input {
-    flex: 1;
-    min-width: 0;
-    background: var(--navy-main);
-    color: #fff;
-    border: 1.5px solid var(--border-gold);
-    border-radius: 7px;
-    padding: 6px 9px;
-    font-family: inherit;
-    font-size: 11px;
-    outline: none;
-  }
-  .chat-input:focus { border-color: var(--gold-bright); }
-  .chat-send-btn {
-    background: linear-gradient(135deg, #fbbf24, #f59e0b);
-    color: var(--navy-main);
-    border: none;
-    border-radius: 7px;
-    padding: 6px 12px;
-    font-family: inherit;
-    font-size: 11px;
-    font-weight: 900;
-    cursor: pointer;
-  }
+  .chat-input { flex: 1; min-width: 0; background: var(--navy-main); color: #fff; border: 1.5px solid var(--border-gold); border-radius: 7px; padding: 6px 9px; font-family: inherit; font-size: 11px; outline: none; }
+  .chat-send-btn { background: linear-gradient(135deg, #fbbf24, #f59e0b); color: var(--navy-main); border: none; border-radius: 7px; padding: 6px 12px; font-family: inherit; font-size: 11px; font-weight: 900; cursor: pointer; }
 
   /* 3D Stage */
   .stage-wrap {
@@ -540,33 +391,14 @@
     background: radial-gradient(circle at 50% 22%, #fffbeb 0%, #fef3c7 50%, #fde68a 100%);
     user-select: none;
     touch-action: none;
-    box-shadow: inset 0 0 40px rgba(3, 9, 84, 0.12);
   }
-  body.standalone-full .stage-wrap {
-    height: calc(100vh - 220px);
-    min-height: 510px;
-  }
-  .stage-wrap.after-hours-dim {
-    background: radial-gradient(circle at 50% 25%, #1e1b4b 0%, #0f172a 70%, #020617 100%);
-  }
-  #threeCanvasHost {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    cursor: grab;
-    touch-action: none;
-  }
+  body.standalone-full .stage-wrap { height: calc(100vh - 255px); min-height: 490px; }
+  .stage-wrap.after-hours-dim { background: radial-gradient(circle at 50% 25%, #1e1b4b 0%, #0f172a 70%, #020617 100%); }
+  #threeCanvasHost { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; touch-action: none; }
   #threeCanvasHost:active { cursor: grabbing; }
 
-  /* 3D Floating Staff Labels with Actual Faces */
-  .labels-3d-overlay {
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    overflow: hidden;
-    z-index: 15;
-  }
+  /* CLEAN MINIMALIST 3D NAMEPLATES (No permanent clutter!) */
+  .labels-3d-overlay { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 15; }
   .tag-3d-card {
     position: absolute;
     transform: translate(-50%, -100%);
@@ -575,60 +407,61 @@
     align-items: center;
     pointer-events: auto;
     cursor: pointer;
-    max-width: 230px;
     transition: transform 0.15s ease;
   }
   .tag-3d-card.hidden-out { display: none !important; }
-  .tag-3d-card:hover { z-index: 30; }
+  .tag-3d-card:hover { z-index: 30; transform: translate(-50%, -104%) scale(1.06); }
   .tag-3d-card.selected { z-index: 35; }
   .tag-3d-card.selected .name-row-3d {
     background: var(--gold-main);
     color: var(--navy-main);
     border-color: #0f172a;
-    transform: scale(1.08);
-    box-shadow: 0 4px 14px rgba(251, 191, 36, 0.65);
+    transform: scale(1.1);
+    box-shadow: 0 4px 16px rgba(251, 191, 36, 0.75);
   }
-  .tag-3d-card.selected .face-chip-3d {
-    border-color: var(--navy-main);
-    box-shadow: 0 0 0 2px #fde047;
-  }
-  .bubble-tag-3d {
-    padding: 2px 7px;
-    border-radius: 9px;
+
+  /* Temporary 3-second Interaction / Coffee Bubble ONLY */
+  .temp-bubble-3d {
+    display: none;
+    padding: 3px 9px;
+    border-radius: 999px;
     border: 1.5px solid #0f172a;
-    font-size: 8.5px;
-    font-weight: 800;
-    color: #0f172a;
-    margin-bottom: 3px;
-    white-space: normal;
-    text-align: center;
-    line-height: 1.18;
-    max-width: 215px;
-    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.22);
+    background: #fde047;
+    color: #030954;
+    font-size: 9px;
+    font-weight: 900;
+    margin-bottom: 4px;
+    white-space: nowrap;
+    max-width: 200px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
+    animation: popIn 0.2s ease;
   }
-  .st-online { background: #4ade80; } .st-activity { background: #fb923c; }
-  .st-passlip { background: #facc15; } .st-ptl { background: #2dd4bf; }
-  .st-leave { background: #60a5fa; } .st-absent { background: #cbd5e1; }
-  .st-offline { background: #e879f9; } .st-coffee { background: #fde047; }
+  .temp-bubble-3d.active { display: block; }
+  @keyframes popIn {
+    from { opacity: 0; transform: scale(0.75) translateY(4px); }
+    to { opacity: 1; transform: scale(1) translateY(0); }
+  }
 
   .name-row-3d {
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    background: rgba(255, 255, 255, 0.96);
+    background: rgba(255, 255, 255, 0.95);
     color: #0f172a;
     border: 1.5px solid #334155;
     border-radius: 999px;
-    padding: 2px 7px 2px 3px;
+    padding: 2px 7px 2px 2.5px;
     font-size: 8.5px;
     font-weight: 900;
     white-space: nowrap;
-    box-shadow: 0 3px 8px rgba(15, 23, 42, 0.25);
+    box-shadow: 0 3px 8px rgba(15, 23, 42, 0.24);
     transition: all 0.15s ease;
   }
   .face-chip-3d {
-    width: 20px;
-    height: 20px;
+    width: 21px;
+    height: 21px;
     border-radius: 50%;
     object-fit: cover;
     object-position: center top;
@@ -636,19 +469,25 @@
     background: #030954;
     flex-shrink: 0;
   }
+  .status-dot-3d {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    border: 1px solid #0f172a;
+    flex-shrink: 0;
+  }
+  .dot-online { background: #22c55e; box-shadow: 0 0 6px #22c55e; }
+  .dot-activity { background: #f97316; box-shadow: 0 0 6px #f97316; }
+  .dot-passlip { background: #eab308; }
+  .dot-ptl { background: #14b8a6; }
+  .dot-leave { background: #3b82f6; }
+  .dot-absent { background: #94a3b8; }
+  .dot-offline { background: #d946ef; opacity: 0.75; }
 
   /* Floating Emote Reactions */
-  .emote-layer {
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    overflow: hidden;
-    z-index: 40;
-  }
+  .emote-layer { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 40; }
   .floating-emote {
-    position: absolute;
-    font-size: 22px;
-    font-weight: 900;
+    position: absolute; font-size: 22px; font-weight: 900;
     transform: translate(-50%, -50%);
     animation: floatUpFade 1.8s cubic-bezier(0.22, 1, 0.36, 1) forwards;
     filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.45));
@@ -659,73 +498,96 @@
     100% { opacity: 0; transform: translate(-50%, -95px) scale(0.95); }
   }
 
-  /* Interactive Staff Action Dock (Glassmorphic) */
-  .interact-dock {
+  /* CLICK-TO-VIEW EMPLOYEE INSPECTOR CARD */
+  .inspector-card {
     position: absolute;
-    bottom: 10px;
-    left: 10px;
-    z-index: 30;
+    top: 12px;
+    right: 12px;
+    width: 285px;
+    z-index: 38;
     display: none;
-    align-items: center;
-    gap: 6px;
-    background: rgba(3, 9, 84, 0.9);
-    backdrop-filter: blur(10px);
+    flex-direction: column;
+    gap: 10px;
+    background: rgba(3, 9, 84, 0.93);
+    backdrop-filter: blur(14px);
     border: 1.5px solid var(--gold-main);
-    border-radius: 999px;
-    padding: 5px 10px 5px 6px;
-    box-shadow: 0 8px 24px rgba(2, 6, 23, 0.45);
-    animation: slideUpIn 0.2s ease;
+    border-radius: 14px;
+    padding: 12px;
+    box-shadow: 0 16px 36px rgba(2, 6, 23, 0.65);
+    animation: slideInRight 0.2s ease;
   }
-  .interact-dock.visible { display: inline-flex; flex-wrap: wrap; }
-  @keyframes slideUpIn {
-    from { opacity: 0; transform: translateY(8px); }
-    to { opacity: 1; transform: translateY(0); }
+  .inspector-card.open { display: flex; }
+  @keyframes slideInRight {
+    from { opacity: 0; transform: translateX(14px); }
+    to { opacity: 1; transform: translateX(0); }
   }
-  .interact-avatar {
-    width: 28px;
-    height: 28px;
-    border-radius: 50%;
-    object-fit: cover;
-    object-position: center top;
-    border: 1.5px solid var(--gold-bright);
-    background: var(--navy-mid);
+  .insp-head { display: flex; align-items: center; gap: 10px; position: relative; }
+  .insp-avatar {
+    width: 46px; height: 46px; border-radius: 50%;
+    object-fit: cover; object-position: center top;
+    border: 2px solid var(--gold-main); background: var(--navy-mid); flex-shrink: 0;
   }
-  .interact-name {
-    font-size: 10.5px;
-    font-weight: 900;
-    color: var(--gold-bright);
-    margin-right: 4px;
-    max-width: 110px;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+  .insp-title-col { min-width: 0; flex: 1; }
+  .insp-name { font-size: 13.5px; font-weight: 900; color: var(--gold-bright); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .insp-sub { font-size: 10px; color: var(--text-muted); margin-top: 2px; display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+  .insp-status-pill {
+    font-size: 9px; font-weight: 900; padding: 2px 7px; border-radius: 999px;
+    color: #0f172a; text-transform: uppercase;
   }
-  .interact-btn {
+  .insp-close {
+    position: absolute; top: -4px; right: -4px;
+    background: rgba(255, 255, 255, 0.12); color: #fff;
+    border: none; width: 22px; height: 22px; border-radius: 50%;
+    font-size: 11px; font-weight: 900; cursor: pointer;
+  }
+  .insp-close:hover { background: #ef4444; }
+
+  .insp-details {
+    background: rgba(2, 6, 54, 0.72);
+    border: 1px solid rgba(251, 191, 36, 0.25);
+    border-radius: 10px;
+    padding: 9px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 11px;
+  }
+  .insp-row-lbl { font-size: 9px; font-weight: 800; color: var(--gold-main); text-transform: uppercase; letter-spacing: 0.4px; }
+  .insp-row-val { color: #f8fafc; font-weight: 600; line-height: 1.35; word-break: break-word; }
+  .insp-time-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
+    padding-top: 5px; border-top: 1px solid rgba(255, 255, 255, 0.1);
+    font-size: 10px; color: #cbd5e1;
+  }
+
+  .insp-actions {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 5px;
+  }
+  .insp-act-btn {
     background: rgba(255, 255, 255, 0.1);
     color: #fff;
-    border: 1px solid rgba(251, 191, 36, 0.45);
-    border-radius: 999px;
-    padding: 4px 8px;
+    border: 1px solid rgba(251, 191, 36, 0.4);
+    border-radius: 8px;
+    padding: 6px 4px;
     font-family: inherit;
-    font-size: 10px;
+    font-size: 9.5px;
     font-weight: 800;
     cursor: pointer;
-    display: inline-flex;
+    display: flex;
     align-items: center;
+    justify-content: center;
     gap: 3px;
     transition: all 0.14s ease;
   }
-  .interact-btn:hover {
-    background: var(--gold-main);
-    color: var(--navy-main);
-    transform: translateY(-1px);
-  }
+  .insp-act-btn:hover { background: var(--gold-main); color: var(--navy-main); transform: translateY(-1px); }
 
   /* Toast Notification */
   .vo-toast {
     position: absolute;
-    top: 12px;
-    right: 12px;
+    bottom: 44px;
+    left: 12px;
     z-index: 50;
     background: rgba(3, 9, 84, 0.94);
     border: 1.5px solid var(--gold-main);
@@ -737,92 +599,43 @@
     box-shadow: 0 8px 22px rgba(0, 0, 0, 0.4);
     opacity: 0;
     pointer-events: none;
-    transform: translateY(-6px);
+    transform: translateY(6px);
     transition: all 0.22s ease;
   }
   .vo-toast.show { opacity: 1; transform: translateY(0); }
 
   .hud-3d-corner {
-    position: absolute;
-    bottom: 10px;
-    right: 10px;
-    z-index: 25;
-    display: flex;
-    gap: 6px;
-    align-items: center;
-    background: rgba(3, 9, 84, 0.85);
-    backdrop-filter: blur(8px);
-    border: 1px solid var(--border-gold);
-    border-radius: 999px;
-    padding: 4px 10px;
-    font-size: 9.5px;
-    font-weight: 700;
-    color: #fde68a;
+    position: absolute; bottom: 10px; right: 10px; z-index: 25;
+    display: flex; gap: 6px; align-items: center;
+    background: rgba(3, 9, 84, 0.85); backdrop-filter: blur(8px);
+    border: 1px solid var(--border-gold); border-radius: 999px;
+    padding: 4px 10px; font-size: 9.5px; font-weight: 700; color: #fde68a;
   }
   .hud-3d-btn {
-    background: var(--gold-main);
-    color: var(--navy-main);
-    border: none;
-    border-radius: 999px;
-    padding: 2px 8px;
-    font-family: inherit;
-    font-size: 9.5px;
-    font-weight: 900;
-    cursor: pointer;
+    background: var(--gold-main); color: var(--navy-main); border: none;
+    border-radius: 999px; padding: 2px 8px; font-family: inherit;
+    font-size: 9.5px; font-weight: 900; cursor: pointer;
   }
   .prov-3d-banner {
-    display: none;
-    position: absolute;
-    top: 12px;
-    left: 50%;
-    transform: translateX(-50%);
-    z-index: 25;
-    background: rgba(3, 9, 84, 0.92);
-    backdrop-filter: blur(8px);
-    color: var(--gold-bright);
-    border: 1.5px solid var(--gold-main);
-    border-radius: 999px;
-    padding: 5px 14px;
-    font-size: 10.5px;
-    font-weight: 900;
-    white-space: nowrap;
+    display: none; position: absolute; top: 12px; left: 50%; transform: translateX(-50%); z-index: 25;
+    background: rgba(3, 9, 84, 0.92); color: var(--gold-bright);
+    border: 1.5px solid var(--gold-main); border-radius: 999px;
+    padding: 5px 14px; font-size: 10.5px; font-weight: 900; white-space: nowrap;
   }
   .prov-3d-banner.active { display: block; }
   .dance-banner {
-    position: absolute;
-    top: 12px;
-    left: 50%;
-    transform: translateX(-50%);
-    z-index: 45;
-    display: none;
-    align-items: center;
-    gap: 8px;
-    background: rgba(15, 23, 42, 0.94);
-    border: 2px solid #f472b6;
-    border-radius: 999px;
-    padding: 5px 14px;
-    font-size: 11px;
-    font-weight: 900;
-    color: var(--gold-bright);
-    box-shadow: 0 0 20px rgba(244, 114, 182, 0.5);
+    position: absolute; top: 12px; left: 50%; transform: translateX(-50%); z-index: 45;
+    display: none; align-items: center; gap: 8px;
+    background: rgba(15, 23, 42, 0.94); border: 2px solid #f472b6;
+    border-radius: 999px; padding: 5px 14px; font-size: 11px; font-weight: 900; color: var(--gold-bright);
   }
   .dance-banner.active { display: inline-flex; }
-  .dance-stop-btn {
-    background: #ef4444;
-    color: #fff;
-    border: 1px solid #fff;
-    border-radius: 999px;
-    padding: 2px 9px;
-    font-size: 9.5px;
-    font-weight: 900;
-    cursor: pointer;
-  }
+  .dance-stop-btn { background: #ef4444; color: #fff; border: 1px solid #fff; border-radius: 999px; padding: 2px 9px; font-size: 9.5px; font-weight: 900; cursor: pointer; }
 
   /* Footer Control Bar */
   .vo-footer {
     margin-top: 10px;
     background: rgba(7, 17, 110, 0.85);
-    backdrop-filter: blur(8px);
     border: 1px solid var(--border-gold);
     border-radius: 10px;
     padding: 9px 12px;
@@ -833,249 +646,98 @@
     gap: 10px;
     font-size: 11px;
   }
-  .selected-user-wrap {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px;
-  }
+  .selected-user-wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
   .selected-face-thumb {
-    width: 32px;
-    height: 32px;
-    border-radius: 50%;
-    object-fit: cover;
-    object-position: center top;
-    border: 2px solid var(--gold-main);
-    background: var(--navy-main);
-    display: none;
+    width: 32px; height: 32px; border-radius: 50%; object-fit: cover; object-position: center top;
+    border: 2px solid var(--gold-main); background: var(--navy-main); display: none;
   }
   .selected-face-thumb.visible { display: block; }
-  .controls-group {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    align-items: center;
-  }
+  .controls-group { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
   .controls-group.view-only-locked button,
-  .controls-group.view-only-locked input {
-    opacity: 0.42;
-    pointer-events: none;
-    cursor: not-allowed;
-  }
+  .controls-group.view-only-locked input { opacity: 0.42; pointer-events: none; cursor: not-allowed; }
   .note-input {
-    background: var(--navy-main);
-    color: #fff;
-    border: 1.5px solid var(--border-gold);
-    border-radius: 7px;
-    padding: 6px 9px;
-    font-family: inherit;
-    font-size: 11px;
-    min-width: 185px;
-    outline: none;
+    background: var(--navy-main); color: #fff; border: 1.5px solid var(--border-gold);
+    border-radius: 7px; padding: 6px 9px; font-family: inherit; font-size: 11px; min-width: 185px; outline: none;
   }
-  .note-input:focus { border-color: var(--gold-bright); }
   .task-set-btn {
-    background: linear-gradient(135deg, #fbbf24, #f59e0b);
-    color: var(--navy-main);
-    border: none;
-    border-radius: 7px;
-    padding: 6px 10px;
-    font-family: inherit;
-    font-size: 11px;
-    font-weight: 900;
-    cursor: pointer;
+    background: linear-gradient(135deg, #fbbf24, #f59e0b); color: var(--navy-main);
+    border: none; border-radius: 7px; padding: 6px 10px; font-family: inherit; font-size: 11px; font-weight: 900; cursor: pointer;
   }
   .pin-lock-status, .timing-pill {
-    font-size: 10px;
-    font-weight: 800;
-    padding: 3px 8px;
-    border-radius: 999px;
-    border: 1px solid var(--border-gold);
-    background: var(--navy-main);
-    color: var(--gold-bright);
+    font-size: 10px; font-weight: 800; padding: 3px 8px; border-radius: 999px;
+    border: 1px solid var(--border-gold); background: var(--navy-main); color: var(--gold-bright);
   }
   .checkin-btn {
-    background: linear-gradient(135deg, #16a34a, #15803d);
-    color: #fff;
-    border: 1.5px solid #bbf7d0;
-    border-radius: 7px;
-    padding: 6px 11px;
-    font-family: inherit;
-    font-size: 11px;
-    font-weight: 900;
-    cursor: pointer;
+    background: linear-gradient(135deg, #16a34a, #15803d); color: #fff;
+    border: 1.5px solid #bbf7d0; border-radius: 7px; padding: 6px 11px; font-family: inherit; font-size: 11px; font-weight: 900; cursor: pointer;
   }
   .checkout-btn {
-    background: linear-gradient(135deg, #dc2626, #b91c1c);
-    color: #fff;
-    border: 1.5px solid #fecaca;
-    border-radius: 7px;
-    padding: 6px 11px;
-    font-family: inherit;
-    font-size: 11px;
-    font-weight: 900;
-    cursor: pointer;
+    background: linear-gradient(135deg, #dc2626, #b91c1c); color: #fff;
+    border: 1.5px solid #fecaca; border-radius: 7px; padding: 6px 11px; font-family: inherit; font-size: 11px; font-weight: 900; cursor: pointer;
   }
   .status-btns { display: flex; flex-wrap: wrap; gap: 4px; }
   .status-btns button {
-    font-family: inherit;
-    font-size: 10.5px;
-    font-weight: 800;
-    padding: 5px 8px;
-    border-radius: 6px;
-    border: 1.5px solid #0f172a;
-    cursor: pointer;
-    color: #0f172a;
-    transition: transform 0.12s ease;
+    font-family: inherit; font-size: 10.5px; font-weight: 800; padding: 5px 8px;
+    border-radius: 6px; border: 1.5px solid #0f172a; cursor: pointer; color: #0f172a;
   }
-  .status-btns button:hover { transform: translateY(-1px); filter: brightness(1.06); }
 
-  /* Modals */
-  .pin-modal-backdrop, .log-modal-backdrop {
-    position: fixed;
-    inset: 0;
-    background: rgba(2, 6, 23, 0.82);
-    backdrop-filter: blur(6px);
-    z-index: 1000;
-    display: none;
-    align-items: center;
-    justify-content: center;
-    padding: 14px;
+  /* Modals (PIN, Logs, Field Board) */
+  .pin-modal-backdrop, .log-modal-backdrop, .field-modal-backdrop {
+    position: fixed; inset: 0; background: rgba(2, 6, 23, 0.82); backdrop-filter: blur(6px);
+    z-index: 1000; display: none; align-items: center; justify-content: center; padding: 14px;
   }
-  .pin-modal-backdrop.open, .log-modal-backdrop.open { display: flex; }
+  .pin-modal-backdrop.open, .log-modal-backdrop.open, .field-modal-backdrop.open { display: flex; }
   .pin-modal-card {
-    width: 100%;
-    max-width: 540px;
-    background: linear-gradient(160deg, #050d6b, #030954);
-    border: 2px solid var(--gold-main);
-    border-radius: 16px;
-    padding: 20px;
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    text-align: center;
-    box-shadow: 0 24px 50px rgba(0, 0, 0, 0.65);
+    width: 100%; max-width: 540px; background: linear-gradient(160deg, #050d6b, #030954);
+    border: 2px solid var(--gold-main); border-radius: 16px; padding: 20px;
+    display: flex; flex-direction: column; gap: 12px; text-align: center;
   }
   .pin-modal-title { font-size: 17px; font-weight: 900; color: var(--gold-main); }
   .pin-modal-sub { font-size: 12.5px; color: #e2e8f0; line-height: 1.4; }
-  .honor-rule-box {
-    background: rgba(251, 191, 36, 0.14);
-    border: 1px solid var(--gold-main);
-    border-radius: 9px;
-    padding: 9px 12px;
-    font-size: 11.5px;
-    font-weight: 700;
-    color: #fde68a;
-    line-height: 1.4;
-  }
-  .field-details-box {
-    display: none;
-    flex-direction: column;
-    gap: 9px;
-    text-align: left;
-    background: rgba(7, 17, 110, 0.85);
-    border: 1px solid var(--border-gold);
-    border-radius: 10px;
-    padding: 12px;
-  }
+  .honor-rule-box { background: rgba(251, 191, 36, 0.14); border: 1px solid var(--gold-main); border-radius: 9px; padding: 9px 12px; font-size: 11.5px; font-weight: 700; color: #fde68a; }
+  .field-details-box { display: none; flex-direction: column; gap: 9px; text-align: left; background: rgba(7, 17, 110, 0.85); border: 1px solid var(--border-gold); border-radius: 10px; padding: 12px; }
   .field-details-box.visible { display: flex; }
   .field-lbl { font-size: 11.5px; font-weight: 800; color: var(--gold-bright); margin-bottom: 4px; }
-  .pin-modal-input {
-    width: 100%;
-    background: var(--navy-main);
-    color: var(--gold-bright);
-    border: 1.5px solid var(--gold-main);
-    border-radius: 8px;
-    padding: 9px 12px;
-    font-family: inherit;
-    font-size: 13px;
-    font-weight: 800;
-    text-align: center;
-    outline: none;
-  }
+  .pin-modal-input { width: 100%; background: var(--navy-main); color: var(--gold-bright); border: 1.5px solid var(--gold-main); border-radius: 8px; padding: 9px 12px; font-family: inherit; font-size: 13px; font-weight: 800; text-align: center; outline: none; }
   .pin-modal-input.left-txt { text-align: left; color: #fff; font-weight: 600; font-size: 12.5px; }
   .pin-modal-err { font-size: 11.5px; font-weight: 800; color: #fca5a5; min-height: 15px; }
   .pin-modal-actions { display: flex; gap: 10px; justify-content: center; }
-  .pin-confirm-btn {
-    background: linear-gradient(135deg, #16a34a, #15803d);
-    color: #fff;
-    border: 1.5px solid #bbf7d0;
-    border-radius: 8px;
-    padding: 8px 18px;
-    font-family: inherit;
-    font-size: 12.5px;
-    font-weight: 900;
-    cursor: pointer;
-  }
-  .pin-cancel-btn {
-    background: #334155;
-    color: #fff;
-    border: 1px solid #94a3b8;
-    border-radius: 8px;
-    padding: 8px 16px;
-    font-family: inherit;
-    font-size: 12.5px;
-    font-weight: 800;
-    cursor: pointer;
-  }
+  .pin-confirm-btn { background: linear-gradient(135deg, #16a34a, #15803d); color: #fff; border: 1.5px solid #bbf7d0; border-radius: 8px; padding: 8px 18px; font-family: inherit; font-size: 12.5px; font-weight: 900; cursor: pointer; }
+  .pin-cancel-btn { background: #334155; color: #fff; border: 1px solid #94a3b8; border-radius: 8px; padding: 8px 16px; font-family: inherit; font-size: 12.5px; font-weight: 800; cursor: pointer; }
 
   .log-modal-card {
-    width: 100%;
-    max-width: 980px;
-    max-height: 84vh;
+    width: 100%; max-width: 980px; max-height: 84vh;
     background: linear-gradient(160deg, #050d6b, #030954);
-    border: 2px solid var(--gold-main);
-    border-radius: 14px;
-    padding: 16px;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
+    border: 2px solid var(--gold-main); border-radius: 14px; padding: 16px;
+    display: flex; flex-direction: column; gap: 10px;
   }
-  .log-modal-head {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    align-items: center;
-    gap: 8px;
-    border-bottom: 1px solid rgba(251, 191, 36, 0.3);
-    padding-bottom: 8px;
-  }
+  .log-modal-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; border-bottom: 1px solid rgba(251, 191, 36, 0.3); padding-bottom: 8px; }
   .log-modal-head h3 { font-size: 14.5px; font-weight: 900; color: var(--gold-main); }
-  .log-table-wrap {
-    overflow: auto;
-    flex: 1;
-    border: 1px solid rgba(251, 191, 36, 0.28);
-    border-radius: 8px;
-  }
+  .log-table-wrap { overflow: auto; flex: 1; border: 1px solid rgba(251, 191, 36, 0.28); border-radius: 8px; }
   table.log-tbl { width: 100%; border-collapse: collapse; font-size: 11px; }
-  table.log-tbl th, table.log-tbl td {
-    padding: 7px 9px;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-    text-align: left;
-  }
-  table.log-tbl th {
-    background: var(--navy-mid);
-    color: var(--gold-bright);
-    font-weight: 900;
-    position: sticky;
-    top: 0;
-  }
+  table.log-tbl th, table.log-tbl td { padding: 7px 9px; border-bottom: 1px solid rgba(255, 255, 255, 0.08); text-align: left; }
+  table.log-tbl th { background: var(--navy-mid); color: var(--gold-bright); font-weight: 900; position: sticky; top: 0; }
   table.log-tbl tr:hover td { background: rgba(251, 191, 36, 0.07); }
+
+  .locate-btn {
+    background: var(--gold-main); color: var(--navy-main); border: none; border-radius: 6px;
+    padding: 3px 8px; font-family: inherit; font-size: 10px; font-weight: 900; cursor: pointer;
+  }
 
   /* Mobile Responsive */
   .mobile-bottom-nav { display: none; }
   @media (max-width: 780px) {
     html, body { background: var(--navy-main); min-height: 100dvh; padding: 0 0 60px 0; margin: 0; width: 100%; overflow-x: hidden; }
     .vo-shell { width: 100%; max-width: 100%; border-radius: 0; border: none; padding: 8px 0 0 0; box-shadow: none; }
-    .vo-header, .vo-top-bar { padding: 0 8px; }
+    .vo-header, .vo-top-bar, .ticker-bar { margin-left: 8px; margin-right: 8px; }
     .summary-strip { grid-template-columns: repeat(4, minmax(0, 1fr)); width: 100%; }
     .vo-main-grid { grid-template-columns: minmax(0, 1fr); width: 100%; gap: 0; }
-    .chat-panel { height: calc(100dvh - 215px); min-height: 360px; border-radius: 0; border-left: none; border-right: none; }
-    .stage-wrap { width: 100%; height: calc(100dvh - 215px); min-height: 360px; border-radius: 0; border-left: none; border-right: none; }
-    body.tab-checkin .stage-wrap { height: calc(100dvh - 385px); min-height: 240px; }
+    .chat-panel { height: calc(100dvh - 245px); min-height: 350px; border-radius: 0; border-left: none; border-right: none; }
+    .stage-wrap { width: 100%; height: calc(100dvh - 245px); min-height: 350px; border-radius: 0; border-left: none; border-right: none; }
+    body.tab-checkin .stage-wrap { height: calc(100dvh - 410px); min-height: 220px; }
     .vo-footer { margin-top: 0; padding: 9px 10px; border-radius: 0; border-left: none; border-right: none; }
     .note-input { min-width: 100%; }
-    .interact-dock { bottom: 44px; left: 8px; right: 8px; border-radius: 12px; justify-content: center; }
+    .inspector-card { top: auto; bottom: 42px; right: 8px; left: 8px; width: auto; }
     .hud-3d-corner { bottom: 6px; right: 6px; font-size: 8.5px; }
     body.mobile-tab-mode .stage-wrap-slot,
     body.mobile-tab-mode .chat-panel-slot,
@@ -1085,30 +747,15 @@
     body.mobile-tab-mode.tab-checkin .stage-wrap-slot { display: block; }
     body.mobile-tab-mode.tab-checkin .vo-footer { display: flex; }
     .mobile-bottom-nav {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      position: fixed;
-      left: 0; right: 0; bottom: 0;
-      background: var(--navy-main);
-      border-top: 2px solid var(--gold-main);
-      padding: 5px 5px calc(5px + env(safe-area-inset-bottom));
-      z-index: 950;
-      gap: 4px;
+      display: grid; grid-template-columns: repeat(4, 1fr);
+      position: fixed; left: 0; right: 0; bottom: 0;
+      background: var(--navy-main); border-top: 2px solid var(--gold-main);
+      padding: 5px 5px calc(5px + env(safe-area-inset-bottom)); z-index: 950; gap: 4px;
     }
     .mob-nav-btn {
-      background: var(--navy-mid);
-      color: #e2e8f0;
-      border: 1px solid rgba(251, 191, 36, 0.4);
-      border-radius: 8px;
-      padding: 5px 4px;
-      font-family: inherit;
-      font-size: 9.5px;
-      font-weight: 800;
-      cursor: pointer;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 2px;
+      background: var(--navy-mid); color: #e2e8f0; border: 1px solid rgba(251, 191, 36, 0.4);
+      border-radius: 8px; padding: 5px 4px; font-family: inherit; font-size: 9.5px; font-weight: 800;
+      cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 2px;
     }
     .mob-nav-btn.active { background: var(--gold-main); color: var(--navy-main); border-color: #fff; }
   }
@@ -1130,9 +777,17 @@
     </div>
   </div>
 
+  <!-- Live Attendance & Whereabouts Ticker -->
+  <div class="ticker-bar">
+    <span class="ticker-badge">LIVE MONITOR</span>
+    <div class="ticker-track">
+      <div class="ticker-content" id="tickerContent">Loading live office updates...</div>
+    </div>
+  </div>
+
   <div class="vo-top-bar">
     <div class="vo-tools">
-      <button type="button" onclick="fetchFromSheet(true)">🔄 Sync Sheet</button>
+      <button type="button" onclick="fetchFromSheet(true)">🔄 Sync</button>
       <select id="provFilter" onchange="renderFloor()">
         <option value="Regional">Regional Office</option>
         <option value="PDI">Province of Dinagat Islands (PDI)</option>
@@ -1151,11 +806,20 @@
         <option value="absent">Absent</option>
         <option value="offline">Offline</option>
       </select>
+
+      <!-- Quick Staff Search & Jump-to-Desk -->
+      <div class="staff-search-wrap">
+        <span class="staff-search-icon">🔍</span>
+        <input type="text" id="staffSearchInput" class="staff-search-input" placeholder="Find staff..." oninput="onStaffSearchInput()" onfocus="onStaffSearchInput()" autocomplete="off">
+        <div class="staff-search-results" id="staffSearchResults"></div>
+      </div>
+
       <label><input type="checkbox" id="hideOutChk" onchange="renderFloor()"> Hide Out</label>
+      <button type="button" class="field-btn" onclick="openFieldBoardModal()">📍 Field Board</button>
       <button type="button" class="snow-btn" id="snowToggleBtn" onclick="toggleSnowEffect()">❄️ Snow</button>
       <button type="button" class="dance-btn" onclick="startDanceBreak(30)">🪩 3PM Dance</button>
       <button type="button" class="log-btn" onclick="openTodayLogModal()">📋 Log</button>
-      <button type="button" class="cam-btn" onclick="reset3DCamera()">🎥 Reset Cam</button>
+      <button type="button" class="cam-btn" onclick="reset3DCamera()">🎥 Reset</button>
     </div>
 
     <div class="summary-strip">
@@ -1223,19 +887,52 @@
         <div class="labels-3d-overlay" id="labels3dOverlay"></div>
         <div class="emote-layer" id="emoteLayer"></div>
 
-        <!-- Floating User Interaction Dock -->
-        <div class="interact-dock" id="interactDock">
-          <img class="interact-avatar" id="interactAvatar" src="" alt="">
-          <span class="interact-name" id="interactName">Member</span>
-          <button type="button" class="interact-btn" onclick="interactWithSelected('wave')" title="Wave Hello">👋 Wave</button>
-          <button type="button" class="interact-btn" onclick="interactWithSelected('kudos')" title="Send Kudos / Clap">👏 Kudos</button>
-          <button type="button" class="interact-btn" onclick="interactWithSelected('coffee')" title="Send Coffee">☕ Coffee</button>
-          <button type="button" class="interact-btn" onclick="focusOnSelected3D()" title="Zoom to Desk">🎯 Focus</button>
-          <button type="button" class="interact-btn" onclick="pingSelectedInChat()" title="Mention in Chat">💬 @Ping</button>
+        <!-- CLICK-TO-VIEW EMPLOYEE INSPECTOR CARD -->
+        <div class="inspector-card" id="inspectorCard">
+          <div class="insp-head">
+            <img class="insp-avatar" id="inspAvatar" src="" alt="">
+            <div class="insp-title-col">
+              <div class="insp-name" id="inspName">Member Name</div>
+              <div class="insp-sub">
+                <span class="insp-status-pill" id="inspStatusPill">OFFLINE</span>
+                <span id="inspProv">Regional</span>
+              </div>
+            </div>
+            <button type="button" class="insp-close" onclick="closeInspectorCard()" title="Close">✕</button>
+          </div>
+
+          <div class="insp-details">
+            <div>
+              <div class="insp-row-lbl">Current Task / Activity</div>
+              <div class="insp-row-val" id="inspTask">No active task recorded.</div>
+            </div>
+            <div id="inspLocWrap" style="display:none;">
+              <div class="insp-row-lbl">📍 Location / Venue</div>
+              <div class="insp-row-val" id="inspLoc">-</div>
+            </div>
+            <div id="inspProjWrap" style="display:none;">
+              <div class="insp-row-lbl">📁 Project ID(s)</div>
+              <div class="insp-row-val" id="inspProj">-</div>
+            </div>
+            <div class="insp-time-grid">
+              <div><strong>In:</strong> <span id="inspIn">--</span></div>
+              <div><strong>Out:</strong> <span id="inspOut">--</span></div>
+              <div style="grid-column: span 2;"><strong>Timing:</strong> <span id="inspTiming">--</span></div>
+            </div>
+          </div>
+
+          <div class="insp-actions">
+            <button type="button" class="insp-act-btn" onclick="interactWithSelected('wave')">👋 Wave</button>
+            <button type="button" class="insp-act-btn" onclick="interactWithSelected('kudos')">👏 Kudos</button>
+            <button type="button" class="insp-act-btn" onclick="interactWithSelected('coffee')">☕ Coffee</button>
+            <button type="button" class="insp-act-btn" onclick="interactWithSelected('update')">📄 Update?</button>
+            <button type="button" class="insp-act-btn" onclick="focusOnSelected3D()">🎯 Focus</button>
+            <button type="button" class="insp-act-btn" onclick="pingSelectedInChat()">💬 @Ping</button>
+          </div>
         </div>
 
         <div class="hud-3d-corner">
-          <span>🤏 Pinch Zoom • Drag Rotate • Tap Staff</span>
+          <span>👆 Tap Staff to View Task • Drag Rotate • Pinch Zoom</span>
           <button type="button" class="hud-3d-btn" onclick="reset3DCamera()">Reset</button>
         </div>
       </div>
@@ -1245,7 +942,7 @@
   <div class="vo-footer">
     <div class="selected-user-wrap">
       <img id="selectedFaceThumb" class="selected-face-thumb" src="" alt="">
-      <div id="selectedInfo">Click a member on the 3D office to select</div>
+      <div id="selectedInfo">Click a member on the 3D office to inspect or update</div>
       <span class="pin-lock-status" id="actionPinStatus">👆 Click User First</span>
       <span class="timing-pill" id="timingBadge">--</span>
       <span style="font-size:10px; color:#cbd5e1;" id="checkTimesInfo">In: -- | Out: --</span>
@@ -1275,6 +972,26 @@
   <button type="button" class="mob-nav-btn" id="mobBtnLogs" onclick="openTodayLogModal()">📋<span>Logs</span></button>
 </nav>
 
+<!-- ON-FIELD / WHEREABOUTS BOARD MODAL -->
+<div class="field-modal-backdrop" id="fieldModalBackdrop" onclick="if(event.target===this) closeFieldBoardModal()">
+  <div class="log-modal-card">
+    <div class="log-modal-head">
+      <h3>📍 ON-FIELD &amp; WHEREABOUTS MONITOR</h3>
+      <div style="display:flex; gap:6px; align-items:center;">
+        <button type="button" class="chat-lock-top-btn" onclick="renderFieldBoardTable()">🔄 Refresh</button>
+        <button type="button" class="chat-lock-top-btn" onclick="closeFieldBoardModal()">✕ Close</button>
+      </div>
+    </div>
+    <div class="log-table-wrap">
+      <table class="log-tbl">
+        <thead><tr><th>Personnel</th><th>Office</th><th>Status</th><th>Activity / Task</th><th>Project ID(s)</th><th>Location / Venue</th><th>Action</th></tr></thead>
+        <tbody id="fieldBoardBody"><tr><td colspan="7">No personnel currently on-field or out.</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- PIN & TASK MODAL -->
 <div class="pin-modal-backdrop" id="pinModalBackdrop" onclick="if(event.target===this) closePinModal()">
   <div class="pin-modal-card">
     <div class="pin-modal-title" id="pinModalTitle">ENTER PIN</div>
@@ -1288,11 +1005,11 @@
       </div>
       <div>
         <div class="field-lbl">Project ID(s) <span style="color:#cbd5e1; font-weight:400;">(optional • on-field only • comma-separated if multiple)</span>:</div>
-        <input type="text" id="projectIdModalInput" class="pin-modal-input left-txt" placeholder="e.g. FA-OI-22-16-67-14-000-1, FA-OI-22-16-67-14-000-2" maxlength="180">
+        <input type="text" id="projectIdModalInput" class="pin-modal-input left-txt" placeholder="e.g. FA-OI-22-16-67-14-000-1" maxlength="180">
       </div>
       <div>
         <div class="field-lbl">Location(s) / Venue / Brgy / Mun. <span style="color:#cbd5e1; font-weight:400;">(optional • comma-separated if multiple)</span>:</div>
-        <input type="text" id="locationModalInput" class="pin-modal-input left-txt" placeholder="e.g. Butuan City / Brgy. Roxas, Brgy. San Isidro" maxlength="180">
+        <input type="text" id="locationModalInput" class="pin-modal-input left-txt" placeholder="e.g. Butuan City / Brgy. Roxas" maxlength="180">
       </div>
     </div>
 
@@ -1305,6 +1022,7 @@
   </div>
 </div>
 
+<!-- LOGS MODAL -->
 <div class="log-modal-backdrop" id="logModalBackdrop" onclick="if(event.target===this) closeTodayLogModal()">
   <div class="log-modal-card">
     <div class="log-modal-head">
@@ -1334,24 +1052,11 @@
     document.body.classList.add("standalone-full");
   }
 
-  /* =========================================================================
-     PORTAL MIGRATION CONFIG (Update these when moving to your own GitHub!)
-     ========================================================================= */
   const PORTAL_CONFIG = {
-    // Replace with your new GitHub Pages URL once deployed:
-    GITHUB_PAGES_URL: "https://pdmuweb.github.io/pdmu-virtual-office/",
-    // Google Apps Script Web App URL (keeps all existing Sheets logs, chat & PINs working):
+    GITHUB_PAGES_URL: "https://www.pdmu13.com/virtual-office",
     APPS_SCRIPT_URL: "https://script.google.com/macros/s/AKfycbw7-3e7fOJ_cNRqbFQNBmZ2K-XnU15C-MDLiYRVOrYwMJtTeF_Y-ZA04QnXmVzSkR-f/exec",
     CONVO_PASSKEY: "PDMU2026",
-    // Tip: Place wall1.jpg, wall2.JPG, wall3.jpeg, wall4.png in the same repo folder
-    // and use relative paths ("./wall1.jpg") so they work automatically on your new GitHub account!
-    WALL_PHOTO_URLS: [
-      "./wall1.jpg",
-      "./wall2.JPG",
-      "./wall3.jpeg",
-      "./wall4.png"
-    ],
-    // Fallback URLs if local relative wall images aren't uploaded yet:
+    WALL_PHOTO_URLS: ["./wall1.jpg", "./wall2.JPG", "./wall3.jpeg", "./wall4.png"],
     WALL_PHOTO_FALLBACKS: [
       "https://pdmuweb.github.io/pdmu-virtual-office/wall1.jpg",
       "https://pdmuweb.github.io/pdmu-virtual-office/wall2.JPG",
@@ -1367,6 +1072,20 @@
   const COFFEE_INTERVAL_MS = 180000;
   const PROVINCE_CODES = ["PDI", "SDN", "ADN", "ADS", "SDS"];
 
+  const STATUS_COLORS_HEX = {
+    online: 0x22c55e,
+    activity: 0xf97316,
+    passlip: 0xeab308,
+    ptl: 0x14b8a6,
+    leave: 0x3b82f6,
+    absent: 0x64748b,
+    offline: 0x334155
+  };
+  const STATUS_BG_CSS = {
+    online: "#4ade80", activity: "#fb923c", passlip: "#facc15",
+    ptl: "#2dd4bf", leave: "#60a5fa", absent: "#cbd5e1", offline: "#e879f9"
+  };
+
   const DEFAULT_AVATAR = "data:image/svg+xml;utf8," + encodeURIComponent(
     '<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48">' +
     '<rect width="48" height="48" rx="24" fill="#030954"/>' +
@@ -1374,8 +1093,6 @@
     '<path d="M10 42c0-7.5 6-12.5 14-12.5S38 34.5 38 42" fill="#2563eb"/></svg>'
   );
 
-  /* Staff Portrait URLs (Used on 3D Floating Face Badges, 3D Portrait Medallions, Footer & Chat)
-     You can also add Provincial staff portrait URLs here from pdmu13.com/about-us or Google Drive! */
   const MEMBER_AVATARS = {
     "Jojo (Chief)": "https://drive.google.com/thumbnail?id=1inSLucU7wifxYKpCtQjj66M_Ey6Hfv9j&sz=w160",
     "Jesreel (Asst. Chief)": "https://drive.google.com/thumbnail?id=1p-v3_T9aIm8bGpPBnHKzbfzDQuNM8rdY&sz=w160",
@@ -1444,7 +1161,6 @@
   let scene3D, camera3D, renderer3D, staff3DObjects = [], regionalWallFramesGroup = null, discoLights3D = [], fairyBulbs3D = [], snowPoints3D = null, snowVelocities = [];
   let selectionRing3D = null, coffeeMachineHitBox = null;
 
-  // Smooth camera state (current + target for fluid gliding)
   const defaultRadius = () => (window.innerWidth <= 780 ? 38.0 : 32.0);
   let camSpherical = { theta: 0.44, phi: 0.94, radius: defaultRadius() };
   let camDesiredSpherical = { theta: 0.44, phi: 0.94, radius: defaultRadius() };
@@ -1455,8 +1171,7 @@
   const COFFEE_3D_SPOT = { x: -7.2, z: 8.6 }, CARPET_3D_CENTER = { x: 10.6, z: 7.8 }, tempWorldVec3 = new THREE.Vector3();
 
   window.addEventListener("beforeinstallprompt", (e) => {
-    e.preventDefault();
-    deferredInstallPrompt = e;
+    e.preventDefault(); deferredInstallPrompt = e;
     document.getElementById("installPwaBtn").classList.add("visible");
   });
 
@@ -1465,23 +1180,16 @@
       deferredInstallPrompt.prompt();
       const ch = await deferredInstallPrompt.userChoice;
       deferredInstallPrompt = null;
-      if (ch && ch.outcome === "accepted") {
-        document.getElementById("installPwaBtn").classList.remove("visible");
-        return;
-      }
+      if (ch && ch.outcome === "accepted") { document.getElementById("installPwaBtn").classList.remove("visible"); return; }
     }
-    if (/iPad|iPhone|iPod/.test(navigator.userAgent)) {
-      alert("Sa iPhone/iPad (Safari):\n1. I-tap ang Share icon.\n2. Pilia ang 'Add to Home Screen'.");
-      return;
-    }
+    if (/iPad|iPhone|iPod/.test(navigator.userAgent)) { alert("Sa iPhone/iPad (Safari):\n1. I-tap ang Share icon.\n2. Pilia ang 'Add to Home Screen'."); return; }
     window.open(PORTAL_CONFIG.GITHUB_PAGES_URL, "_blank", "noopener,noreferrer");
   }
 
   function showToast(msg) {
     const t = document.getElementById("voToast");
     if (!t) return;
-    t.textContent = msg;
-    t.classList.add("show");
+    t.textContent = msg; t.classList.add("show");
     clearTimeout(toastTimeout);
     toastTimeout = setTimeout(() => t.classList.remove("show"), 2600);
   }
@@ -1544,25 +1252,11 @@
   }
 
   function statusLabel(st) {
-    return { online:"online", activity:"activity / gawas", passlip:"passlip", ptl:"ptl", leave:"on leave", absent:"absent" }[st] || "offline (uli na)";
-  }
-
-  function formatBubbleText(p) {
-    if (p.status === "offline") return statusLabel("offline");
-    if (p.status !== "online" && p.status !== "activity") return statusLabel(p.status);
-    const base = (p.note && !/^(checked-in|in office|online|activity sa gawas)$/i.test(p.note.trim())) ? p.note.trim() : statusLabel(p.status);
-    const extras = [];
-    if (p.status === "activity" && p.projectId) extras.push("Proj: " + p.projectId);
-    if (p.location) extras.push("Loc: " + p.location);
-    return extras.length ? (base + " • " + extras.join(" | ")) : base;
+    return { online:"In Office", activity:"On-Field / Activity", passlip:"Passlip", ptl:"PTL", leave:"On Leave", absent:"Absent" }[st] || "Offline";
   }
 
   function getCoffeeChatterLine(p) {
-    const cleanTask = String((p && p.note) || "").trim().replace(/^i['’]?m\s+/i,"").replace(/\s+right now!?$/i,"").trim();
-    if (cleanTask && !/^(checked-in|in office|online|uli na)$/i.test(cleanTask)) {
-      return ["☕ sip sa kape while " + cleanTask + "!", "☕ nag-kape kadiyot—balik dayon sa '" + cleanTask + "'", "☕ lami ang kape! Padayon ta sa " + cleanTask][coffeeChatterIndex % 3];
-    }
-    return ["☕ nag-kape kadiyot para fresh sa trabaho!", "☕ sip sa kape—daghan pa og i-update sa PDMU!", "☕ lami kaayo ang kape karon!"][coffeeChatterIndex % 3];
+    return ["☕ Nag-kape kadiyot!", "☕ Coffee break sa PDMU!", "☕ Lami ang kape karon!"][coffeeChatterIndex % 3];
   }
 
   function getTimingBadgeText(p) {
@@ -1589,12 +1283,117 @@
     }
   }
 
+  /* =========================================================================
+     LIVE ATTENDANCE TICKER
+     ========================================================================= */
+  function updateLiveTicker() {
+    const items = [];
+    PEOPLE.forEach(p => {
+      if (p.status === "online") {
+        items.push(`🟢 ${p.name} (In Office${p.checkInAt ? " • " + formatTimeOnly(p.checkInAt) : ""})`);
+      } else if (p.status === "activity") {
+        items.push(`🟠 ${p.name} (On-Field${p.location ? " @ " + p.location : ""})`);
+      } else if (p.status === "passlip") {
+        items.push(`🟡 ${p.name} (Passlip)`);
+      } else if (p.status === "leave") {
+        items.push(`🔵 ${p.name} (On Leave)`);
+      }
+    });
+    const el = document.getElementById("tickerContent");
+    if (!el) return;
+    el.textContent = items.length
+      ? items.join("   •   ")
+      : "🌙 All personnel are currently offline. Click any staff avatar to view details or check in.";
+  }
+
+  /* =========================================================================
+     QUICK STAFF SEARCH & JUMP-TO-DESK
+     ========================================================================= */
+  function onStaffSearchInput() {
+    const q = String(document.getElementById("staffSearchInput").value || "").trim().toLowerCase();
+    const box = document.getElementById("staffSearchResults");
+    if (!q) { box.classList.remove("open"); return; }
+    const matches = PEOPLE.map((p, idx) => ({ p, idx })).filter(x =>
+      x.p.name.toLowerCase().includes(q) ||
+      (x.p.province || "Regional").toLowerCase().includes(q) ||
+      (x.p.location || "").toLowerCase().includes(q)
+    ).slice(0, 8);
+
+    if (!matches.length) {
+      box.innerHTML = `<div style="padding:10px; font-size:10.5px; color:#cbd5e1; text-align:center;">No matching staff found.</div>`;
+    } else {
+      box.innerHTML = matches.map(({ p, idx }) => `
+        <div class="search-item" onclick="jumpToStaff(${idx})">
+          <img src="${esc(getAvatarForSender(p.name))}" onerror="this.onerror=null;this.src='${DEFAULT_AVATAR}';">
+          <div class="search-item-meta">
+            <span class="search-item-name">${esc(p.name)}</span>
+            <span class="search-item-sub">${esc(p.province || "Regional")} • ${esc(statusLabel(p.status))}</span>
+          </div>
+        </div>`).join("");
+    }
+    box.classList.add("open");
+  }
+
+  document.addEventListener("click", (e) => {
+    if (!e.target.closest(".staff-search-wrap")) {
+      const box = document.getElementById("staffSearchResults");
+      if (box) box.classList.remove("open");
+    }
+  });
+
+  function jumpToStaff(idx) {
+    const p = PEOPLE[idx];
+    if (!p) return;
+    document.getElementById("staffSearchResults").classList.remove("open");
+    document.getElementById("staffSearchInput").value = "";
+    const provSel = document.getElementById("provFilter");
+    if (provSel.value !== (p.province || "Regional")) {
+      provSel.value = p.province || "Regional";
+    }
+    document.getElementById("statusFilter").value = "ALL";
+    document.getElementById("hideOutChk").checked = false;
+    selectPerson(idx);
+    focusOnSelected3D();
+  }
+
+  /* =========================================================================
+     ON-FIELD / WHEREABOUTS BOARD MODAL
+     ========================================================================= */
+  function openFieldBoardModal() {
+    renderFieldBoardTable();
+    document.getElementById("fieldModalBackdrop").classList.add("open");
+  }
+  function closeFieldBoardModal() {
+    document.getElementById("fieldModalBackdrop").classList.remove("open");
+  }
+  function renderFieldBoardTable() {
+    const body = document.getElementById("fieldBoardBody");
+    const outList = PEOPLE.map((p, idx) => ({ p, idx })).filter(({ p }) =>
+      ["activity", "passlip", "ptl", "leave"].includes(p.status)
+    );
+    if (!outList.length) {
+      body.innerHTML = `<tr><td colspan="7" style="text-align:center; color:#cbd5e1; padding:16px;">No personnel currently on-field, passlip, PTL, or on leave.</td></tr>`;
+      return;
+    }
+    body.innerHTML = outList.map(({ p, idx }) => `
+      <tr>
+        <td><strong>${esc(p.name)}</strong></td>
+        <td>${esc(p.province || "Regional")}</td>
+        <td><span style="background:${STATUS_BG_CSS[p.status] || "#cbd5e1"}; color:#0f172a; padding:2px 6px; border-radius:99px; font-weight:800; font-size:9.5px;">${esc(statusLabel(p.status))}</span></td>
+        <td>${esc(p.note || "-")}</td>
+        <td>${esc(p.status === "activity" ? (p.projectId || "-") : "N/A")}</td>
+        <td>${esc(p.location || "-")}</td>
+        <td><button type="button" class="locate-btn" onclick="closeFieldBoardModal(); jumpToStaff(${idx});">🎯 Locate</button></td>
+      </tr>`).join("");
+  }
+
+  /* =========================================================================
+     PIN & STATUS ACTIONS
+     ========================================================================= */
   function updateActionPinStatus() {
     const badge = document.getElementById("actionPinStatus");
     if (selectedIndex < 0 || !PEOPLE[selectedIndex]) {
-      badge.textContent = "👆 Click User First";
-      badge.style.color = "#fde68a";
-      return;
+      badge.textContent = "👆 Click User First"; badge.style.color = "#fde68a"; return;
     }
     const p = PEOPLE[selectedIndex], saved = String(savedPinsMap[p.name.toLowerCase()] || "").trim();
     if (!saved) { badge.textContent = "✨ Create PIN (" + p.name + ")"; badge.style.color = "#fde047"; }
@@ -1604,16 +1403,13 @@
 
   function syncPinToChatbox(personName, pinValue) {
     savedPinsMap[personName.toLowerCase()] = pinValue;
-    unlockedPinUser = personName;
-    currentChatUser = personName;
+    unlockedPinUser = personName; currentChatUser = personName;
     const s = document.getElementById("chatSenderSelect"); if (s) s.value = personName;
     const cp = document.getElementById("chatPinInput"); if (cp) cp.value = pinValue;
-    updatePinBadgeUI();
-    updateActionPinStatus();
+    updatePinBadgeUI(); updateActionPinStatus();
     if (APPS_SCRIPT_URL) {
       fetch(APPS_SCRIPT_URL, {
-        method: "POST",
-        mode: "no-cors",
+        method: "POST", mode: "no-cors",
         headers: { "Content-Type": "text/plain;charset=utf-8" },
         body: JSON.stringify({ type: "set_pin", memberName: personName, pin: pinValue })
       }).catch(() => {});
@@ -1630,15 +1426,12 @@
     if (isViewingProvinceOffice()) { alert("View-only lang ni nga provincial office."); return; }
     if (selectedIndex < 0 || !PEOPLE[selectedIndex]) { alert("I-click una sa 3D office ang user."); return; }
     if (!["CHECK_OUT","STATUS_OFFLINE","STATUS_LEAVE","STATUS_ABSENT","UPDATE_TASK"].includes(actionType) && isAfterHours) {
-      alert("7:30 PM+ na (Auto-Offline).");
-      return;
+      alert("7:30 PM+ na (Auto-Offline)."); return;
     }
     const p = PEOPLE[selectedIndex], savedPin = String(savedPinsMap[p.name.toLowerCase()] || "").trim();
-    pendingPinAction = actionType;
-    pendingPinIsCreate = !savedPin;
+    pendingPinAction = actionType; pendingPinIsCreate = !savedPin;
     pendingTaskText = typeof presetTask === "string" ? presetTask : document.getElementById("noteInput").value.trim();
-    pendingProjectId = p.projectId || "";
-    pendingLocation = p.location || "";
+    pendingProjectId = p.projectId || ""; pendingLocation = p.location || "";
 
     document.getElementById("pinModalErr").textContent = "";
     document.getElementById("pinModalInput").value = "";
@@ -1648,14 +1441,13 @@
 
     const showDetails = (actionType === "UPDATE_TASK" || actionType === "STATUS_ACTIVITY");
     document.getElementById("fieldDetailsBox").classList.toggle("visible", showDetails);
-
     document.getElementById("taskModalInput").value = pendingTaskText || (actionType === "STATUS_ACTIVITY" ? "On-Field Inspection" : "");
     document.getElementById("projectIdModalInput").value = pendingProjectId;
     document.getElementById("locationModalInput").value = pendingLocation;
 
     document.getElementById("pinModalTitle").textContent = (actionType === "UPDATE_TASK" ? "SET ACTIVITY / TASK • " : (actionType === "STATUS_ACTIVITY" ? "ON-FIELD ACTIVITY • " : (pendingPinIsCreate ? "CREATE PIN • " : "INPUT PIN • "))) + p.name;
     document.getElementById("pinModalSub").textContent = showDetails
-      ? "Ibutang ang Activity/Seminar/Training title, optional Project ID(s) (on-field), ug optional Location(s) ni " + p.name + "."
+      ? "Ibutang ang Activity/Seminar/Training title, optional Project ID(s), ug optional Location(s) ni " + p.name + "."
       : (pendingPinIsCreate ? "Pag-create og imong PIN para kang " + p.name + "." : "Isulod ang PIN ni " + p.name + ".");
 
     document.getElementById("pinModalBackdrop").classList.add("open");
@@ -1706,9 +1498,7 @@
     if (typeof projId === "string" && projId.trim()) p.projectId = projId.trim();
 
     if (actionType === "UPDATE_TASK") {
-      p.note = noteVal;
-      if (p.status === "offline") p.status = "online";
-      timingText = getTimingBadgeText(p);
+      p.note = noteVal; if (p.status === "offline") p.status = "online"; timingText = getTimingBadgeText(p);
     } else if (actionType === "CHECK_IN") {
       p.status = "online"; p.note = noteVal || "Checked-In at Office"; p.projectId = ""; p.location = ""; p.checkInAt = hmStr; p.checkOutAt = "";
       timingText = getTimingBadgeText(p);
@@ -1750,8 +1540,20 @@
   }
 
   /* =========================================================================
-     USER INTERACTIONS (Wave, Kudos, Coffee, Focus Camera, @Ping in Chat)
+     TEMPORARY INTERACTION BUBBLES (3 SECONDS) & 3D EMOTES
      ========================================================================= */
+  function showTempBubble(obj, text, durationMs) {
+    if (!obj || !obj.tempBubbleEl) return;
+    obj.tempBubbleEl.textContent = text;
+    obj.tempBubbleEl.classList.add("active");
+    clearTimeout(obj.tempBubbleTimer);
+    obj.tempBubbleTimer = setTimeout(() => {
+      if (!(coffeeBusy && activeCoffeeName === obj.person.name)) {
+        obj.tempBubbleEl.classList.remove("active");
+      }
+    }, durationMs || 3000);
+  }
+
   function spawnFloatingEmote(obj, emojis) {
     if (!obj || !camera3D) return;
     const layer = document.getElementById("emoteLayer");
@@ -1778,16 +1580,23 @@
     if (!obj) return;
     const now = performance.now();
     obj.emoteType = kind;
-    obj.emoteUntil = now + 2600;
+    obj.emoteUntil = now + 2800;
 
     if (kind === "wave") {
       spawnFloatingEmote(obj, ["👋", "✨"]);
+      showTempBubble(obj, "👋 Hi there!", 3000);
       if (!silentToast) showToast("👋 Nag-wave ka kang " + obj.person.name + "!");
     } else if (kind === "kudos") {
       spawnFloatingEmote(obj, ["👏", "🌟", "🔥"]);
+      showTempBubble(obj, "👏 Good job!", 3000);
       if (!silentToast) showToast("👏 Kudos sent to " + obj.person.name + "!");
+    } else if (kind === "update") {
+      spawnFloatingEmote(obj, ["📄", "🔔"]);
+      showTempBubble(obj, "📄 Need update!", 3200);
+      if (!silentToast) showToast("📄 Pinged " + obj.person.name + " for an update!");
     } else if (kind === "coffee") {
       spawnFloatingEmote(obj, ["☕", "💛"]);
+      showTempBubble(obj, "☕ Coffee time!", 3000);
       if (!isViewingProvinceOffice() && obj.person.status === "online" && !coffeeBusy && !isDancingNow()) {
         startSpecificCoffeeWalk(obj.person);
         if (!silentToast) showToast("☕ Gipang-kape nimo si " + obj.person.name + "!");
@@ -1837,7 +1646,6 @@
       PEOPLE.map(p => `<option value="${esc(p.name)}">${esc(p.name)}</option>`).join("");
     updatePinBadgeUI();
   }
-
   function updatePinBadgeUI() {
     const b = document.getElementById("chatPinBadge"), pi = document.getElementById("chatPinInput");
     if (!currentChatUser) { b.textContent = "👤 Name"; b.className = "chat-pin-badge"; pi.placeholder = "PIN"; return; }
@@ -1846,24 +1654,19 @@
     else if (has) { b.textContent = "🔒 PIN"; b.className = "chat-pin-badge"; pi.placeholder = "Enter PIN"; }
     else { b.textContent = "✨ New"; b.className = "chat-pin-badge"; pi.placeholder = "Set PIN"; }
   }
-
   function onChatSenderChange() {
     currentChatUser = document.getElementById("chatSenderSelect").value;
     const saved = String(savedPinsMap[currentChatUser.toLowerCase()] || "").trim();
     document.getElementById("chatPinInput").value = (unlockedPinUser === currentChatUser && saved) ? saved : "";
-    updatePinBadgeUI();
-    renderChatMessages();
+    updatePinBadgeUI(); renderChatMessages();
   }
-
   function onChatPinInput() {
     if (!currentChatUser) return;
     const e = document.getElementById("chatPinInput").value.trim(), s = savedPinsMap[currentChatUser.toLowerCase()];
     if (s && e === s) unlockedPinUser = currentChatUser;
     else if (unlockedPinUser === currentChatUser && e !== s) unlockedPinUser = "";
-    updatePinBadgeUI();
-    updateActionPinStatus();
+    updatePinBadgeUI(); updateActionPinStatus();
   }
-
   function unlockConvoPanel() {
     if (document.getElementById("convoPasskeyInput").value.trim() === CONVO_PASSKEY) {
       convoUnlocked = true;
@@ -1872,11 +1675,8 @@
       document.getElementById("chatForm").classList.remove("locked-ui");
       document.getElementById("chatSubLabel").textContent = "Unlocked • PDMU Convo";
       renderChatMessages();
-    } else {
-      document.getElementById("chatGateError").textContent = "Invalid passkey.";
-    }
+    } else document.getElementById("chatGateError").textContent = "Invalid passkey.";
   }
-
   function lockConvoPanel() {
     convoUnlocked = false; unlockedPinUser = "";
     document.getElementById("convoPasskeyInput").value = "";
@@ -1884,22 +1684,15 @@
     document.getElementById("chatMessages").classList.remove("unlocked");
     document.getElementById("chatForm").classList.add("locked-ui");
     document.getElementById("chatSubLabel").textContent = "Enter chat passkey to view & join convo";
-    updatePinBadgeUI();
-    updateActionPinStatus();
+    updatePinBadgeUI(); updateActionPinStatus();
   }
-
   function setReplyTarget(id, sender, text) {
     replyTarget = { id, sender, text: String(text || "").slice(0, 70) };
     document.getElementById("replyBannerText").textContent = "Replying to " + sender + ": " + replyTarget.text;
     document.getElementById("replyBanner").classList.add("active");
     document.getElementById("chatInput").focus();
   }
-
-  function clearReplyTarget() {
-    replyTarget = null;
-    document.getElementById("replyBanner").classList.remove("active");
-  }
-
+  function clearReplyTarget() { replyTarget = null; document.getElementById("replyBanner").classList.remove("active"); }
   function getAvatarForSender(name) {
     if (!name) return DEFAULT_AVATAR;
     if (MEMBER_AVATARS[name]) return MEMBER_AVATARS[name];
@@ -1909,14 +1702,10 @@
     }
     return DEFAULT_AVATAR;
   }
-
   function renderChatMessages() {
     const box = document.getElementById("chatMessages");
     if (!convoUnlocked) return;
-    if (!chatMessages.length) {
-      box.innerHTML = `<div style="font-size:11px; color:#cbd5e1; text-align:center; padding:18px 8px;">No messages yet.</div>`;
-      return;
-    }
+    if (!chatMessages.length) { box.innerHTML = `<div style="font-size:11px; color:#cbd5e1; text-align:center; padding:18px 8px;">No messages yet.</div>`; return; }
     box.innerHTML = chatMessages.map(m => {
       const isMine = currentChatUser && m.sender === currentChatUser;
       const q = m.replyTo && m.replyTo.sender ? `<div class="msg-reply-quote"><strong>${esc(m.replyTo.sender)}:</strong> ${esc(m.replyTo.text)}</div>` : "";
@@ -1930,60 +1719,27 @@
     }).join("");
     box.scrollTop = box.scrollHeight;
   }
-
   async function sendChatMessage(e) {
-    e.preventDefault();
-    if (!convoUnlocked) return;
-    const sender = document.getElementById("chatSenderSelect").value;
-    if (!sender) { alert("Pilia una ang imong pangalan."); return; }
-    const pinVal = document.getElementById("chatPinInput").value.trim(), input = document.getElementById("chatInput"), text = input.value.trim();
-    if (!text) return;
+    e.preventDefault(); if (!convoUnlocked) return;
+    const sender = document.getElementById("chatSenderSelect").value; if (!sender) { alert("Pilia una ang imong pangalan."); return; }
+    const pinVal = document.getElementById("chatPinInput").value.trim(), input = document.getElementById("chatInput"), text = input.value.trim(); if (!text) return;
     const key = sender.toLowerCase(), ex = savedPinsMap[key];
-    if (ex) {
-      if (unlockedPinUser !== sender && pinVal !== ex) { alert("Enter sakto nga PIN para kang " + sender + "."); return; }
-      unlockedPinUser = sender;
-    } else {
-      if (!pinVal) { alert("Palihog pag-type og PIN."); return; }
-      syncPinToChatbox(sender, pinVal);
-    }
-    updatePinBadgeUI();
-    updateActionPinStatus();
+    if (ex) { if (unlockedPinUser !== sender && pinVal !== ex) { alert("Enter sakto nga PIN para kang " + sender + "."); return; } unlockedPinUser = sender; }
+    else { if (!pinVal) { alert("Palihog pag-type og PIN."); return; } syncPinToChatbox(sender, pinVal); }
+    updatePinBadgeUI(); updateActionPinStatus();
     const msgId = "m_" + Date.now() + "_" + Math.random().toString(36).slice(2,6), now = new Date();
     const savedReply = replyTarget ? { sender: replyTarget.sender, text: replyTarget.text } : null;
-    chatMessages.push({
-      id: msgId, sender, message: text,
-      sentAt: String(now.getHours()).padStart(2,"0") + ":" + String(now.getMinutes()).padStart(2,"0"),
-      replyTo: savedReply, reactions: {}
-    });
-    input.value = "";
-    clearReplyTarget();
-    renderChatMessages();
-    if (APPS_SCRIPT_URL) {
-      fetch(APPS_SCRIPT_URL, {
-        method: "POST", mode: "no-cors",
-        headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify({ type: "chat", id: msgId, sender, message: text, replyTo: savedReply })
-      }).catch(() => {});
-    }
+    chatMessages.push({ id: msgId, sender, message: text, sentAt: String(now.getHours()).padStart(2,"0") + ":" + String(now.getMinutes()).padStart(2,"0"), replyTo: savedReply, reactions: {} });
+    input.value = ""; clearReplyTarget(); renderChatMessages();
+    if (APPS_SCRIPT_URL) fetch(APPS_SCRIPT_URL, { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ type: "chat", id: msgId, sender, message: text, replyTo: savedReply }) }).catch(() => {});
   }
-
   async function toggleReaction(msgId, emoji) {
     if (!convoUnlocked || !currentChatUser) return;
-    const t = chatMessages.find(m => m.id === msgId);
-    if (!t) return;
-    if (!t.reactions) t.reactions = {};
-    if (!Array.isArray(t.reactions[emoji])) t.reactions[emoji] = [];
-    const pos = t.reactions[emoji].indexOf(currentChatUser);
-    if (pos > -1) t.reactions[emoji].splice(pos, 1);
-    else t.reactions[emoji].push(currentChatUser);
+    const t = chatMessages.find(m => m.id === msgId); if (!t) return;
+    if (!t.reactions) t.reactions = {}; if (!Array.isArray(t.reactions[emoji])) t.reactions[emoji] = [];
+    const pos = t.reactions[emoji].indexOf(currentChatUser); if (pos > -1) t.reactions[emoji].splice(pos, 1); else t.reactions[emoji].push(currentChatUser);
     renderChatMessages();
-    if (APPS_SCRIPT_URL) {
-      fetch(APPS_SCRIPT_URL, {
-        method: "POST", mode: "no-cors",
-        headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify({ type: "react", msgId, emoji, reactor: currentChatUser })
-      }).catch(() => {});
-    }
+    if (APPS_SCRIPT_URL) fetch(APPS_SCRIPT_URL, { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ type: "react", msgId, emoji, reactor: currentChatUser }) }).catch(() => {});
   }
 
   /* =========================================================================
@@ -2002,17 +1758,13 @@
     document.getElementById("cntAbsent").textContent = c.absent;
     document.getElementById("cntOffline").textContent = c.offline;
   }
-
   function quickFilter(st) { document.getElementById("statusFilter").value = st; renderFloor(); }
   function isDancingNow() { return danceEndTime > Date.now(); }
-
   function stopCoffeeWalk() {
-    clearTimeout(coffeeDrinkTimeout);
-    clearInterval(coffeeChatterInterval);
+    clearTimeout(coffeeDrinkTimeout); clearInterval(coffeeChatterInterval);
     coffeeDrinkTimeout = null; coffeeChatterInterval = null;
     coffeeBusy = false; activeCoffeeName = ""; coffeePhase = "idle"; coffeeProgress = 0; coffeeChatterIndex = 0;
   }
-
   function pickFairRandomOnlineStaff() {
     const online = PEOPLE.filter(p => p.status === "online" && (p.province || "Regional") === "Regional");
     if (!online.length) return null;
@@ -2025,7 +1777,6 @@
     while (recentCoffeeNames.length > maxRemember) recentCoffeeNames.shift();
     return chosen;
   }
-
   function startSpecificCoffeeWalk(p) {
     if (!p || p.status !== "online") return;
     coffeeBusy = true; activeCoffeeName = p.name; coffeePhase = "to"; coffeeProgress = 0; coffeeChatterIndex = 0;
@@ -2033,17 +1784,13 @@
     renderFloor();
     coffeeChatterInterval = setInterval(() => {
       if (!coffeeBusy || p.status !== "online") { stopCoffeeWalk(); renderFloor(); return; }
-      coffeeChatterIndex++;
-      renderFloor();
+      coffeeChatterIndex++; renderFloor();
     }, 6000);
     coffeeDrinkTimeout = setTimeout(() => {
       if (!coffeeBusy || p.status !== "online") { stopCoffeeWalk(); renderFloor(); return; }
-      coffeePhase = "back";
-      coffeeChatterIndex++;
-      renderFloor();
+      coffeePhase = "back"; coffeeChatterIndex++; renderFloor();
     }, COFFEE_DURATION_MS);
   }
-
   function triggerCoffeeBreak() {
     if (coffeeBusy || isDancingNow() || isAfterHours || isViewingProvinceOffice()) return;
     const p = pickFairRandomOnlineStaff();
@@ -2051,7 +1798,7 @@
   }
 
   /* =========================================================================
-     3D VIRTUAL OFFICE (Three.js) — Modernized Lighting, Face Mapping & Rings
+     3D VIRTUAL OFFICE (Three.js) — Color-Coded Desk Glow + Clean Labels
      ========================================================================= */
   function map2Dto3D(px, py) { return { x: ((px - 50) / 50) * 14.2, z: ((py - 50) / 50) * 10.2 }; }
 
@@ -2068,68 +1815,30 @@
     if (!photoMat) return;
     const loadUrl = (src, nextFallback) => {
       if (!src) return;
-      const img = new Image();
-      img.crossOrigin = "anonymous";
-      img.onload = () => {
-        const tex = new THREE.Texture(img);
-        tex.needsUpdate = true;
-        photoMat.map = tex;
-        photoMat.needsUpdate = true;
-      };
+      const img = new Image(); img.crossOrigin = "anonymous";
+      img.onload = () => { const tex = new THREE.Texture(img); tex.needsUpdate = true; photoMat.map = tex; photoMat.needsUpdate = true; };
       img.onerror = () => { if (nextFallback) loadUrl(nextFallback, null); };
       img.src = src;
     };
     loadUrl(url, fallbackUrl);
   }
 
-  function tryLoadCircularFaceTexture(url, targetMat) {
-    if (!url || !targetMat) return;
-    const img = new Image();
-    img.crossOrigin = "anonymous";
-    img.onload = () => {
-      const size = 256;
-      const c = document.createElement("canvas");
-      c.width = size; c.height = size;
-      const ctx = c.getContext("2d");
-      ctx.beginPath();
-      ctx.arc(size / 2, size / 2, size / 2 - 4, 0, Math.PI * 2);
-      ctx.closePath();
-      ctx.clip();
-      const aspect = img.width / Math.max(1, img.height);
-      let sw = size, sh = size, sx = 0, sy = 0;
-      if (aspect > 1) { sw = size * aspect; sx = -(sw - size) / 2; }
-      else { sh = size / aspect; sy = 0; }
-      ctx.drawImage(img, sx, sy, sw, sh);
-      const tex = new THREE.CanvasTexture(c);
-      tex.needsUpdate = true;
-      targetMat.map = tex;
-      targetMat.opacity = 1;
-      targetMat.needsUpdate = true;
-    };
-    img.src = url;
-  }
-
   function buildChristmasTree3D(x, z) {
-    const treeGroup = new THREE.Group();
-    treeGroup.position.set(x, 0, z);
+    const treeGroup = new THREE.Group(); treeGroup.position.set(x, 0, z);
     const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.28, 0.8, 12), new THREE.MeshStandardMaterial({ color: 0x5c3a21 }));
     trunk.position.y = 0.4; trunk.castShadow = true; treeGroup.add(trunk);
     const leafMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.6 });
     [[1.35, 1.4, 1.3], [1.05, 1.25, 2.1], [0.75, 1.1, 2.8]].forEach(([rad, h, y]) => {
-      const cone = new THREE.Mesh(new THREE.ConeGeometry(rad, h, 16), leafMat);
-      cone.position.y = y; cone.castShadow = true; treeGroup.add(cone);
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(rad, h, 16), leafMat); cone.position.y = y; cone.castShadow = true; treeGroup.add(cone);
     });
     const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.26, 0), new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xf59e0b, emissiveIntensity: 0.8 }));
     star.position.y = 3.52; treeGroup.add(star);
     const orbColors = [0xdc2626, 0xfbbf24, 0x38bdf8, 0xf472b6];
     for (let i = 0; i < 16; i++) {
-      const ang = i * 1.15;
-      const tier = i < 7 ? 0 : (i < 12 ? 1 : 2);
-      const r = tier === 0 ? 1.15 : (tier === 1 ? 0.85 : 0.55);
-      const y = tier === 0 ? 1.05 : (tier === 1 ? 1.85 : 2.55);
+      const ang = i * 1.15, tier = i < 7 ? 0 : (i < 12 ? 1 : 2);
+      const r = tier === 0 ? 1.15 : (tier === 1 ? 0.85 : 0.55), y = tier === 0 ? 1.05 : (tier === 1 ? 1.85 : 2.55);
       const orb = new THREE.Mesh(new THREE.SphereGeometry(0.10, 10, 10), new THREE.MeshStandardMaterial({ color: orbColors[i % orbColors.length], emissive: orbColors[i % orbColors.length], emissiveIntensity: 0.4 }));
-      orb.position.set(Math.cos(ang)*r, y, Math.sin(ang)*r);
-      treeGroup.add(orb);
+      orb.position.set(Math.cos(ang)*r, y, Math.sin(ang)*r); treeGroup.add(orb);
     }
     [[-0.75, 0.22, 0.65, 0xdc2626], [0.72, 0.25, 0.62, 0x2563eb], [0.05, 0.18, 0.92, 0xf59e0b]].forEach(([gx, gy, gz, col]) => {
       const box = new THREE.Mesh(new THREE.BoxGeometry(0.46, gy*2, 0.46), new THREE.MeshStandardMaterial({ color: col }));
@@ -2192,7 +1901,6 @@
       });
     }
 
-    // Stylized chibi face (always visible as fallback)
     const eyeWhiteMat = new THREE.MeshBasicMaterial({ color: 0xffffff }), irisMat = new THREE.MeshBasicMaterial({ color: 0x3b1d0e }), pupilMat = new THREE.MeshBasicMaterial({ color: 0x0f172a });
     [-0.155, 0.155].forEach(ex => {
       const ew = new THREE.Mesh(new THREE.SphereGeometry(0.072, 14, 14), eyeWhiteMat); ew.scale.set(1, 1.15, 0.45); ew.position.set(ex, 0.01, 0.41);
@@ -2210,17 +1918,6 @@
     const smile = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.032, 0.03), new THREE.MeshBasicMaterial({ color: 0xe11d48 }));
     smile.position.set(0, -0.14, 0.42); smile.rotation.x = -0.15;
     headGroup.add(browL, browR, cheekL, cheekR, smile);
-
-    // Optional real-photo face medallion overlay (loads when CORS permits, seamlessly blends onto face!)
-    const avatarUrl = MEMBER_AVATARS[p.name];
-    if (avatarUrl) {
-      const facePhotoMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0 });
-      const faceDisc = new THREE.Mesh(new THREE.CircleGeometry(0.37, 28), facePhotoMat);
-      faceDisc.position.set(0, -0.01, 0.455);
-      headGroup.add(faceDisc);
-      tryLoadCircularFaceTexture(avatarUrl, facePhotoMat);
-    }
-
     charGroup.add(headGroup);
     return { charGroup, headGroup, armLGroup, armRGroup };
   }
@@ -2230,7 +1927,6 @@
     unitGroup.position.set(pos.x, 0, pos.z);
     const isChief = p.name.includes("Chief"), legMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.3, roughness: 0.5 });
 
-    // Modern desk with sleek dark navy trim
     const deskTop = new THREE.Mesh(
       new THREE.BoxGeometry(1.78, 0.10, 0.88),
       new THREE.MeshStandardMaterial({ color: isChief ? 0xf59e0b : 0xf8fafc, roughness: 0.35 })
@@ -2238,12 +1934,17 @@
     deskTop.position.set(0, 0.70, 0.44); deskTop.castShadow = true; deskTop.receiveShadow = true;
     unitGroup.add(deskTop);
 
+    // COLOR-CODED DESK STATUS GLOW BAR (front edge of desk)
+    const deskGlowMat = new THREE.MeshStandardMaterial({ color: 0x334155, emissive: 0x334155, emissiveIntensity: 0.2 });
+    const deskGlowBar = new THREE.Mesh(new THREE.BoxGeometry(1.68, 0.045, 0.04), deskGlowMat);
+    deskGlowBar.position.set(0, 0.69, 0.89);
+    unitGroup.add(deskGlowBar);
+
     [[-0.78,0.35,0.08],[0.78,0.35,0.08],[-0.78,0.35,0.80],[0.78,0.35,0.80]].forEach(([lx,ly,lz]) => {
       const leg = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.70, 0.075), legMat);
       leg.position.set(lx, ly, lz); leg.castShadow = true; unitGroup.add(leg);
     });
 
-    // Sleek laptop
     const lapMat = new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.4, roughness: 0.4 });
     const lapScreenMat = new THREE.MeshStandardMaterial({ color: 0x7dd3fc, emissive: 0x0284c7, emissiveIntensity: 0.5 });
     const lapGroup = new THREE.Group(); lapGroup.position.set(0, 0.76, 0.36);
@@ -2270,13 +1971,13 @@
     unitGroup.add(hitBox);
     scene3D.add(unitGroup);
 
-    // Floating 3D Tag with Actual Portrait Face Chip
+    // MINIMALIST NAMEPLATE: Face Chip + Name + Small Status Dot (No clutter!)
     const tagEl = document.createElement("div");
     tagEl.className = "tag-3d-card";
     tagEl.onclick = (ev) => { ev.stopPropagation(); selectPerson(idx); };
 
-    const bubbleEl = document.createElement("div");
-    bubbleEl.className = "bubble-tag-3d st-offline";
+    const tempBubbleEl = document.createElement("div");
+    tempBubbleEl.className = "temp-bubble-3d";
 
     const nameRowEl = document.createElement("div");
     nameRowEl.className = "name-row-3d";
@@ -2290,18 +1991,22 @@
     const nameText = document.createElement("span");
     nameText.textContent = p.name;
 
+    const statusDotEl = document.createElement("span");
+    statusDotEl.className = "status-dot-3d dot-offline";
+
     nameRowEl.appendChild(faceImg);
     nameRowEl.appendChild(nameText);
-    tagEl.appendChild(bubbleEl);
+    nameRowEl.appendChild(statusDotEl);
+    tagEl.appendChild(tempBubbleEl);
     tagEl.appendChild(nameRowEl);
     document.getElementById("labels3dOverlay").appendChild(tagEl);
 
     staff3DObjects.push({
       person: p, idx, group: unitGroup, avatarGroup: parts.charGroup,
       headGroup: parts.headGroup, armLGroup: parts.armLGroup, armRGroup: parts.armRGroup,
-      lapScreenMat, homePos: { x: pos.x, z: pos.z },
-      tagEl, bubbleEl, nameRowEl, hitBox,
-      emoteType: null, emoteUntil: 0
+      lapScreenMat, deskGlowMat, homePos: { x: pos.x, z: pos.z },
+      tagEl, tempBubbleEl, statusDotEl, nameRowEl, hitBox,
+      emoteType: null, emoteUntil: 0, tempBubbleTimer: null
     });
   }
 
@@ -2316,8 +2021,7 @@
       ctx.fillRect(0, y + 30, 256, 2);
     }
     const tex = new THREE.CanvasTexture(c);
-    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-    tex.repeat.set(9, 7);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(9, 7);
     return tex;
   }
 
@@ -2332,8 +2036,7 @@
     renderer3D.shadowMap.enabled = true;
     renderer3D.shadowMap.type = THREE.PCFSoftShadowMap;
     host.appendChild(renderer3D.domElement);
-    raycaster3D = new THREE.Raycaster();
-    pointerNDC3D = new THREE.Vector2();
+    raycaster3D = new THREE.Raycaster(); pointerNDC3D = new THREE.Vector2();
 
     scene3D.add(new THREE.HemisphereLight(0xfffbeb, 0xd97706, 0.95));
     const dirLight = new THREE.DirectionalLight(0xffffff, 0.88);
@@ -2346,16 +2049,10 @@
 
     [0xf472b6, 0x38bdf8, 0xfacc15].forEach((col, i) => {
       const pl = new THREE.PointLight(col, 0, 22);
-      pl.position.set((i - 1) * 9, 6, 0);
-      scene3D.add(pl);
-      discoLights3D.push(pl);
+      pl.position.set((i - 1) * 9, 6, 0); scene3D.add(pl); discoLights3D.push(pl);
     });
 
-    // Floor & Modern Navy/White Accent Walls
-    const floorMesh = new THREE.Mesh(
-      new THREE.BoxGeometry(32, 0.4, 23.5),
-      new THREE.MeshStandardMaterial({ map: createWoodFloorTexture(), roughness: 0.62 })
-    );
+    const floorMesh = new THREE.Mesh(new THREE.BoxGeometry(32, 0.4, 23.5), new THREE.MeshStandardMaterial({ map: createWoodFloorTexture(), roughness: 0.62 }));
     floorMesh.position.set(0, -0.2, 0); floorMesh.receiveShadow = true; scene3D.add(floorMesh);
 
     const wallMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.65 });
@@ -2366,42 +2063,32 @@
     const leftTrim = new THREE.Mesh(new THREE.BoxGeometry(0.40, 0.24, 23.5), trimMat); leftTrim.position.set(-15.78, 0.12, 0);
     scene3D.add(backWall, backTrim, leftWall, leftTrim);
 
-    // Glowing Gold Selection Ring on Floor
     const ringGeo = new THREE.RingGeometry(1.15, 1.38, 36);
     const ringMat = new THREE.MeshBasicMaterial({ color: 0xfbbf24, side: THREE.DoubleSide, transparent: true, opacity: 0.9 });
     selectionRing3D = new THREE.Mesh(ringGeo, ringMat);
-    selectionRing3D.rotation.x = -Math.PI / 2;
-    selectionRing3D.position.y = 0.04;
-    selectionRing3D.visible = false;
+    selectionRing3D.rotation.x = -Math.PI / 2; selectionRing3D.position.y = 0.04; selectionRing3D.visible = false;
     scene3D.add(selectionRing3D);
 
-    // Fairy Lights
     const bulbColors = [0xef4444, 0x22c55e, 0xfacc15, 0x38bdf8];
     for (let bx = -14.5; bx <= 14.5; bx += 1.45) {
-      const idx = fairyBulbs3D.length;
-      const col = bulbColors[idx % bulbColors.length];
+      const idx = fairyBulbs3D.length, col = bulbColors[idx % bulbColors.length];
       const mat = new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.8 });
       const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 10), mat);
       bulb.position.set(bx, 3.22 + Math.sin(bx * 0.7) * 0.14, -11.35);
-      scene3D.add(bulb);
-      fairyBulbs3D.push({ mesh: bulb, mat, phase: idx * 0.8 });
+      scene3D.add(bulb); fairyBulbs3D.push({ mesh: bulb, mat, phase: idx * 0.8 });
     }
 
-    // Wall Photo Frames (Regional)
     regionalWallFramesGroup = new THREE.Group();
     const frameBorderMat = new THREE.MeshStandardMaterial({ color: 0x030954, roughness: 0.4 });
     const cardColors = ["#030954","#1e3a8a","#0f172a","#172554"], cardLabels = ["PHOTO 1","PHOTO 2","PHOTO 3","PHOTO 4"];
     [-4.5, 0.0, 4.5, 9.0].forEach((wx, idx) => {
-      const frame = new THREE.Mesh(new THREE.BoxGeometry(3.96, 2.06, 0.10), frameBorderMat);
-      frame.position.set(wx, 1.95, -11.41); frame.castShadow = true; regionalWallFramesGroup.add(frame);
+      const frame = new THREE.Mesh(new THREE.BoxGeometry(3.96, 2.06, 0.10), frameBorderMat); frame.position.set(wx, 1.95, -11.41); frame.castShadow = true; regionalWallFramesGroup.add(frame);
       const photoMat = new THREE.MeshBasicMaterial({ map: createFallbackFrameTexture(cardLabels[idx], cardColors[idx]) });
-      const photoPlane = new THREE.Mesh(new THREE.PlaneGeometry(3.76, 1.86), photoMat);
-      photoPlane.position.set(wx, 1.95, -11.355); regionalWallFramesGroup.add(photoPlane);
+      const photoPlane = new THREE.Mesh(new THREE.PlaneGeometry(3.76, 1.86), photoMat); photoPlane.position.set(wx, 1.95, -11.355); regionalWallFramesGroup.add(photoPlane);
       tryLoadImageToMaterial(PORTAL_CONFIG.WALL_PHOTO_URLS[idx], PORTAL_CONFIG.WALL_PHOTO_FALLBACKS[idx], photoMat);
     });
     scene3D.add(regionalWallFramesGroup);
 
-    // Whiteboard & Cabinets
     const boardFrame = new THREE.Mesh(new THREE.BoxGeometry(4.6, 2.0, 0.14), new THREE.MeshStandardMaterial({ color: 0x334155 }));
     boardFrame.position.set(-11.2, 1.95, -11.38); scene3D.add(boardFrame);
     [-3.0, 2.5, 8.0].forEach(bx => {
@@ -2409,7 +2096,6 @@
       shelf.position.set(bx, 0.48, -11.0); shelf.castShadow = true; scene3D.add(shelf);
     });
 
-    // Chief Rug & Lounge Sofa
     const carpet = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.04, 4.8), new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.85 }));
     carpet.position.set(CARPET_3D_CENTER.x, 0.02, CARPET_3D_CENTER.z); carpet.receiveShadow = true; scene3D.add(carpet);
 
@@ -2417,7 +2103,6 @@
     const sofaBase = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.45, 1.15), sofaMat); sofaBase.position.set(-11.5, 0.22, 9.4); sofaBase.castShadow = true;
     const sofaBack = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.6, 0.25), sofaMat); sofaBack.position.set(-11.5, 0.65, 9.85); scene3D.add(sofaBase, sofaBack);
 
-    // Interactive Coffee Bar (clickable!)
     const coffeeCounter = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.85, 1.0), new THREE.MeshStandardMaterial({ color: 0x451a03 }));
     coffeeCounter.position.set(COFFEE_3D_SPOT.x, 0.42, COFFEE_3D_SPOT.z + 0.8); coffeeCounter.castShadow = true;
     const coffeeMachine = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.55, 0.48), new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.3, roughness: 0.4 }));
@@ -2429,9 +2114,7 @@
 
     buildChristmasTree3D(13.8, -9.6);
 
-    // Snow Particles
-    const snowCount = 240;
-    const snowPositions = new Float32Array(snowCount * 3);
+    const snowCount = 240, snowPositions = new Float32Array(snowCount * 3);
     for (let i = 0; i < snowCount; i++) {
       snowPositions[i*3] = (Math.random() - 0.5) * 31;
       snowPositions[i*3 + 1] = Math.random() * 14;
@@ -2440,22 +2123,17 @@
     }
     const snowGeo = new THREE.BufferGeometry();
     snowGeo.setAttribute("position", new THREE.BufferAttribute(snowPositions, 3));
-    const snowMat = new THREE.PointsMaterial({ color: 0xffffff, size: 0.18, transparent: true, opacity: 0.85 });
-    snowPoints3D = new THREE.Points(snowGeo, snowMat);
+    snowPoints3D = new THREE.Points(snowGeo, new THREE.PointsMaterial({ color: 0xffffff, size: 0.18, transparent: true, opacity: 0.85 }));
     scene3D.add(snowPoints3D);
 
-    // Plants
     [[-14.5,-10.3],[-14.5,10.3],[14.5,10.3]].forEach(([px, pz]) => {
-      const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.28, 0.48, 12), new THREE.MeshStandardMaterial({ color: 0xd97706 }));
-      pot.position.set(px, 0.24, pz);
-      const bush = new THREE.Mesh(new THREE.DodecahedronGeometry(0.55), new THREE.MeshStandardMaterial({ color: 0x16a34a }));
-      bush.position.set(px, 0.82, pz); bush.castShadow = true; scene3D.add(pot, bush);
+      const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.28, 0.48, 12), new THREE.MeshStandardMaterial({ color: 0xd97706 })); pot.position.set(px, 0.24, pz);
+      const bush = new THREE.Mesh(new THREE.DodecahedronGeometry(0.55), new THREE.MeshStandardMaterial({ color: 0x16a34a })); bush.position.set(px, 0.82, pz); bush.castShadow = true;
+      scene3D.add(pot, bush);
     });
 
     PEOPLE.forEach((p, idx) => buildWorkstation3D(p, idx));
-    update3DCameraTransform();
-    bind3DInteractions(host);
-    animate3DLoop();
+    update3DCameraTransform(); bind3DInteractions(host); animate3DLoop();
   }
 
   function update3DCameraTransform() {
@@ -2468,15 +2146,11 @@
     );
     camera3D.lookAt(camTarget.x, camTarget.y, camTarget.z);
   }
-
   function reset3DCamera() {
     camDesiredSpherical = { theta: 0.44, phi: 0.94, radius: defaultRadius() };
     camDesiredTarget = { x: 0, y: 1.0, z: 0.4 };
   }
-
-  function getTouchDist(t1, t2) {
-    return Math.hypot(t1.clientX - t2.clientX, t1.clientY - t2.clientY);
-  }
+  function getTouchDist(t1, t2) { return Math.hypot(t1.clientX - t2.clientX, t1.clientY - t2.clientY); }
 
   function handleStageClick(clientX, clientY) {
     const r = renderer3D.domElement.getBoundingClientRect();
@@ -2484,20 +2158,13 @@
     pointerNDC3D.x = ((clientX - r.left) / r.width) * 2 - 1;
     pointerNDC3D.y = -((clientY - r.top) / r.height) * 2 + 1;
     raycaster3D.setFromCamera(pointerNDC3D, camera3D);
-
     const targets = staff3DObjects.filter(o => o.group.visible).map(o => o.hitBox);
     if (coffeeMachineHitBox) targets.push(coffeeMachineHitBox);
     const hits = raycaster3D.intersectObjects(targets, false);
     if (!hits.length) return;
     const ud = hits[0].object.userData;
-    if (ud && typeof ud.personIdx === "number") {
-      selectPerson(ud.personIdx);
-    } else if (ud && ud.isCoffeeBar) {
-      if (!coffeeBusy) {
-        triggerCoffeeBreak();
-        showToast("☕ Coffee break triggered!");
-      }
-    }
+    if (ud && typeof ud.personIdx === "number") selectPerson(ud.personIdx);
+    else if (ud && ud.isCoffeeBar && !coffeeBusy) { triggerCoffeeBreak(); showToast("☕ Coffee break triggered!"); }
   }
 
   function bind3DInteractions(host) {
@@ -2518,7 +2185,6 @@
       if (isDragging3D && !dragMoved3D) handleStageClick(e.clientX, e.clientY);
       isDragging3D = false;
     });
-
     host.addEventListener("touchstart", e => {
       if (e.touches.length === 2) {
         isDragging3D = false; dragMoved3D = true;
@@ -2529,7 +2195,6 @@
         prevPointer3D = { x: e.touches[0].clientX, y: e.touches[0].clientY };
       }
     }, { passive: true });
-
     host.addEventListener("touchmove", e => {
       if (e.touches.length === 2 && pinchStartDist > 0) {
         e.preventDefault();
@@ -2544,7 +2209,6 @@
         camDesiredSpherical.phi = Math.max(0.35, Math.min(1.32, camDesiredSpherical.phi - dy * 0.0065));
       }
     }, { passive: false });
-
     host.addEventListener("touchend", e => {
       if (e.touches.length < 2) pinchStartDist = 0;
       if (isDragging3D && !dragMoved3D && e.changedTouches && e.changedTouches.length) {
@@ -2552,12 +2216,10 @@
       }
       if (e.touches.length === 0) isDragging3D = false;
     }, { passive: true });
-
     host.addEventListener("wheel", e => {
       e.preventDefault();
       camDesiredSpherical.radius = Math.max(10, Math.min(58, camDesiredSpherical.radius + e.deltaY * 0.016));
     }, { passive: false });
-
     window.addEventListener("resize", onWindowResize3D);
   }
 
@@ -2565,16 +2227,10 @@
     const host = document.getElementById("threeCanvasHost");
     if (!host || !renderer3D || !camera3D) return;
     const w = host.clientWidth, h = host.clientHeight;
-    if (w > 0 && h > 0) {
-      camera3D.aspect = w / h;
-      camera3D.updateProjectionMatrix();
-      renderer3D.setSize(w, h);
-    }
+    if (w > 0 && h > 0) { camera3D.aspect = w / h; camera3D.updateProjectionMatrix(); renderer3D.setSize(w, h); }
   }
-
   function project3DToScreen(wv) {
-    const host = document.getElementById("threeCanvasHost");
-    const v = wv.clone().project(camera3D);
+    const host = document.getElementById("threeCanvasHost"), v = wv.clone().project(camera3D);
     return { x: (v.x * 0.5 + 0.5) * host.clientWidth, y: (-(v.y * 0.5) + 0.5) * host.clientHeight, visible: v.z < 1 };
   }
 
@@ -2583,7 +2239,6 @@
     if (!renderer3D || !scene3D || !camera3D) return;
     const nowMs = performance.now(), nowSec = nowMs * 0.001, dancing = isDancingNow();
 
-    // Smooth camera damping
     const lerpF = 0.12;
     camSpherical.theta += (camDesiredSpherical.theta - camSpherical.theta) * lerpF;
     camSpherical.phi += (camDesiredSpherical.phi - camSpherical.phi) * lerpF;
@@ -2593,7 +2248,6 @@
     camTarget.z += (camDesiredTarget.z - camTarget.z) * lerpF;
     update3DCameraTransform();
 
-    // Selection ring pulse
     if (selectionRing3D && selectedIndex >= 0 && staff3DObjects[selectedIndex] && staff3DObjects[selectedIndex].group.visible) {
       const selObj = staff3DObjects[selectedIndex];
       selectionRing3D.visible = true;
@@ -2604,9 +2258,7 @@
       selectionRing3D.visible = false;
     }
 
-    fairyBulbs3D.forEach(b => {
-      b.mat.emissiveIntensity = 0.45 + 0.55 * Math.abs(Math.sin(nowSec * 3.2 + b.phase));
-    });
+    fairyBulbs3D.forEach(b => { b.mat.emissiveIntensity = 0.45 + 0.55 * Math.abs(Math.sin(nowSec * 3.2 + b.phase)); });
 
     if (snowPoints3D && snowEnabled) {
       const posAttr = snowPoints3D.geometry.attributes.position;
@@ -2629,45 +2281,23 @@
 
       if (isCoffeeWalker) {
         const tx = COFFEE_3D_SPOT.x - obj.homePos.x, tz = COFFEE_3D_SPOT.z - obj.homePos.z;
-        if (coffeePhase === "to") {
-          coffeeProgress = Math.min(1, coffeeProgress + 0.025);
-          if (coffeeProgress >= 1) coffeePhase = "drink";
-        } else if (coffeePhase === "drink") {
-          coffeeProgress = 1;
-        } else if (coffeePhase === "back") {
-          coffeeProgress = Math.max(0, coffeeProgress - 0.025);
-          if (coffeeProgress <= 0) { stopCoffeeWalk(); renderFloor(); }
-        }
-        const bobAmp = (coffeePhase === "drink") ? 0.04 : 0.12;
-        const bobSpeed = (coffeePhase === "drink") ? 6 : 12;
-        obj.avatarGroup.position.set(
-          tx * coffeeProgress,
-          0.49 + Math.abs(Math.sin(nowSec * bobSpeed)) * bobAmp,
-          -0.34 + (tz + 0.34) * coffeeProgress
-        );
+        if (coffeePhase === "to") { coffeeProgress = Math.min(1, coffeeProgress + 0.025); if (coffeeProgress >= 1) coffeePhase = "drink"; }
+        else if (coffeePhase === "drink") { coffeeProgress = 1; }
+        else if (coffeePhase === "back") { coffeeProgress = Math.max(0, coffeeProgress - 0.025); if (coffeeProgress <= 0) { stopCoffeeWalk(); renderFloor(); } }
+        const bobAmp = (coffeePhase === "drink") ? 0.04 : 0.12, bobSpeed = (coffeePhase === "drink") ? 6 : 12;
+        obj.avatarGroup.position.set(tx * coffeeProgress, 0.49 + Math.abs(Math.sin(nowSec * bobSpeed)) * bobAmp, -0.34 + (tz + 0.34) * coffeeProgress);
         obj.avatarGroup.rotation.y = coffeePhase === "back" ? Math.PI : 0;
-        if (obj.headGroup) {
-          obj.headGroup.rotation.x = Math.sin(nowSec * 8) * 0.12;
-          obj.headGroup.rotation.y = Math.cos(nowSec * 5) * 0.15;
-        }
       } else {
         let hopY = isOnline ? (dancing ? Math.abs(Math.sin(nowSec * 9 + obj.idx)) * 0.22 : Math.sin(nowSec * 4 + obj.idx) * 0.025) : 0;
         let rotY = dancing && isOnline ? Math.sin(nowSec * 7 + obj.idx) * 0.45 : 0;
-
-        if (isEmoting && obj.emoteType === "kudos") {
-          hopY = Math.abs(Math.sin(nowSec * 14)) * 0.28;
-          rotY = Math.sin(nowSec * 10) * 0.35;
-        }
-
+        if (isEmoting && obj.emoteType === "kudos") { hopY = Math.abs(Math.sin(nowSec * 14)) * 0.28; rotY = Math.sin(nowSec * 10) * 0.35; }
         obj.avatarGroup.position.set(0, 0.49 + hopY, -0.34);
         obj.avatarGroup.rotation.y = rotY;
 
         if (obj.armLGroup && obj.armRGroup && obj.headGroup) {
-          if (isEmoting && obj.emoteType === "wave") {
-            obj.armRGroup.rotation.x = -2.2;
-            obj.armRGroup.rotation.z = Math.sin(nowSec * 16) * 0.55;
-            obj.armLGroup.rotation.x = 0.2;
-            obj.headGroup.rotation.y = Math.sin(nowSec * 6) * 0.18;
+          if (isEmoting && (obj.emoteType === "wave" || obj.emoteType === "update")) {
+            obj.armRGroup.rotation.x = -2.2; obj.armRGroup.rotation.z = Math.sin(nowSec * 16) * 0.55;
+            obj.armLGroup.rotation.x = 0.2; obj.headGroup.rotation.y = Math.sin(nowSec * 6) * 0.18;
           } else if (isOnline) {
             obj.armRGroup.rotation.z = 0;
             obj.armLGroup.rotation.x = Math.sin(nowSec * 11 + obj.idx) * 0.28;
@@ -2703,6 +2333,7 @@
       if (!wp || wp.status !== "online") stopCoffeeWalk();
     }
     updateSummaryCounts();
+    updateLiveTicker();
     syncViewOnlyUi();
     const prov = document.getElementById("provFilter").value, stFilter = document.getElementById("statusFilter").value, hideOut = document.getElementById("hideOutChk").checked;
     if (regionalWallFramesGroup) regionalWallFramesGroup.visible = (prov === "Regional");
@@ -2722,10 +2353,23 @@
         obj.group.position.set(pos.x, 0, pos.z);
         obj.homePos = { x: pos.x, z: pos.z };
       }
-      let cls = "st-" + p.status, txt = formatBubbleText(p);
-      if (walkingCoffee) { cls = "st-coffee"; txt = getCoffeeChatterLine(p); }
-      obj.bubbleEl.className = "bubble-tag-3d " + cls;
-      obj.bubbleEl.textContent = txt;
+
+      // Update minimalist status dot
+      obj.statusDotEl.className = "status-dot-3d dot-" + p.status;
+
+      // Update Color-Coded Desk Glow
+      const glowHex = STATUS_COLORS_HEX[p.status] || 0x334155;
+      obj.deskGlowMat.color.setHex(glowHex);
+      obj.deskGlowMat.emissive.setHex(glowHex);
+      obj.deskGlowMat.emissiveIntensity = (p.status === "offline" || p.status === "absent") ? 0.08 : 0.85;
+
+      // Only show temporary bubble if walking for coffee
+      if (walkingCoffee) {
+        obj.tempBubbleEl.textContent = getCoffeeChatterLine(p);
+        obj.tempBubbleEl.classList.add("active");
+      } else if (!obj.emoteUntil || performance.now() >= obj.emoteUntil) {
+        obj.tempBubbleEl.classList.remove("active");
+      }
     });
     updateSelectedFooter();
   }
@@ -2735,45 +2379,75 @@
     const p = PEOPLE[idx];
     document.getElementById("noteInput").value = (p.status === "offline") ? "" : (p.note || "");
     renderFloor();
+    openInspectorCard(p);
+  }
+
+  function openInspectorCard(p) {
+    const card = document.getElementById("inspectorCard");
+    if (!card || !p) return;
+    const av = document.getElementById("inspAvatar");
+    av.src = getAvatarForSender(p.name);
+    av.onerror = function() { this.onerror = null; this.src = DEFAULT_AVATAR; };
+    document.getElementById("inspName").textContent = p.name;
+    document.getElementById("inspProv").textContent = p.province || "Regional";
+
+    const pill = document.getElementById("inspStatusPill");
+    pill.textContent = statusLabel(p.status);
+    pill.style.background = STATUS_BG_CSS[p.status] || "#cbd5e1";
+
+    document.getElementById("inspTask").textContent = (p.status === "offline")
+      ? "Currently offline (Uli na)."
+      : (p.note || statusLabel(p.status));
+
+    const locWrap = document.getElementById("inspLocWrap");
+    if (p.location && p.status !== "offline") {
+      document.getElementById("inspLoc").textContent = p.location;
+      locWrap.style.display = "block";
+    } else locWrap.style.display = "none";
+
+    const projWrap = document.getElementById("inspProjWrap");
+    if (p.projectId && p.status === "activity") {
+      document.getElementById("inspProj").textContent = p.projectId;
+      projWrap.style.display = "block";
+    } else projWrap.style.display = "none";
+
+    document.getElementById("inspIn").textContent = formatTimeOnly(p.checkInAt) || "--";
+    document.getElementById("inspOut").textContent = formatTimeOnly(p.checkOutAt) || "--";
+    document.getElementById("inspTiming").textContent = getTimingBadgeText(p);
+
+    card.classList.add("open");
+  }
+
+  function closeInspectorCard() {
+    document.getElementById("inspectorCard").classList.remove("open");
   }
 
   function updateSelectedFooter() {
     updateActionPinStatus();
-    const dock = document.getElementById("interactDock");
     const faceThumb = document.getElementById("selectedFaceThumb");
-
     if (selectedIndex < 0 || !PEOPLE[selectedIndex]) {
-      document.getElementById("selectedInfo").innerHTML = "Click a member on the 3D office to select";
+      document.getElementById("selectedInfo").innerHTML = "Click a member on the 3D office to inspect or update";
       document.getElementById("timingBadge").textContent = "--";
       document.getElementById("checkTimesInfo").textContent = "In: -- | Out: --";
-      if (dock) dock.classList.remove("visible");
       if (faceThumb) faceThumb.classList.remove("visible");
       return;
     }
-
     const p = PEOPLE[selectedIndex], prov = document.getElementById("provFilter").value;
-    const avatarSrc = getAvatarForSender(p.name);
-
     if (faceThumb) {
-      faceThumb.src = avatarSrc;
+      faceThumb.src = getAvatarForSender(p.name);
       faceThumb.onerror = function() { this.onerror = null; this.src = DEFAULT_AVATAR; };
       faceThumb.classList.add("visible");
     }
-
-    if (dock) {
-      document.getElementById("interactName").textContent = p.name;
-      const iAv = document.getElementById("interactAvatar");
-      iAv.src = avatarSrc;
-      iAv.onerror = function() { this.onerror = null; this.src = DEFAULT_AVATAR; };
-      dock.classList.add("visible");
-    }
-
     document.getElementById("selectedInfo").innerHTML =
       "Selected: <strong>" + esc(p.name) + "</strong> (" + esc(prov) + ") — " + esc(statusLabel(p.status)) +
       (isViewingProvinceOffice() ? " • [View Only]" : "");
     document.getElementById("timingBadge").textContent = getTimingBadgeText(p);
     document.getElementById("checkTimesInfo").textContent =
       "In: " + (formatTimeOnly(p.checkInAt) || "--") + " | Out: " + (formatTimeOnly(p.checkOutAt) || "--");
+
+    if (document.getElementById("inspectorCard").classList.contains("open")) {
+      openInspectorCard(p);
+    }
   }
 
   async function postStatusPayload(p, action, logEntry) {
@@ -2805,17 +2479,10 @@
     danceCountdownInterval = setInterval(() => {
       const rem = Math.max(0, Math.floor((danceEndTime - Date.now()) / 1000));
       if (rem <= 0) { stopDanceBreak(); return; }
-      document.getElementById("danceTimerText").textContent =
-        String(Math.floor(rem / 60)).padStart(2, "0") + ":" + String(rem % 60).padStart(2, "0");
+      document.getElementById("danceTimerText").textContent = String(Math.floor(rem / 60)).padStart(2, "0") + ":" + String(rem % 60).padStart(2, "0");
     }, 1000);
   }
-
-  function stopDanceBreak() {
-    danceEndTime = 0;
-    clearInterval(danceCountdownInterval);
-    document.getElementById("danceBanner").classList.remove("active");
-  }
-
+  function stopDanceBreak() { danceEndTime = 0; clearInterval(danceCountdownInterval); document.getElementById("danceBanner").classList.remove("active"); }
   function checkAutoOfflineSchedule() {
     const now = new Date(), m = now.getHours() * 60 + now.getMinutes(), after = (m >= 19 * 60 + 30) || (m < 6 * 60);
     isAfterHours = after;
@@ -2829,25 +2496,16 @@
   function openTodayLogModal() {
     const sel = document.getElementById("logMemberFilter");
     if (sel && sel.options.length <= 1) {
-      PEOPLE.forEach(p => {
-        const opt = document.createElement("option");
-        opt.value = p.name; opt.textContent = p.name;
-        sel.appendChild(opt);
-      });
+      PEOPLE.forEach(p => { const opt = document.createElement("option"); opt.value = p.name; opt.textContent = p.name; sel.appendChild(opt); });
     }
     if (sel && selectedIndex >= 0 && PEOPLE[selectedIndex]) sel.value = PEOPLE[selectedIndex].name;
     const todayIso = new Date().toLocaleDateString("en-CA");
     const df = document.getElementById("logDateFrom"), dt = document.getElementById("logDateTo");
-    if (df && !df.value) df.value = todayIso;
-    if (dt && !dt.value) dt.value = todayIso;
-
+    if (df && !df.value) df.value = todayIso; if (dt && !dt.value) dt.value = todayIso;
     document.getElementById("logModalBackdrop").classList.add("open");
-    renderTodayLogTable();
-    fetchFromSheet(false);
+    renderTodayLogTable(); fetchFromSheet(false);
   }
-
   function closeTodayLogModal() { document.getElementById("logModalBackdrop").classList.remove("open"); }
-
   function getFilteredLogsForPrint() {
     const member = (document.getElementById("logMemberFilter") && document.getElementById("logMemberFilter").value) || "ALL";
     const dFrom = normalizeDateIso((document.getElementById("logDateFrom") && document.getElementById("logDateFrom").value) || "");
@@ -2856,96 +2514,35 @@
     return source.filter(r => {
       const mOk = member === "ALL" || String(r.name || "").trim().toLowerCase() === String(member).trim().toLowerCase();
       const dStr = normalizeDateIso(r.date || "");
-      const fOk = !dFrom || !dStr || dStr >= dFrom;
-      const tOk = !dTo || !dStr || dStr <= dTo;
-      return mOk && fOk && tOk;
+      return mOk && (!dFrom || !dStr || dStr >= dFrom) && (!dTo || !dStr || dStr <= dTo);
     });
   }
-
   function renderTodayLogTable() {
     const rows = getFilteredLogsForPrint();
     document.getElementById("logTableBody").innerHTML = rows.length
       ? rows.map(r => `<tr><td>${esc(normalizeDateIso(r.date) || "")}</td><td>${esc(formatTimeOnly(r.time))}</td><td><strong>${esc(r.name)}</strong></td><td>${esc(r.status)}</td><td>${esc(r.note)}</td><td>${esc(r.status === "activity" ? (r.projectId || "-") : "N/A")}</td><td>${esc(r.location || "-")}</td></tr>`).join("")
       : `<tr><td colspan="7">No task logs found for selected filter.</td></tr>`;
   }
-
   function printIndividualTaskLog() {
     const member = (document.getElementById("logMemberFilter") && document.getElementById("logMemberFilter").value) || "ALL";
     const dFrom = (document.getElementById("logDateFrom") && document.getElementById("logDateFrom").value) || "All Dates";
     const dTo = (document.getElementById("logDateTo") && document.getElementById("logDateTo").value) || "All Dates";
     const rows = getFilteredLogsForPrint();
-    if (!rows.length) {
-      const tb = document.getElementById("logTableBody");
-      if (tb) tb.innerHTML = `<tr><td colspan="7" style="color:#fde047; font-weight:800;">Walay log records nga ma-print sa napili nga petsa (${esc(dFrom)} to ${esc(dTo)}) o pangalan (${esc(member)}).</td></tr>`;
-      try { alert("Walay log records nga ma-print sa napili nga petsa/pangalan."); } catch (_) {}
-      return;
-    }
-
-    const trHtml = rows.map((r, i) => `
-      <tr>
-        <td style="text-align:center;">${i + 1}</td>
-        <td>${esc(normalizeDateIso(r.date) || "")}</td>
-        <td>${esc(formatTimeOnly(r.time))}</td>
-        <td>${esc(r.name)}</td>
-        <td>${esc(r.status)}</td>
-        <td>${esc(r.note)}</td>
-        <td>${esc(r.status === "activity" ? (r.projectId || "-") : "N/A")}</td>
-        <td>${esc(r.location || "-")}</td>
-      </tr>`).join("");
-
-    const docHtml = `
-      <html><head><title>PDMU Task Log - ${esc(member)}</title>
-      <style>
-        body { font-family: Arial, sans-serif; padding: 24px; color: #111; }
-        h2, h4 { margin: 0; text-align: center; }
-        .meta { margin: 14px 0; font-size: 13px; display: flex; justify-content: space-between; border-bottom: 2px solid #030954; padding-bottom: 8px; }
-        table { width: 100%; border-collapse: collapse; font-size: 11.5px; margin-top: 10px; }
-        th, td { border: 1px solid #333; padding: 6px 8px; text-align: left; }
-        th { background: #f1f5f9; font-weight: bold; }
-        .sign-box { margin-top: 42px; display: flex; justify-content: space-between; font-size: 12px; }
-        .sign-line { width: 240px; border-top: 1px solid #000; padding-top: 4px; text-align: center; }
-        @media print { button { display: none; } }
-      </style></head><body>
-      <button onclick="window.print()" style="padding:8px 14px; font-weight:bold; margin-bottom:12px; cursor:pointer;">🖨️ Print / Save PDF</button>
-      <h4>DILG CARAGA • PROJECT DEVELOPMENT AND MANAGEMENT UNIT (PDMU)</h4>
-      <h2>INDIVIDUAL DAILY TASK, SEMINAR &amp; ON-FIELD LOG</h2>
-      <div class="meta">
-        <div><strong>Personnel:</strong> ${esc(member === "ALL" ? "All PDMU Personnel" : member)}</div>
-        <div><strong>Period:</strong> ${esc(dFrom)} to ${esc(dTo)}</div>
-      </div>
-      <table>
-        <thead><tr><th style="width:32px;">#</th><th>Date</th><th>Time</th><th>Name</th><th>Status</th><th>Activity Title / Task</th><th>Project ID(s)</th><th>Location(s) / Venue</th></tr></thead>
-        <tbody>${trHtml}</tbody>
-      </table>
-      <div class="sign-box">
-        <div class="sign-line">Prepared by:<br><strong>${esc(member === "ALL" ? "PDMU Staff" : member)}</strong></div>
-        <div class="sign-line">Noted by:<br><strong>JOJO / JESREEL (PDMU Chief / Asst. Chief)</strong></div>
-      </div>
-      </body></html>`;
-
+    if (!rows.length) { try { alert("Walay log records nga ma-print sa napili nga petsa/pangalan."); } catch (_) {} return; }
+    const trHtml = rows.map((r, i) => `<tr><td style="text-align:center;">${i+1}</td><td>${esc(normalizeDateIso(r.date)||"")}</td><td>${esc(formatTimeOnly(r.time))}</td><td>${esc(r.name)}</td><td>${esc(r.status)}</td><td>${esc(r.note)}</td><td>${esc(r.status==="activity"?(r.projectId||"-"):"N/A")}</td><td>${esc(r.location||"-")}</td></tr>`).join("");
+    const docHtml = `<html><head><title>PDMU Task Log - ${esc(member)}</title><style>body{font-family:Arial,sans-serif;padding:24px;color:#111;}h2,h4{margin:0;text-align:center;}.meta{margin:14px 0;font-size:13px;display:flex;justify-content:space-between;border-bottom:2px solid #030954;padding-bottom:8px;}table{width:100%;border-collapse:collapse;font-size:11.5px;margin-top:10px;}th,td{border:1px solid #333;padding:6px 8px;text-align:left;}th{background:#f1f5f9;font-weight:bold;}.sign-box{margin-top:42px;display:flex;justify-content:space-between;font-size:12px;}.sign-line{width:240px;border-top:1px solid #000;padding-top:4px;text-align:center;}@media print{button{display:none;}}</style></head><body><button onclick="window.print()" style="padding:8px 14px;font-weight:bold;margin-bottom:12px;cursor:pointer;">🖨️ Print / Save PDF</button><h4>DILG CARAGA • PROJECT DEVELOPMENT AND MANAGEMENT UNIT (PDMU)</h4><h2>INDIVIDUAL DAILY TASK, SEMINAR &amp; ON-FIELD LOG</h2><div class="meta"><div><strong>Personnel:</strong> ${esc(member==="ALL"?"All PDMU Personnel":member)}</div><div><strong>Period:</strong> ${esc(dFrom)} to ${esc(dTo)}</div></div><table><thead><tr><th style="width:32px;">#</th><th>Date</th><th>Time</th><th>Name</th><th>Status</th><th>Activity Title / Task</th><th>Project ID(s)</th><th>Location(s) / Venue</th></tr></thead><tbody>${trHtml}</tbody></table><div class="sign-box"><div class="sign-line">Prepared by:<br><strong>${esc(member==="ALL"?"PDMU Staff":member)}</strong></div><div class="sign-line">Noted by:<br><strong>JOJO / JESREEL (PDMU Chief / Asst. Chief)</strong></div></div></body></html>`;
     const win = window.open("", "_blank", "width=960,height=720");
     if (win && win.document) { win.document.open(); win.document.write(docHtml); win.document.close(); return; }
-
-    const printFrame = document.createElement("iframe");
-    printFrame.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;";
-    document.body.appendChild(printFrame);
-    const fDoc = printFrame.contentWindow.document;
-    fDoc.open(); fDoc.write(docHtml); fDoc.close();
-    setTimeout(() => {
-      try { printFrame.contentWindow.focus(); printFrame.contentWindow.print(); } catch (_) {}
-      setTimeout(() => { if (printFrame.parentNode) printFrame.parentNode.removeChild(printFrame); }, 1500);
-    }, 250);
+    const printFrame = document.createElement("iframe"); printFrame.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;";
+    document.body.appendChild(printFrame); const fDoc = printFrame.contentWindow.document; fDoc.open(); fDoc.write(docHtml); fDoc.close();
+    setTimeout(() => { try { printFrame.contentWindow.focus(); printFrame.contentWindow.print(); } catch (_) {} setTimeout(() => { if (printFrame.parentNode) printFrame.parentNode.removeChild(printFrame); }, 1500); }, 250);
   }
-
   function exportTodayLogCsv() {
     const rows = getFilteredLogsForPrint();
     const lines = [["Date","Time","Name","Office","Status","Activity Title / Task","Project ID(s)","Location(s)"].join(",")].concat(
       rows.map(r => [normalizeDateIso(r.date)||"",formatTimeOnly(r.time),r.name,r.province,r.status,r.note,r.status==="activity"?(r.projectId||""):"N/A",r.location||""].map(v => `"${String(v||"").replace(/"/g,'""')}"`).join(","))
     );
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" }));
-    a.download = "PDMU_Task_Log_" + new Date().toISOString().slice(0, 10) + ".csv";
-    a.click();
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" })); a.download = "PDMU_Task_Log_" + new Date().toISOString().slice(0, 10) + ".csv"; a.click();
   }
 
   /* =========================================================================
