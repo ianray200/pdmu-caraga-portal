@@ -1,0 +1,3002 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#030954">
+<title>PDMU Virtual Office 3D — Enhanced</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&family=Plus+Jakarta+Sans:wght@700;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+  :root {
+    --navy-deep: #020636;
+    --navy-main: #030954;
+    --navy-mid: #07116e;
+    --navy-glass: rgba(7, 17, 110, 0.78);
+    --gold-main: #fbbf24;
+    --gold-bright: #fde047;
+    --gold-dark: #f59e0b;
+    --border-gold: rgba(251, 191, 36, 0.42);
+    --border-gold-strong: rgba(251, 191, 36, 0.85);
+    --text-muted: #cbd5e1;
+    --radius-lg: 16px;
+    --radius-md: 12px;
+    --radius-sm: 8px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    background: transparent;
+    width: 100%;
+    overflow-x: hidden;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    color: #fff;
+    -webkit-font-smoothing: antialiased;
+  }
+  body.standalone-full {
+    background: radial-gradient(circle at top center, #0b165e 0%, #020617 65%);
+    min-height: 100vh;
+    padding: 12px;
+  }
+
+  /* Custom sleek scrollbars */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: rgba(3, 9, 84, 0.4); border-radius: 99px; }
+  ::-webkit-scrollbar-thumb { background: rgba(251, 191, 36, 0.45); border-radius: 99px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--gold-main); }
+
+  .vo-shell {
+    width: 100%;
+    max-width: 1400px;
+    margin: 0 auto;
+    background: linear-gradient(160deg, #040c63 0%, #030954 55%, #020638 100%);
+    border: 1.5px solid var(--border-gold-strong);
+    border-bottom: 5px solid var(--gold-dark);
+    border-radius: var(--radius-lg);
+    padding: 12px;
+    position: relative;
+    box-shadow: 0 20px 50px rgba(2, 6, 23, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  }
+  body.standalone-full .vo-shell {
+    max-width: 100%;
+    min-height: calc(100vh - 24px);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+
+  /* Header */
+  .vo-header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 10px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid rgba(251, 191, 36, 0.22);
+  }
+  .vo-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .vo-brand-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: #4ade80;
+    box-shadow: 0 0 10px #4ade80;
+    animation: pulseDot 2s infinite;
+  }
+  @keyframes pulseDot {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.5; transform: scale(1.25); }
+  }
+  .vo-header h2 {
+    font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+    font-size: 18px;
+    font-weight: 800;
+    letter-spacing: 0.3px;
+    color: var(--gold-main);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .badge-3d {
+    background: linear-gradient(135deg, #f97316, #ea580c);
+    color: #fff;
+    font-size: 10px;
+    font-weight: 900;
+    padding: 2px 8px;
+    border-radius: 999px;
+    border: 1px solid var(--gold-bright);
+    box-shadow: 0 2px 8px rgba(249, 115, 22, 0.4);
+  }
+
+  .header-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+  }
+  .sync-pill {
+    font-size: 10.5px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(15, 23, 42, 0.75);
+    backdrop-filter: blur(8px);
+    border: 1px solid rgba(74, 222, 128, 0.65);
+    color: #4ade80;
+    font-weight: 800;
+  }
+  .after-hours-pill {
+    font-size: 10.5px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(88, 28, 135, 0.85);
+    border: 1px solid #e879f9;
+    color: #f5d0fe;
+    font-weight: 800;
+    display: none;
+  }
+  .after-hours-pill.active { display: inline-flex; }
+  .view-only-pill {
+    font-size: 10.5px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(127, 29, 29, 0.88);
+    border: 1px solid #fca5a5;
+    color: #fecaca;
+    font-weight: 800;
+    display: none;
+  }
+  .view-only-pill.active { display: inline-flex; }
+  .install-pwa-btn {
+    background: linear-gradient(135deg, #16a34a, #15803d);
+    color: #fff;
+    border: 1px solid #bbf7d0;
+    border-radius: 999px;
+    padding: 4px 10px;
+    font-family: inherit;
+    font-size: 10.5px;
+    font-weight: 800;
+    cursor: pointer;
+    display: none;
+    align-items: center;
+    gap: 4px;
+    transition: transform 0.15s ease;
+  }
+  .install-pwa-btn.visible { display: inline-flex; }
+  .install-pwa-btn:hover { transform: translateY(-1px); }
+
+  /* Top Controls + Summary Strip */
+  .vo-top-bar {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: stretch;
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+  .vo-tools {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+  }
+  .vo-tools select, .vo-tools button, .vo-tools label {
+    background: rgba(7, 17, 110, 0.9);
+    color: #fff;
+    border: 1.5px solid var(--border-gold);
+    border-radius: var(--radius-sm);
+    padding: 6px 9px;
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    transition: all 0.16s ease;
+  }
+  .vo-tools select:hover, .vo-tools label:hover {
+    border-color: var(--gold-main);
+    background: rgba(12, 26, 145, 0.95);
+  }
+  .vo-tools button:hover {
+    background: var(--gold-main);
+    color: var(--navy-main);
+    border-color: var(--gold-bright);
+    transform: translateY(-1px);
+  }
+  .vo-tools button.dance-btn { background: linear-gradient(135deg, #ec4899, #db2777); border-color: #fbcfe8; }
+  .vo-tools button.snow-btn { background: linear-gradient(135deg, #0284c7, #0369a1); border-color: #bae6fd; }
+  .vo-tools button.log-btn { background: linear-gradient(135deg, #0ea5e9, #0284c7); border-color: #bae6fd; }
+  .vo-tools button.cam-btn { background: linear-gradient(135deg, #4f46e5, #4338ca); border-color: #c7d2fe; }
+  .vo-tools button.dance-btn:hover,
+  .vo-tools button.snow-btn:hover,
+  .vo-tools button.log-btn:hover,
+  .vo-tools button.cam-btn:hover { color: #fff; filter: brightness(1.12); }
+
+  .summary-strip {
+    flex: 1 1 380px;
+    min-width: 0;
+    background: rgba(7, 17, 110, 0.65);
+    backdrop-filter: blur(8px);
+    border: 1.5px solid var(--border-gold);
+    border-radius: 10px;
+    padding: 5px 6px;
+    display: grid;
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    gap: 5px;
+  }
+  .stat-card {
+    background: rgba(3, 9, 84, 0.85);
+    border: 1px solid rgba(251, 191, 36, 0.28);
+    border-radius: 7px;
+    padding: 4px 4px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    min-width: 0;
+    transition: all 0.16s ease;
+  }
+  .stat-card:hover {
+    border-color: var(--gold-main);
+    transform: translateY(-1px);
+    background: rgba(15, 28, 128, 0.9);
+  }
+  .stat-num { font-size: 13.5px; font-weight: 900; line-height: 1.1; }
+  .stat-lbl {
+    font-size: 7.5px;
+    font-weight: 800;
+    letter-spacing: 0.3px;
+    color: #e2e8f0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+    margin-top: 1px;
+  }
+  .c-total { color: #fde047; } .c-online { color: #4ade80; } .c-activity { color: #fb923c; }
+  .c-passlip { color: #facc15; } .c-ptl { color: #2dd4bf; } .c-leave { color: #60a5fa; }
+  .c-absent { color: #cbd5e1; } .c-offline { color: #e879f9; }
+
+  @media (max-width: 1180px) {
+    .summary-strip { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .stat-lbl { font-size: 8px; }
+  }
+
+  /* Main Layout */
+  .vo-main-grid {
+    display: grid;
+    grid-template-columns: 295px minmax(0, 1fr);
+    gap: 10px;
+    align-items: stretch;
+  }
+  body.standalone-full .vo-main-grid {
+    grid-template-columns: 320px minmax(0, 1fr);
+    flex: 1;
+  }
+  .chat-panel-slot, .stage-wrap-slot { min-width: 0; width: 100%; }
+
+  /* Chat Panel */
+  .chat-panel {
+    background: linear-gradient(180deg, rgba(7, 17, 110, 0.92) 0%, rgba(3, 9, 84, 0.96) 100%);
+    border: 1.5px solid var(--border-gold-strong);
+    border-radius: var(--radius-md);
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    height: 550px;
+    overflow: hidden;
+    box-shadow: 0 10px 26px rgba(2, 6, 23, 0.32);
+  }
+  body.standalone-full .chat-panel {
+    height: calc(100vh - 220px);
+    min-height: 510px;
+  }
+  .chat-top {
+    border-bottom: 1px solid rgba(251, 191, 36, 0.3);
+    padding-bottom: 7px;
+    margin-bottom: 8px;
+  }
+  .chat-title {
+    font-size: 13px;
+    font-weight: 900;
+    color: var(--gold-main);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+  }
+  .chat-lock-top-btn {
+    background: rgba(3, 9, 84, 0.9);
+    color: var(--gold-bright);
+    border: 1px solid var(--border-gold);
+    border-radius: 6px;
+    padding: 3px 8px;
+    font-family: inherit;
+    font-size: 10px;
+    font-weight: 800;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .chat-lock-top-btn:hover { background: var(--gold-main); color: var(--navy-main); }
+  .chat-sub { font-size: 10.5px; color: var(--text-muted); margin-top: 2px; }
+
+  .chat-gate-box {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 18px 12px;
+    gap: 10px;
+    background: rgba(2, 6, 54, 0.72);
+    border: 1.5px dashed rgba(251, 191, 36, 0.5);
+    border-radius: 10px;
+    margin-bottom: 8px;
+  }
+  .chat-gate-title { font-size: 13px; font-weight: 900; color: var(--gold-bright); }
+  .chat-gate-desc { font-size: 10.5px; color: var(--text-muted); max-width: 220px; line-height: 1.4; }
+  .chat-gate-input {
+    width: 100%;
+    max-width: 210px;
+    background: var(--navy-mid);
+    color: #fff;
+    border: 1.5px solid var(--gold-main);
+    border-radius: 7px;
+    padding: 7px 10px;
+    font-family: inherit;
+    font-size: 11.5px;
+    text-align: center;
+    outline: none;
+  }
+  .chat-gate-input:focus { box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.25); }
+  .chat-gate-btn {
+    background: linear-gradient(135deg, #fbbf24, #f59e0b);
+    color: var(--navy-main);
+    border: none;
+    border-radius: 7px;
+    padding: 7px 16px;
+    font-family: inherit;
+    font-size: 11.5px;
+    font-weight: 900;
+    cursor: pointer;
+    box-shadow: 0 4px 12px rgba(245, 158, 11, 0.35);
+  }
+
+  .chat-messages {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    display: none;
+    flex-direction: column;
+    gap: 9px;
+    padding-right: 4px;
+    margin-bottom: 8px;
+  }
+  .chat-messages.unlocked { display: flex; }
+  .msg-row { display: flex; align-items: flex-end; gap: 7px; }
+  .msg-row.mine { flex-direction: row-reverse; }
+  .msg-avatar {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    object-fit: cover;
+    object-position: center top;
+    border: 1.5px solid var(--gold-main);
+    background: var(--navy-main);
+    flex-shrink: 0;
+  }
+  .msg-col { display: flex; flex-direction: column; max-width: 78%; }
+  .msg-row.mine .msg-col { align-items: flex-end; }
+  .msg-sender { font-size: 9.5px; font-weight: 800; color: var(--gold-bright); margin-bottom: 2px; }
+  .msg-bubble {
+    background: rgba(3, 9, 84, 0.92);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 12px;
+    padding: 7px 10px;
+    font-size: 11.5px;
+    line-height: 1.38;
+    color: #fff;
+    word-break: break-word;
+  }
+  .msg-row.mine .msg-bubble {
+    background: linear-gradient(135deg, #2563eb, #1d4ed8);
+    border-color: #93c5fd;
+  }
+  .msg-reply-quote {
+    background: rgba(255, 255, 255, 0.08);
+    border-left: 2.5px solid var(--gold-main);
+    border-radius: 4px;
+    padding: 3px 6px;
+    margin-bottom: 4px;
+    font-size: 9.5px;
+    color: #e2e8f0;
+  }
+  .msg-time { font-size: 8.5px; color: #94a3b8; margin-top: 2px; }
+  .msg-actions-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; margin-top: 3px; }
+  .msg-act-btn {
+    background: rgba(3, 9, 84, 0.85);
+    color: #e2e8f0;
+    border: 1px solid rgba(251, 191, 36, 0.3);
+    border-radius: 999px;
+    padding: 1px 6px;
+    font-size: 9.5px;
+    cursor: pointer;
+    transition: all 0.12s ease;
+  }
+  .msg-act-btn:hover, .msg-act-btn.reacted {
+    background: var(--gold-main);
+    color: var(--navy-main);
+    font-weight: 800;
+  }
+  .reply-banner {
+    display: none;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+    background: var(--navy-main);
+    border-left: 3px solid var(--gold-main);
+    border-radius: 6px;
+    padding: 5px 8px;
+    margin-bottom: 6px;
+    font-size: 10px;
+    color: #fde68a;
+  }
+  .reply-banner.active { display: flex; }
+  .reply-cancel-btn { background: transparent; color: #fca5a5; border: none; font-weight: 900; font-size: 11px; cursor: pointer; }
+  .chat-form {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    border-top: 1px solid rgba(251, 191, 36, 0.3);
+    padding-top: 7px;
+  }
+  .chat-form.locked-ui { opacity: 0.55; pointer-events: none; }
+  .chat-user-row { display: flex; gap: 5px; align-items: center; }
+  .chat-user-select {
+    flex: 1;
+    min-width: 0;
+    background: var(--navy-main);
+    color: var(--gold-bright);
+    border: 1px solid var(--border-gold);
+    border-radius: 6px;
+    padding: 5px 6px;
+    font-family: inherit;
+    font-size: 10.5px;
+    font-weight: 800;
+  }
+  .chat-pin-input {
+    width: 64px;
+    background: var(--navy-main);
+    color: #fff;
+    border: 1px solid var(--border-gold);
+    border-radius: 6px;
+    padding: 5px 5px;
+    font-family: inherit;
+    font-size: 10.5px;
+    font-weight: 800;
+    text-align: center;
+  }
+  .chat-pin-badge {
+    font-size: 9px;
+    font-weight: 800;
+    padding: 3px 6px;
+    border-radius: 5px;
+    background: rgba(248, 113, 113, 0.18);
+    border: 1px solid #f87171;
+    color: #fca5a5;
+    white-space: nowrap;
+  }
+  .chat-pin-badge.unlocked {
+    background: rgba(74, 222, 128, 0.18);
+    border-color: #4ade80;
+    color: #4ade80;
+  }
+  .chat-input-row { display: flex; gap: 6px; }
+  .chat-input {
+    flex: 1;
+    min-width: 0;
+    background: var(--navy-main);
+    color: #fff;
+    border: 1.5px solid var(--border-gold);
+    border-radius: 7px;
+    padding: 6px 9px;
+    font-family: inherit;
+    font-size: 11px;
+    outline: none;
+  }
+  .chat-input:focus { border-color: var(--gold-bright); }
+  .chat-send-btn {
+    background: linear-gradient(135deg, #fbbf24, #f59e0b);
+    color: var(--navy-main);
+    border: none;
+    border-radius: 7px;
+    padding: 6px 12px;
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 900;
+    cursor: pointer;
+  }
+
+  /* 3D Stage */
+  .stage-wrap {
+    position: relative;
+    width: 100%;
+    height: 550px;
+    border-radius: var(--radius-md);
+    overflow: hidden;
+    border: 1.5px solid var(--border-gold-strong);
+    background: radial-gradient(circle at 50% 22%, #fffbeb 0%, #fef3c7 50%, #fde68a 100%);
+    user-select: none;
+    touch-action: none;
+    box-shadow: inset 0 0 40px rgba(3, 9, 84, 0.12);
+  }
+  body.standalone-full .stage-wrap {
+    height: calc(100vh - 220px);
+    min-height: 510px;
+  }
+  .stage-wrap.after-hours-dim {
+    background: radial-gradient(circle at 50% 25%, #1e1b4b 0%, #0f172a 70%, #020617 100%);
+  }
+  #threeCanvasHost {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    cursor: grab;
+    touch-action: none;
+  }
+  #threeCanvasHost:active { cursor: grabbing; }
+
+  /* 3D Floating Staff Labels with Actual Faces */
+  .labels-3d-overlay {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    overflow: hidden;
+    z-index: 15;
+  }
+  .tag-3d-card {
+    position: absolute;
+    transform: translate(-50%, -100%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    pointer-events: auto;
+    cursor: pointer;
+    max-width: 230px;
+    transition: transform 0.15s ease;
+  }
+  .tag-3d-card.hidden-out { display: none !important; }
+  .tag-3d-card:hover { z-index: 30; }
+  .tag-3d-card.selected { z-index: 35; }
+  .tag-3d-card.selected .name-row-3d {
+    background: var(--gold-main);
+    color: var(--navy-main);
+    border-color: #0f172a;
+    transform: scale(1.08);
+    box-shadow: 0 4px 14px rgba(251, 191, 36, 0.65);
+  }
+  .tag-3d-card.selected .face-chip-3d {
+    border-color: var(--navy-main);
+    box-shadow: 0 0 0 2px #fde047;
+  }
+  .bubble-tag-3d {
+    padding: 2px 7px;
+    border-radius: 9px;
+    border: 1.5px solid #0f172a;
+    font-size: 8.5px;
+    font-weight: 800;
+    color: #0f172a;
+    margin-bottom: 3px;
+    white-space: normal;
+    text-align: center;
+    line-height: 1.18;
+    max-width: 215px;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.22);
+  }
+  .st-online { background: #4ade80; } .st-activity { background: #fb923c; }
+  .st-passlip { background: #facc15; } .st-ptl { background: #2dd4bf; }
+  .st-leave { background: #60a5fa; } .st-absent { background: #cbd5e1; }
+  .st-offline { background: #e879f9; } .st-coffee { background: #fde047; }
+
+  .name-row-3d {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    background: rgba(255, 255, 255, 0.96);
+    color: #0f172a;
+    border: 1.5px solid #334155;
+    border-radius: 999px;
+    padding: 2px 7px 2px 3px;
+    font-size: 8.5px;
+    font-weight: 900;
+    white-space: nowrap;
+    box-shadow: 0 3px 8px rgba(15, 23, 42, 0.25);
+    transition: all 0.15s ease;
+  }
+  .face-chip-3d {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    object-fit: cover;
+    object-position: center top;
+    border: 1.5px solid #030954;
+    background: #030954;
+    flex-shrink: 0;
+  }
+
+  /* Floating Emote Reactions */
+  .emote-layer {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    overflow: hidden;
+    z-index: 40;
+  }
+  .floating-emote {
+    position: absolute;
+    font-size: 22px;
+    font-weight: 900;
+    transform: translate(-50%, -50%);
+    animation: floatUpFade 1.8s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.45));
+  }
+  @keyframes floatUpFade {
+    0% { opacity: 0; transform: translate(-50%, 0) scale(0.5); }
+    15% { opacity: 1; transform: translate(-50%, -18px) scale(1.2); }
+    100% { opacity: 0; transform: translate(-50%, -95px) scale(0.95); }
+  }
+
+  /* Interactive Staff Action Dock (Glassmorphic) */
+  .interact-dock {
+    position: absolute;
+    bottom: 10px;
+    left: 10px;
+    z-index: 30;
+    display: none;
+    align-items: center;
+    gap: 6px;
+    background: rgba(3, 9, 84, 0.9);
+    backdrop-filter: blur(10px);
+    border: 1.5px solid var(--gold-main);
+    border-radius: 999px;
+    padding: 5px 10px 5px 6px;
+    box-shadow: 0 8px 24px rgba(2, 6, 23, 0.45);
+    animation: slideUpIn 0.2s ease;
+  }
+  .interact-dock.visible { display: inline-flex; flex-wrap: wrap; }
+  @keyframes slideUpIn {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .interact-avatar {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    object-fit: cover;
+    object-position: center top;
+    border: 1.5px solid var(--gold-bright);
+    background: var(--navy-mid);
+  }
+  .interact-name {
+    font-size: 10.5px;
+    font-weight: 900;
+    color: var(--gold-bright);
+    margin-right: 4px;
+    max-width: 110px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .interact-btn {
+    background: rgba(255, 255, 255, 0.1);
+    color: #fff;
+    border: 1px solid rgba(251, 191, 36, 0.45);
+    border-radius: 999px;
+    padding: 4px 8px;
+    font-family: inherit;
+    font-size: 10px;
+    font-weight: 800;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    transition: all 0.14s ease;
+  }
+  .interact-btn:hover {
+    background: var(--gold-main);
+    color: var(--navy-main);
+    transform: translateY(-1px);
+  }
+
+  /* Toast Notification */
+  .vo-toast {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    z-index: 50;
+    background: rgba(3, 9, 84, 0.94);
+    border: 1.5px solid var(--gold-main);
+    color: var(--gold-bright);
+    border-radius: 10px;
+    padding: 7px 12px;
+    font-size: 11px;
+    font-weight: 800;
+    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.4);
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(-6px);
+    transition: all 0.22s ease;
+  }
+  .vo-toast.show { opacity: 1; transform: translateY(0); }
+
+  .hud-3d-corner {
+    position: absolute;
+    bottom: 10px;
+    right: 10px;
+    z-index: 25;
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    background: rgba(3, 9, 84, 0.85);
+    backdrop-filter: blur(8px);
+    border: 1px solid var(--border-gold);
+    border-radius: 999px;
+    padding: 4px 10px;
+    font-size: 9.5px;
+    font-weight: 700;
+    color: #fde68a;
+  }
+  .hud-3d-btn {
+    background: var(--gold-main);
+    color: var(--navy-main);
+    border: none;
+    border-radius: 999px;
+    padding: 2px 8px;
+    font-family: inherit;
+    font-size: 9.5px;
+    font-weight: 900;
+    cursor: pointer;
+  }
+  .prov-3d-banner {
+    display: none;
+    position: absolute;
+    top: 12px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 25;
+    background: rgba(3, 9, 84, 0.92);
+    backdrop-filter: blur(8px);
+    color: var(--gold-bright);
+    border: 1.5px solid var(--gold-main);
+    border-radius: 999px;
+    padding: 5px 14px;
+    font-size: 10.5px;
+    font-weight: 900;
+    white-space: nowrap;
+  }
+  .prov-3d-banner.active { display: block; }
+  .dance-banner {
+    position: absolute;
+    top: 12px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 45;
+    display: none;
+    align-items: center;
+    gap: 8px;
+    background: rgba(15, 23, 42, 0.94);
+    border: 2px solid #f472b6;
+    border-radius: 999px;
+    padding: 5px 14px;
+    font-size: 11px;
+    font-weight: 900;
+    color: var(--gold-bright);
+    box-shadow: 0 0 20px rgba(244, 114, 182, 0.5);
+  }
+  .dance-banner.active { display: inline-flex; }
+  .dance-stop-btn {
+    background: #ef4444;
+    color: #fff;
+    border: 1px solid #fff;
+    border-radius: 999px;
+    padding: 2px 9px;
+    font-size: 9.5px;
+    font-weight: 900;
+    cursor: pointer;
+  }
+
+  /* Footer Control Bar */
+  .vo-footer {
+    margin-top: 10px;
+    background: rgba(7, 17, 110, 0.85);
+    backdrop-filter: blur(8px);
+    border: 1px solid var(--border-gold);
+    border-radius: 10px;
+    padding: 9px 12px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    font-size: 11px;
+  }
+  .selected-user-wrap {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+  .selected-face-thumb {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    object-fit: cover;
+    object-position: center top;
+    border: 2px solid var(--gold-main);
+    background: var(--navy-main);
+    display: none;
+  }
+  .selected-face-thumb.visible { display: block; }
+  .controls-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+  }
+  .controls-group.view-only-locked button,
+  .controls-group.view-only-locked input {
+    opacity: 0.42;
+    pointer-events: none;
+    cursor: not-allowed;
+  }
+  .note-input {
+    background: var(--navy-main);
+    color: #fff;
+    border: 1.5px solid var(--border-gold);
+    border-radius: 7px;
+    padding: 6px 9px;
+    font-family: inherit;
+    font-size: 11px;
+    min-width: 185px;
+    outline: none;
+  }
+  .note-input:focus { border-color: var(--gold-bright); }
+  .task-set-btn {
+    background: linear-gradient(135deg, #fbbf24, #f59e0b);
+    color: var(--navy-main);
+    border: none;
+    border-radius: 7px;
+    padding: 6px 10px;
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 900;
+    cursor: pointer;
+  }
+  .pin-lock-status, .timing-pill {
+    font-size: 10px;
+    font-weight: 800;
+    padding: 3px 8px;
+    border-radius: 999px;
+    border: 1px solid var(--border-gold);
+    background: var(--navy-main);
+    color: var(--gold-bright);
+  }
+  .checkin-btn {
+    background: linear-gradient(135deg, #16a34a, #15803d);
+    color: #fff;
+    border: 1.5px solid #bbf7d0;
+    border-radius: 7px;
+    padding: 6px 11px;
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 900;
+    cursor: pointer;
+  }
+  .checkout-btn {
+    background: linear-gradient(135deg, #dc2626, #b91c1c);
+    color: #fff;
+    border: 1.5px solid #fecaca;
+    border-radius: 7px;
+    padding: 6px 11px;
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 900;
+    cursor: pointer;
+  }
+  .status-btns { display: flex; flex-wrap: wrap; gap: 4px; }
+  .status-btns button {
+    font-family: inherit;
+    font-size: 10.5px;
+    font-weight: 800;
+    padding: 5px 8px;
+    border-radius: 6px;
+    border: 1.5px solid #0f172a;
+    cursor: pointer;
+    color: #0f172a;
+    transition: transform 0.12s ease;
+  }
+  .status-btns button:hover { transform: translateY(-1px); filter: brightness(1.06); }
+
+  /* Modals */
+  .pin-modal-backdrop, .log-modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(2, 6, 23, 0.82);
+    backdrop-filter: blur(6px);
+    z-index: 1000;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 14px;
+  }
+  .pin-modal-backdrop.open, .log-modal-backdrop.open { display: flex; }
+  .pin-modal-card {
+    width: 100%;
+    max-width: 540px;
+    background: linear-gradient(160deg, #050d6b, #030954);
+    border: 2px solid var(--gold-main);
+    border-radius: 16px;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    text-align: center;
+    box-shadow: 0 24px 50px rgba(0, 0, 0, 0.65);
+  }
+  .pin-modal-title { font-size: 17px; font-weight: 900; color: var(--gold-main); }
+  .pin-modal-sub { font-size: 12.5px; color: #e2e8f0; line-height: 1.4; }
+  .honor-rule-box {
+    background: rgba(251, 191, 36, 0.14);
+    border: 1px solid var(--gold-main);
+    border-radius: 9px;
+    padding: 9px 12px;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: #fde68a;
+    line-height: 1.4;
+  }
+  .field-details-box {
+    display: none;
+    flex-direction: column;
+    gap: 9px;
+    text-align: left;
+    background: rgba(7, 17, 110, 0.85);
+    border: 1px solid var(--border-gold);
+    border-radius: 10px;
+    padding: 12px;
+  }
+  .field-details-box.visible { display: flex; }
+  .field-lbl { font-size: 11.5px; font-weight: 800; color: var(--gold-bright); margin-bottom: 4px; }
+  .pin-modal-input {
+    width: 100%;
+    background: var(--navy-main);
+    color: var(--gold-bright);
+    border: 1.5px solid var(--gold-main);
+    border-radius: 8px;
+    padding: 9px 12px;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 800;
+    text-align: center;
+    outline: none;
+  }
+  .pin-modal-input.left-txt { text-align: left; color: #fff; font-weight: 600; font-size: 12.5px; }
+  .pin-modal-err { font-size: 11.5px; font-weight: 800; color: #fca5a5; min-height: 15px; }
+  .pin-modal-actions { display: flex; gap: 10px; justify-content: center; }
+  .pin-confirm-btn {
+    background: linear-gradient(135deg, #16a34a, #15803d);
+    color: #fff;
+    border: 1.5px solid #bbf7d0;
+    border-radius: 8px;
+    padding: 8px 18px;
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 900;
+    cursor: pointer;
+  }
+  .pin-cancel-btn {
+    background: #334155;
+    color: #fff;
+    border: 1px solid #94a3b8;
+    border-radius: 8px;
+    padding: 8px 16px;
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 800;
+    cursor: pointer;
+  }
+
+  .log-modal-card {
+    width: 100%;
+    max-width: 980px;
+    max-height: 84vh;
+    background: linear-gradient(160deg, #050d6b, #030954);
+    border: 2px solid var(--gold-main);
+    border-radius: 14px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .log-modal-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    border-bottom: 1px solid rgba(251, 191, 36, 0.3);
+    padding-bottom: 8px;
+  }
+  .log-modal-head h3 { font-size: 14.5px; font-weight: 900; color: var(--gold-main); }
+  .log-table-wrap {
+    overflow: auto;
+    flex: 1;
+    border: 1px solid rgba(251, 191, 36, 0.28);
+    border-radius: 8px;
+  }
+  table.log-tbl { width: 100%; border-collapse: collapse; font-size: 11px; }
+  table.log-tbl th, table.log-tbl td {
+    padding: 7px 9px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    text-align: left;
+  }
+  table.log-tbl th {
+    background: var(--navy-mid);
+    color: var(--gold-bright);
+    font-weight: 900;
+    position: sticky;
+    top: 0;
+  }
+  table.log-tbl tr:hover td { background: rgba(251, 191, 36, 0.07); }
+
+  /* Mobile Responsive */
+  .mobile-bottom-nav { display: none; }
+  @media (max-width: 780px) {
+    html, body { background: var(--navy-main); min-height: 100dvh; padding: 0 0 60px 0; margin: 0; width: 100%; overflow-x: hidden; }
+    .vo-shell { width: 100%; max-width: 100%; border-radius: 0; border: none; padding: 8px 0 0 0; box-shadow: none; }
+    .vo-header, .vo-top-bar { padding: 0 8px; }
+    .summary-strip { grid-template-columns: repeat(4, minmax(0, 1fr)); width: 100%; }
+    .vo-main-grid { grid-template-columns: minmax(0, 1fr); width: 100%; gap: 0; }
+    .chat-panel { height: calc(100dvh - 215px); min-height: 360px; border-radius: 0; border-left: none; border-right: none; }
+    .stage-wrap { width: 100%; height: calc(100dvh - 215px); min-height: 360px; border-radius: 0; border-left: none; border-right: none; }
+    body.tab-checkin .stage-wrap { height: calc(100dvh - 385px); min-height: 240px; }
+    .vo-footer { margin-top: 0; padding: 9px 10px; border-radius: 0; border-left: none; border-right: none; }
+    .note-input { min-width: 100%; }
+    .interact-dock { bottom: 44px; left: 8px; right: 8px; border-radius: 12px; justify-content: center; }
+    .hud-3d-corner { bottom: 6px; right: 6px; font-size: 8.5px; }
+    body.mobile-tab-mode .stage-wrap-slot,
+    body.mobile-tab-mode .chat-panel-slot,
+    body.mobile-tab-mode .vo-footer { display: none; }
+    body.mobile-tab-mode.tab-floor .stage-wrap-slot,
+    body.mobile-tab-mode.tab-chat .chat-panel-slot,
+    body.mobile-tab-mode.tab-checkin .stage-wrap-slot { display: block; }
+    body.mobile-tab-mode.tab-checkin .vo-footer { display: flex; }
+    .mobile-bottom-nav {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      position: fixed;
+      left: 0; right: 0; bottom: 0;
+      background: var(--navy-main);
+      border-top: 2px solid var(--gold-main);
+      padding: 5px 5px calc(5px + env(safe-area-inset-bottom));
+      z-index: 950;
+      gap: 4px;
+    }
+    .mob-nav-btn {
+      background: var(--navy-mid);
+      color: #e2e8f0;
+      border: 1px solid rgba(251, 191, 36, 0.4);
+      border-radius: 8px;
+      padding: 5px 4px;
+      font-family: inherit;
+      font-size: 9.5px;
+      font-weight: 800;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+    }
+    .mob-nav-btn.active { background: var(--gold-main); color: var(--navy-main); border-color: #fff; }
+  }
+</style>
+</head>
+<body class="mobile-tab-mode tab-floor">
+
+<div class="vo-shell">
+  <div class="vo-header">
+    <div class="vo-brand">
+      <span class="vo-brand-dot" title="Live Office"></span>
+      <h2>PDMU VIRTUAL OFFICE <span class="badge-3d">3D</span></h2>
+    </div>
+    <div class="header-pills">
+      <button type="button" class="install-pwa-btn" id="installPwaBtn" onclick="installPwaApp()">📲 Install App</button>
+      <span class="view-only-pill" id="viewOnlyPill">👁 VIEW ONLY (OTHER OFFICE)</span>
+      <span class="after-hours-pill" id="afterHoursPill">🌙 7:30 PM+ • AUTO-OFFLINE</span>
+      <span class="sync-pill" id="syncPill">Syncing...</span>
+    </div>
+  </div>
+
+  <div class="vo-top-bar">
+    <div class="vo-tools">
+      <button type="button" onclick="fetchFromSheet(true)">🔄 Sync Sheet</button>
+      <select id="provFilter" onchange="renderFloor()">
+        <option value="Regional">Regional Office</option>
+        <option value="PDI">Province of Dinagat Islands (PDI)</option>
+        <option value="SDN">Surigao del Norte (SDN)</option>
+        <option value="ADN">Agusan del Norte (ADN)</option>
+        <option value="ADS">Agusan del Sur (ADS)</option>
+        <option value="SDS">Surigao del Sur (SDS)</option>
+      </select>
+      <select id="statusFilter" onchange="renderFloor()">
+        <option value="ALL">Show All</option>
+        <option value="online">Online / In Office</option>
+        <option value="activity">Activity / Gawas</option>
+        <option value="passlip">Passlip</option>
+        <option value="ptl">PTL</option>
+        <option value="leave">On Leave</option>
+        <option value="absent">Absent</option>
+        <option value="offline">Offline</option>
+      </select>
+      <label><input type="checkbox" id="hideOutChk" onchange="renderFloor()"> Hide Out</label>
+      <button type="button" class="snow-btn" id="snowToggleBtn" onclick="toggleSnowEffect()">❄️ Snow</button>
+      <button type="button" class="dance-btn" onclick="startDanceBreak(30)">🪩 3PM Dance</button>
+      <button type="button" class="log-btn" onclick="openTodayLogModal()">📋 Log</button>
+      <button type="button" class="cam-btn" onclick="reset3DCamera()">🎥 Reset Cam</button>
+    </div>
+
+    <div class="summary-strip">
+      <div class="stat-card" onclick="quickFilter('ALL')"><span class="stat-num c-total" id="cntTotal">0</span><span class="stat-lbl">TOTAL</span></div>
+      <div class="stat-card" onclick="quickFilter('online')"><span class="stat-num c-online" id="cntOnline">0</span><span class="stat-lbl">IN OFFICE</span></div>
+      <div class="stat-card" onclick="quickFilter('activity')"><span class="stat-num c-activity" id="cntActivity">0</span><span class="stat-lbl">GAWAS / ACT</span></div>
+      <div class="stat-card" onclick="quickFilter('passlip')"><span class="stat-num c-passlip" id="cntPasslip">0</span><span class="stat-lbl">PASSLIP</span></div>
+      <div class="stat-card" onclick="quickFilter('ptl')"><span class="stat-num c-ptl" id="cntPtl">0</span><span class="stat-lbl">PTL</span></div>
+      <div class="stat-card" onclick="quickFilter('leave')"><span class="stat-num c-leave" id="cntLeave">0</span><span class="stat-lbl">ON LEAVE</span></div>
+      <div class="stat-card" onclick="quickFilter('absent')"><span class="stat-num c-absent" id="cntAbsent">0</span><span class="stat-lbl">ABSENT</span></div>
+      <div class="stat-card" onclick="quickFilter('offline')"><span class="stat-num c-offline" id="cntOffline">0</span><span class="stat-lbl">OFFLINE</span></div>
+    </div>
+  </div>
+
+  <div class="vo-main-grid">
+    <div class="chat-panel-slot">
+      <aside class="chat-panel">
+        <div style="display:flex; flex-direction:column; flex:1; min-height:0;">
+          <div class="chat-top">
+            <div class="chat-title">
+              <span>💬 PDMU CHATBOX</span>
+              <button type="button" class="chat-lock-top-btn" id="lockConvoBtn" onclick="lockConvoPanel()">🔒 Lock</button>
+            </div>
+            <div class="chat-sub" id="chatSubLabel">Enter chat passkey to view &amp; join convo</div>
+          </div>
+          <div class="chat-gate-box" id="chatGateBox">
+            <div class="chat-gate-title">🔒 PRIVATE PDMU CONVO</div>
+            <div class="chat-gate-desc">Hidden from public view. Enter the team chat passkey to read and send messages.</div>
+            <input type="password" id="convoPasskeyInput" class="chat-gate-input" placeholder="Enter Passkey" onkeydown="if(event.key==='Enter') unlockConvoPanel()">
+            <button type="button" class="chat-gate-btn" onclick="unlockConvoPanel()">Unlock Chat</button>
+            <div id="chatGateError" style="font-size:10px; color:#fca5a5; min-height:14px;"></div>
+          </div>
+          <div class="chat-messages" id="chatMessages"></div>
+        </div>
+        <div>
+          <div class="reply-banner" id="replyBanner">
+            <span id="replyBannerText">Replying to...</span>
+            <button type="button" class="reply-cancel-btn" onclick="clearReplyTarget()">✕</button>
+          </div>
+          <form class="chat-form locked-ui" id="chatForm" onsubmit="sendChatMessage(event)">
+            <div class="chat-user-row">
+              <select id="chatSenderSelect" class="chat-user-select" onchange="onChatSenderChange()"></select>
+              <input type="password" id="chatPinInput" class="chat-pin-input" placeholder="PIN" maxlength="12" oninput="onChatPinInput()">
+              <span class="chat-pin-badge" id="chatPinBadge">🔒 PIN</span>
+            </div>
+            <div class="chat-input-row">
+              <input type="text" id="chatInput" class="chat-input" placeholder="Type message..." maxlength="280">
+              <button type="submit" class="chat-send-btn">Send</button>
+            </div>
+          </form>
+        </div>
+      </aside>
+    </div>
+
+    <div class="stage-wrap-slot">
+      <div class="stage-wrap" id="stageWrap">
+        <div class="vo-toast" id="voToast">👋 Sent a wave!</div>
+        <div class="dance-banner" id="danceBanner">
+          <span>🪩 3:00 PM DANCE BREAK!</span>
+          <span id="danceTimerText">30:00</span>
+          <button type="button" class="dance-stop-btn" onclick="stopDanceBreak()">End</button>
+        </div>
+        <div class="prov-3d-banner" id="prov3dBanner">PROVINCIAL OFFICE • VIEW ONLY</div>
+        <div id="threeCanvasHost"></div>
+        <div class="labels-3d-overlay" id="labels3dOverlay"></div>
+        <div class="emote-layer" id="emoteLayer"></div>
+
+        <!-- Floating User Interaction Dock -->
+        <div class="interact-dock" id="interactDock">
+          <img class="interact-avatar" id="interactAvatar" src="" alt="">
+          <span class="interact-name" id="interactName">Member</span>
+          <button type="button" class="interact-btn" onclick="interactWithSelected('wave')" title="Wave Hello">👋 Wave</button>
+          <button type="button" class="interact-btn" onclick="interactWithSelected('kudos')" title="Send Kudos / Clap">👏 Kudos</button>
+          <button type="button" class="interact-btn" onclick="interactWithSelected('coffee')" title="Send Coffee">☕ Coffee</button>
+          <button type="button" class="interact-btn" onclick="focusOnSelected3D()" title="Zoom to Desk">🎯 Focus</button>
+          <button type="button" class="interact-btn" onclick="pingSelectedInChat()" title="Mention in Chat">💬 @Ping</button>
+        </div>
+
+        <div class="hud-3d-corner">
+          <span>🤏 Pinch Zoom • Drag Rotate • Tap Staff</span>
+          <button type="button" class="hud-3d-btn" onclick="reset3DCamera()">Reset</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="vo-footer">
+    <div class="selected-user-wrap">
+      <img id="selectedFaceThumb" class="selected-face-thumb" src="" alt="">
+      <div id="selectedInfo">Click a member on the 3D office to select</div>
+      <span class="pin-lock-status" id="actionPinStatus">👆 Click User First</span>
+      <span class="timing-pill" id="timingBadge">--</span>
+      <span style="font-size:10px; color:#cbd5e1;" id="checkTimesInfo">In: -- | Out: --</span>
+    </div>
+    <div class="controls-group" id="actionControlsGroup">
+      <button type="button" class="checkin-btn" onclick="requestPinAction('CHECK_IN')">✅ Check-In</button>
+      <button type="button" class="checkout-btn" onclick="requestPinAction('CHECK_OUT')">🚪 Check-Out</button>
+      <input type="text" id="noteInput" class="note-input" placeholder="Current task or seminar/training title...">
+      <button type="button" class="task-set-btn" onclick="openQuickTaskModal()">✏️ Set Task</button>
+      <div class="status-btns">
+        <button type="button" style="background:#4ade80;" onclick="requestPinAction('STATUS_ONLINE')">Online</button>
+        <button type="button" style="background:#fb923c;" onclick="requestPinAction('STATUS_ACTIVITY')">Activity</button>
+        <button type="button" style="background:#facc15;" onclick="requestPinAction('STATUS_PASSLIP')">Passlip</button>
+        <button type="button" style="background:#2dd4bf;" onclick="requestPinAction('STATUS_PTL')">PTL</button>
+        <button type="button" style="background:#60a5fa;" onclick="requestPinAction('STATUS_LEAVE')">Leave</button>
+        <button type="button" style="background:#cbd5e1;" onclick="requestPinAction('STATUS_ABSENT')">Absent</button>
+        <button type="button" style="background:#e879f9;" onclick="requestPinAction('STATUS_OFFLINE')">Offline</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<nav class="mobile-bottom-nav">
+  <button type="button" class="mob-nav-btn active" id="mobBtnFloor" onclick="switchMobileTab('floor')">🏢<span>3D Office</span></button>
+  <button type="button" class="mob-nav-btn" id="mobBtnCheckin" onclick="switchMobileTab('checkin')">✅<span>Check-In</span></button>
+  <button type="button" class="mob-nav-btn" id="mobBtnChat" onclick="switchMobileTab('chat')">💬<span>Chat</span></button>
+  <button type="button" class="mob-nav-btn" id="mobBtnLogs" onclick="openTodayLogModal()">📋<span>Logs</span></button>
+</nav>
+
+<div class="pin-modal-backdrop" id="pinModalBackdrop" onclick="if(event.target===this) closePinModal()">
+  <div class="pin-modal-card">
+    <div class="pin-modal-title" id="pinModalTitle">ENTER PIN</div>
+    <div class="pin-modal-sub" id="pinModalSub">Enter your PIN to continue.</div>
+    <div class="honor-rule-box" id="honorRuleBox">⚠️ Honor Rule: Check-in only when physically at the office / on duty, and set accurate status &amp; activity details.</div>
+
+    <div class="field-details-box" id="fieldDetailsBox">
+      <div>
+        <div class="field-lbl">Activity Title / Seminar / Training / Task:</div>
+        <input type="text" id="taskModalInput" class="pin-modal-input left-txt" placeholder="e.g. Subaybayan Training / Field Inspection / FB Posting" maxlength="160">
+      </div>
+      <div>
+        <div class="field-lbl">Project ID(s) <span style="color:#cbd5e1; font-weight:400;">(optional • on-field only • comma-separated if multiple)</span>:</div>
+        <input type="text" id="projectIdModalInput" class="pin-modal-input left-txt" placeholder="e.g. FA-OI-22-16-67-14-000-1, FA-OI-22-16-67-14-000-2" maxlength="180">
+      </div>
+      <div>
+        <div class="field-lbl">Location(s) / Venue / Brgy / Mun. <span style="color:#cbd5e1; font-weight:400;">(optional • comma-separated if multiple)</span>:</div>
+        <input type="text" id="locationModalInput" class="pin-modal-input left-txt" placeholder="e.g. Butuan City / Brgy. Roxas, Brgy. San Isidro" maxlength="180">
+      </div>
+    </div>
+
+    <input type="password" id="pinModalInput" class="pin-modal-input" placeholder="Enter PIN" maxlength="12" autocomplete="off" onkeydown="if(event.key==='Enter'){event.preventDefault();confirmPinModal();}">
+    <div class="pin-modal-err" id="pinModalErr"></div>
+    <div class="pin-modal-actions">
+      <button type="button" class="pin-confirm-btn" onclick="confirmPinModal()">Confirm</button>
+      <button type="button" class="pin-cancel-btn" onclick="closePinModal()">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<div class="log-modal-backdrop" id="logModalBackdrop" onclick="if(event.target===this) closeTodayLogModal()">
+  <div class="log-modal-card">
+    <div class="log-modal-head">
+      <h3>📋 INDIVIDUAL TASK &amp; ATTENDANCE LOG</h3>
+      <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
+        <select id="logMemberFilter" onchange="renderTodayLogTable()" style="background:#07116e; color:#fde047; border:1px solid #fbbf24; border-radius:6px; padding:4px 7px; font-size:10.5px; font-weight:800;">
+          <option value="ALL">All Members</option>
+        </select>
+        <input type="date" id="logDateFrom" onchange="renderTodayLogTable()" style="background:#07116e; color:#fff; border:1px solid #fbbf24; border-radius:6px; padding:3px 6px; font-size:10px;">
+        <input type="date" id="logDateTo" onchange="renderTodayLogTable()" style="background:#07116e; color:#fff; border:1px solid #fbbf24; border-radius:6px; padding:3px 6px; font-size:10px;">
+        <button type="button" class="chat-lock-top-btn" style="background:#16a34a; color:#fff; border-color:#bbf7d0;" onclick="printIndividualTaskLog()">🖨️ Print</button>
+        <button type="button" class="chat-lock-top-btn" onclick="exportTodayLogCsv()">⬇ CSV</button>
+        <button type="button" class="chat-lock-top-btn" onclick="closeTodayLogModal()">✕ Close</button>
+      </div>
+    </div>
+    <div class="log-table-wrap">
+      <table class="log-tbl">
+        <thead><tr><th>Date</th><th>Time</th><th>Name</th><th>Status</th><th>Activity Title / Task</th><th>Project ID(s)</th><th>Location(s)</th></tr></thead>
+        <tbody id="logTableBody"><tr><td colspan="7">Loading logs...</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+  if (window.self === window.top) {
+    document.body.classList.add("standalone-full");
+  }
+
+  /* =========================================================================
+     PORTAL MIGRATION CONFIG (Update these when moving to your own GitHub!)
+     ========================================================================= */
+  const PORTAL_CONFIG = {
+    // Replace with your new GitHub Pages URL once deployed:
+    GITHUB_PAGES_URL: "https://pdmuweb.github.io/pdmu-virtual-office/",
+    // Google Apps Script Web App URL (keeps all existing Sheets logs, chat & PINs working):
+    APPS_SCRIPT_URL: "https://script.google.com/macros/s/AKfycbw7-3e7fOJ_cNRqbFQNBmZ2K-XnU15C-MDLiYRVOrYwMJtTeF_Y-ZA04QnXmVzSkR-f/exec",
+    CONVO_PASSKEY: "PDMU2026",
+    // Tip: Place wall1.jpg, wall2.JPG, wall3.jpeg, wall4.png in the same repo folder
+    // and use relative paths ("./wall1.jpg") so they work automatically on your new GitHub account!
+    WALL_PHOTO_URLS: [
+      "./wall1.jpg",
+      "./wall2.JPG",
+      "./wall3.jpeg",
+      "./wall4.png"
+    ],
+    // Fallback URLs if local relative wall images aren't uploaded yet:
+    WALL_PHOTO_FALLBACKS: [
+      "https://pdmuweb.github.io/pdmu-virtual-office/wall1.jpg",
+      "https://pdmuweb.github.io/pdmu-virtual-office/wall2.JPG",
+      "https://pdmuweb.github.io/pdmu-virtual-office/wall3.jpeg",
+      "https://pdmuweb.github.io/pdmu-virtual-office/wall4.png"
+    ]
+  };
+
+  const APPS_SCRIPT_URL = PORTAL_CONFIG.APPS_SCRIPT_URL;
+  const CONVO_PASSKEY = PORTAL_CONFIG.CONVO_PASSKEY;
+  const DANCE_BREAK_MINUTES = 30;
+  const COFFEE_DURATION_MS = 60000;
+  const COFFEE_INTERVAL_MS = 180000;
+  const PROVINCE_CODES = ["PDI", "SDN", "ADN", "ADS", "SDS"];
+
+  const DEFAULT_AVATAR = "data:image/svg+xml;utf8," + encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48">' +
+    '<rect width="48" height="48" rx="24" fill="#030954"/>' +
+    '<circle cx="24" cy="18" r="8" fill="#fcd34d"/>' +
+    '<path d="M10 42c0-7.5 6-12.5 14-12.5S38 34.5 38 42" fill="#2563eb"/></svg>'
+  );
+
+  /* Staff Portrait URLs (Used on 3D Floating Face Badges, 3D Portrait Medallions, Footer & Chat)
+     You can also add Provincial staff portrait URLs here from pdmu13.com/about-us or Google Drive! */
+  const MEMBER_AVATARS = {
+    "Jojo (Chief)": "https://drive.google.com/thumbnail?id=1inSLucU7wifxYKpCtQjj66M_Ey6Hfv9j&sz=w160",
+    "Jesreel (Asst. Chief)": "https://drive.google.com/thumbnail?id=1p-v3_T9aIm8bGpPBnHKzbfzDQuNM8rdY&sz=w160",
+    "Airah": "https://drive.google.com/thumbnail?id=1Vwm7qNKtAWnI_KQVMldCJA413mKBDRGn&sz=w160",
+    "Shaira": "https://drive.google.com/thumbnail?id=1X_ZzeGR46oy_D6A2_XxoqnBsR58rWMj7&sz=w160",
+    "Nuelson": "https://drive.google.com/thumbnail?id=16X951oJSq4x5HEhYqY5O8_3s1jBZsf9Q&sz=w160",
+    "Darren": "https://drive.google.com/thumbnail?id=14bh12ADLFt37NBt1iRc_dD-V9jghZkMC&sz=w160",
+    "Rachel": "https://drive.google.com/thumbnail?id=1iioZLtnl1eDLufmPUeBBBCN64NoVmUkH&sz=w160",
+    "Carl": "https://drive.google.com/thumbnail?id=1edAGef8yv4b4ZgM-JPH5_5yMK_X4HWXa&sz=w160",
+    "Lee": "https://drive.google.com/thumbnail?id=1BwoPIds6jtxO-4tJ2jsrl4pUjfLjoMUq&sz=w160",
+    "Aisley": "https://drive.google.com/thumbnail?id=1fRZNMO1iErFFpH3d-SbJTJAKhGXrPdxE&sz=w160",
+    "AJ Boy": "https://drive.google.com/thumbnail?id=1PEnAvc55qbaWRSZEP5OVwABa0Y0XZB70&sz=w160",
+    "Jill": "https://drive.google.com/thumbnail?id=1xPwUD2Rrz8OoCTorhcoEFkXPqCNV1Fm9&sz=w160",
+    "Kiarah": "https://drive.google.com/thumbnail?id=1HdIOx4ftG8-JCn2c3EyCRsy5QBETERSL&sz=w160",
+    "Cyrus": "https://drive.google.com/thumbnail?id=1V_C3niY-Gf_yMS0lvusO2ftV2JUPPGSU&sz=w160",
+    "Jay": "https://drive.google.com/thumbnail?id=1b5fpW93DPLO0Qe2a4Tr4ZEesFgzMqTV3&sz=w160",
+    "Ian": "https://drive.google.com/thumbnail?id=1rAv7s-rEy4v7wzpSJrKlBTU_X9R02Ye_&sz=w160",
+    "Kirsten": "https://drive.google.com/thumbnail?id=1zUICo-PKQgF24Mp3BFaa90uP5oNjwH6x&sz=w160",
+    "Christian": "https://drive.google.com/thumbnail?id=1r5y8_j-xb2zUpRYTdzPVwrpyzOixDJvD&sz=w160",
+    "Alvin": "https://drive.google.com/thumbnail?id=1OynwukEyXvpJ5HCF0vr4MNn_IY_sg7e4&sz=w160"
+  };
+
+  const PEOPLE = [
+    { name: "Airah", x: 30, y: 12, hair: "#5c3a21", shirt: "#f472b6", pigtails: true, hairtie: "#ec4899", status: "offline", note: "", projectId: "", location: "", province: "Regional", checkInAt: "", checkOutAt: "" },
+    { name: "Shaira", x: 10, y: 26, hair: "#27272a", shirt: "#fb923c", status: "offline", note: "", projectId: "", location: "", province: "Regional", checkInAt: "", checkOutAt: "" },
+    { name: "Darren", x: 23, y: 26, hair: "#5c3a21", shirt: "#f97316", stripe: true, status: "offline", note: "", projectId: "", location: "", province: "Regional", checkInAt: "", checkOutAt: "" },
+    { name: "Rachel", x: 36, y: 26, hair: "#4a2c18", shirt: "#ec4899", pigtails: true, hairtie: "#38bdf8", status: "offline", note: "", projectId: "", location: "", province: "Regional", checkInAt: "", checkOutAt: "" },
+    { name: "Carl", x: 49, y: 26, hair: "#1e1b4b", shirt: "#3b82f6", status: "offline", note: "", projectId: "", location: "", province: "Regional", checkInAt: "", checkOutAt: "" },
+    { name: "Nuelson", x: 10, y: 42, hair: "#18181b", shirt: "#10b981", status: "offline", note: "", projectId: "", location: "", province: "Regional", checkInAt: "", checkOutAt: "" },
+    { name: "Aisley", x: 23, y: 42, hair: "#451a03", shirt: "#eab308", stripe: true, status: "offline", note: "", projectId: "", location: "", province: "Regional", checkInAt: "", checkOutAt: "" },
+    { name: "AJ Boy", x: 36, y: 42, hair: "#0f172a", shirt: "#6366f1", status: "offline", note: "", projectId: "", location: "", province: "Regional", checkInAt: "", checkOutAt: "" },
+    { name: "Jill", x: 49, y: 42, hair: "#27272a", shirt: "#ec4899", pigtails: true, hairtie: "#facc15", status: "offline", note: "", projectId: "", location: "", province: "Regional", checkInAt: "", checkOutAt: "" },
+    { name: "Lee", x: 10, y: 58, hair: "#27272a", shirt: "#14b8a6", status: "offline", note: "", projectId: "", location: "", province: "Regional", checkInAt: "", checkOutAt: "" },
+    { name: "Kiarah", x: 23, y: 58, hair: "#3b2314", shirt: "#a855f7", pigtails: true, hairtie: "#f472b6", status: "offline", note: "", projectId: "", location: "", province: "Regional", checkInAt: "", checkOutAt: "" },
+    { name: "Cyrus", x: 36, y: 58, hair: "#1e1b4b", shirt: "#f97316", stripe: true, status: "offline", note: "", projectId: "", location: "", province: "Regional", checkInAt: "", checkOutAt: "" },
+    { name: "Jay", x: 49, y: 58, hair: "#451a03", shirt: "#22c55e", status: "offline", note: "", projectId: "", location: "", province: "Regional", checkInAt: "", checkOutAt: "" },
+    { name: "Ian", x: 10, y: 74, hair: "#27272a", shirt: "#2563eb", status: "offline", note: "", projectId: "", location: "", province: "Regional", checkInAt: "", checkOutAt: "" },
+    { name: "Kirsten", x: 83, y: 20, hair: "#4a2c18", shirt: "#f43f5e", pigtails: true, hairtie: "#fbbf24", status: "offline", note: "", projectId: "", location: "", province: "Regional", checkInAt: "", checkOutAt: "" },
+    { name: "Christian", x: 83, y: 38, hair: "#1e293b", shirt: "#0ea5e9", status: "offline", note: "", projectId: "", location: "", province: "Regional", checkInAt: "", checkOutAt: "" },
+    { name: "Jojo (Chief)", x: 86, y: 74, hair: "#1e293b", shirt: "#ec4899", pigtails: false, status: "offline", note: "", projectId: "", location: "", province: "Regional", checkInAt: "", checkOutAt: "" },
+    { name: "Alvin", x: 49, y: 86, hair: "#0f172a", shirt: "#0284c7", stripe: true, status: "offline", note: "", projectId: "", location: "", province: "Regional", checkInAt: "", checkOutAt: "" },
+    { name: "Jesreel (Asst. Chief)", x: 61.5, y: 86, hair: "#451a03", shirt: "#d97706", status: "offline", note: "", projectId: "", location: "", province: "Regional", checkInAt: "", checkOutAt: "" },
+    { name: "Welmer", x: 32, y: 36, hair: "#1e293b", shirt: "#2563eb", status: "offline", note: "", projectId: "", location: "", province: "PDI", checkInAt: "", checkOutAt: "" },
+    { name: "Nitcheban", x: 68, y: 36, hair: "#3b2314", shirt: "#0ea5e9", status: "offline", note: "", projectId: "", location: "", province: "PDI", checkInAt: "", checkOutAt: "" },
+    { name: "Quennie", x: 24, y: 34, hair: "#4a2c18", shirt: "#f472b6", pigtails: true, hairtie: "#38bdf8", status: "offline", note: "", projectId: "", location: "", province: "SDN", checkInAt: "", checkOutAt: "" },
+    { name: "Jermalyn", x: 50, y: 34, hair: "#27272a", shirt: "#a855f7", pigtails: true, hairtie: "#facc15", status: "offline", note: "", projectId: "", location: "", province: "SDN", checkInAt: "", checkOutAt: "" },
+    { name: "Camz", x: 76, y: 34, hair: "#1e1b4b", shirt: "#14b8a6", status: "offline", note: "", projectId: "", location: "", province: "SDN", checkInAt: "", checkOutAt: "" },
+    { name: "Niña", x: 32, y: 36, hair: "#3b2314", shirt: "#fb7185", pigtails: true, hairtie: "#fbbf24", status: "offline", note: "", projectId: "", location: "", province: "ADN", checkInAt: "", checkOutAt: "" },
+    { name: "Sheena", x: 68, y: 36, hair: "#27272a", shirt: "#38bdf8", pigtails: true, hairtie: "#ec4899", status: "offline", note: "", projectId: "", location: "", province: "ADN", checkInAt: "", checkOutAt: "" },
+    { name: "Gen", x: 24, y: 34, hair: "#0f172a", shirt: "#10b981", status: "offline", note: "", projectId: "", location: "", province: "ADS", checkInAt: "", checkOutAt: "" },
+    { name: "Hermie", x: 50, y: 34, hair: "#451a03", shirt: "#f97316", stripe: true, status: "offline", note: "", projectId: "", location: "", province: "ADS", checkInAt: "", checkOutAt: "" },
+    { name: "Jassy", x: 76, y: 34, hair: "#3b2314", shirt: "#f472b6", pigtails: true, hairtie: "#a855f7", status: "offline", note: "", projectId: "", location: "", province: "ADS", checkInAt: "", checkOutAt: "" },
+    { name: "Ace", x: 24, y: 30, hair: "#1e293b", shirt: "#2563eb", status: "offline", note: "", projectId: "", location: "", province: "SDS", checkInAt: "", checkOutAt: "" },
+    { name: "Mark", x: 50, y: 30, hair: "#0f172a", shirt: "#0ea5e9", stripe: true, status: "offline", note: "", projectId: "", location: "", province: "SDS", checkInAt: "", checkOutAt: "" },
+    { name: "Joxin", x: 76, y: 30, hair: "#451a03", shirt: "#eab308", status: "offline", note: "", projectId: "", location: "", province: "SDS", checkInAt: "", checkOutAt: "" },
+    { name: "Jae Wayne", x: 36, y: 66, hair: "#27272a", shirt: "#22c55e", status: "offline", note: "", projectId: "", location: "", province: "SDS", checkInAt: "", checkOutAt: "" },
+    { name: "Jeunesse", x: 64, y: 66, hair: "#3b2314", shirt: "#3b82f6", status: "offline", note: "", projectId: "", location: "", province: "SDS", checkInAt: "", checkOutAt: "" }
+  ];
+
+  let deferredInstallPrompt = null, selectedIndex = -1, pendingPinAction = null, pendingPinIsCreate = false, pendingTaskText = "", pendingProjectId = "", pendingLocation = "";
+  let convoUnlocked = false, currentChatUser = "", unlockedPinUser = "", savedPinsMap = {}, chatMessages = [], todayLogsData = [], allLogsData = [], replyTarget = null;
+  let coffeeBusy = false, activeCoffeeName = "", coffeePhase = "idle", coffeeProgress = 0, coffeeChatterIndex = 0, coffeeDrinkTimeout = null, coffeeChatterInterval = null, recentCoffeeNames = [];
+  let danceEndTime = 0, danceCountdownInterval = null, isAfterHours = false, snowEnabled = true;
+  let toastTimeout = null;
+
+  let scene3D, camera3D, renderer3D, staff3DObjects = [], regionalWallFramesGroup = null, discoLights3D = [], fairyBulbs3D = [], snowPoints3D = null, snowVelocities = [];
+  let selectionRing3D = null, coffeeMachineHitBox = null;
+
+  // Smooth camera state (current + target for fluid gliding)
+  const defaultRadius = () => (window.innerWidth <= 780 ? 38.0 : 32.0);
+  let camSpherical = { theta: 0.44, phi: 0.94, radius: defaultRadius() };
+  let camDesiredSpherical = { theta: 0.44, phi: 0.94, radius: defaultRadius() };
+  let camTarget = { x: 0, y: 1.0, z: 0.4 };
+  let camDesiredTarget = { x: 0, y: 1.0, z: 0.4 };
+
+  let isDragging3D = false, dragMoved3D = false, prevPointer3D = { x: 0, y: 0 }, pinchStartDist = 0, pinchStartRadius = 32.0, raycaster3D, pointerNDC3D;
+  const COFFEE_3D_SPOT = { x: -7.2, z: 8.6 }, CARPET_3D_CENTER = { x: 10.6, z: 7.8 }, tempWorldVec3 = new THREE.Vector3();
+
+  window.addEventListener("beforeinstallprompt", (e) => {
+    e.preventDefault();
+    deferredInstallPrompt = e;
+    document.getElementById("installPwaBtn").classList.add("visible");
+  });
+
+  async function installPwaApp() {
+    if (deferredInstallPrompt) {
+      deferredInstallPrompt.prompt();
+      const ch = await deferredInstallPrompt.userChoice;
+      deferredInstallPrompt = null;
+      if (ch && ch.outcome === "accepted") {
+        document.getElementById("installPwaBtn").classList.remove("visible");
+        return;
+      }
+    }
+    if (/iPad|iPhone|iPod/.test(navigator.userAgent)) {
+      alert("Sa iPhone/iPad (Safari):\n1. I-tap ang Share icon.\n2. Pilia ang 'Add to Home Screen'.");
+      return;
+    }
+    window.open(PORTAL_CONFIG.GITHUB_PAGES_URL, "_blank", "noopener,noreferrer");
+  }
+
+  function showToast(msg) {
+    const t = document.getElementById("voToast");
+    if (!t) return;
+    t.textContent = msg;
+    t.classList.add("show");
+    clearTimeout(toastTimeout);
+    toastTimeout = setTimeout(() => t.classList.remove("show"), 2600);
+  }
+
+  function toggleSnowEffect() {
+    snowEnabled = !snowEnabled;
+    if (snowPoints3D) snowPoints3D.visible = snowEnabled;
+    document.getElementById("snowToggleBtn").textContent = snowEnabled ? "❄️ Snow" : "❄️ Snow Off";
+  }
+
+  function switchMobileTab(tabName) {
+    document.body.classList.remove("tab-floor", "tab-chat", "tab-checkin");
+    document.body.classList.add("tab-" + tabName);
+    document.querySelectorAll(".mob-nav-btn").forEach(b => b.classList.remove("active"));
+    const btn = document.getElementById("mobBtn" + tabName.charAt(0).toUpperCase() + tabName.slice(1));
+    if (btn) btn.classList.add("active");
+    setTimeout(onWindowResize3D, 50);
+  }
+
+  function esc(v) { return String(v || "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
+
+  function formatTimeOnly(val) {
+    if (!val) return "";
+    const s = String(val).trim();
+    const m12 = s.match(/\b(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)\b/i);
+    if (m12) {
+      let hr = parseInt(m12[1], 10);
+      if (m12[3].toUpperCase() === "PM" && hr < 12) hr += 12;
+      if (m12[3].toUpperCase() === "AM" && hr === 12) hr = 0;
+      return String(hr).padStart(2, "0") + ":" + m12[2];
+    }
+    const m24 = s.match(/\b(\d{1,2}):(\d{2})(?::\d{2})?\b/);
+    if (m24) return String(parseInt(m24[1], 10)).padStart(2, "0") + ":" + m24[2];
+    const d = new Date(s);
+    if (!isNaN(d.getTime())) return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+    return s.replace(/\s*GMT[+-]\d{4}.*$/i, "").trim();
+  }
+
+  function normalizeDateIso(val) {
+    if (!val) return "";
+    if (val instanceof Date && !isNaN(val.getTime())) return val.toLocaleDateString("en-CA");
+    const s = String(val).trim();
+    if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+    const mSlash = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+    if (mSlash) return mSlash[3] + "-" + String(mSlash[1]).padStart(2, "0") + "-" + String(mSlash[2]).padStart(2, "0");
+    const d = new Date(s);
+    if (!isNaN(d.getTime())) return d.toLocaleDateString("en-CA");
+    return s;
+  }
+
+  function normalizeStatus(st) {
+    const s = String(st || "offline").trim().toLowerCase();
+    if (s.includes("passlip")) return "passlip";
+    if (s === "ptl" || s.includes("ptl")) return "ptl";
+    if (s.includes("online") || s.includes("office")) return "online";
+    if (s.includes("activity") || s.includes("gawas") || s.includes("field")) return "activity";
+    if (s.includes("leave")) return "leave";
+    if (s.includes("absent")) return "absent";
+    return "offline";
+  }
+
+  function statusLabel(st) {
+    return { online:"online", activity:"activity / gawas", passlip:"passlip", ptl:"ptl", leave:"on leave", absent:"absent" }[st] || "offline (uli na)";
+  }
+
+  function formatBubbleText(p) {
+    if (p.status === "offline") return statusLabel("offline");
+    if (p.status !== "online" && p.status !== "activity") return statusLabel(p.status);
+    const base = (p.note && !/^(checked-in|in office|online|activity sa gawas)$/i.test(p.note.trim())) ? p.note.trim() : statusLabel(p.status);
+    const extras = [];
+    if (p.status === "activity" && p.projectId) extras.push("Proj: " + p.projectId);
+    if (p.location) extras.push("Loc: " + p.location);
+    return extras.length ? (base + " • " + extras.join(" | ")) : base;
+  }
+
+  function getCoffeeChatterLine(p) {
+    const cleanTask = String((p && p.note) || "").trim().replace(/^i['’]?m\s+/i,"").replace(/\s+right now!?$/i,"").trim();
+    if (cleanTask && !/^(checked-in|in office|online|uli na)$/i.test(cleanTask)) {
+      return ["☕ sip sa kape while " + cleanTask + "!", "☕ nag-kape kadiyot—balik dayon sa '" + cleanTask + "'", "☕ lami ang kape! Padayon ta sa " + cleanTask][coffeeChatterIndex % 3];
+    }
+    return ["☕ nag-kape kadiyot para fresh sa trabaho!", "☕ sip sa kape—daghan pa og i-update sa PDMU!", "☕ lami kaayo ang kape karon!"][coffeeChatterIndex % 3];
+  }
+
+  function getTimingBadgeText(p) {
+    const ct = formatTimeOnly(p && p.checkInAt);
+    if (!ct) return "No Check-In Yet";
+    const m = ct.match(/^(\d{1,2}):(\d{2})/);
+    if (!m) return "Checked-In";
+    const tot = parseInt(m[1], 10) * 60 + parseInt(m[2], 10);
+    return tot <= 480 ? "🟢 On-Time" : (tot <= 495 ? "🟠 Grace" : "🔴 Late");
+  }
+
+  function isViewingProvinceOffice() { return PROVINCE_CODES.includes(document.getElementById("provFilter").value); }
+
+  function syncViewOnlyUi() {
+    const ro = isViewingProvinceOffice();
+    document.getElementById("actionControlsGroup").classList.toggle("view-only-locked", ro);
+    document.getElementById("viewOnlyPill").classList.toggle("active", ro);
+    const pb = document.getElementById("prov3dBanner");
+    if (ro) {
+      pb.textContent = document.getElementById("provFilter").value + " PROVINCIAL OFFICE (3D • VIEW ONLY)";
+      pb.classList.add("active");
+    } else {
+      pb.classList.remove("active");
+    }
+  }
+
+  function updateActionPinStatus() {
+    const badge = document.getElementById("actionPinStatus");
+    if (selectedIndex < 0 || !PEOPLE[selectedIndex]) {
+      badge.textContent = "👆 Click User First";
+      badge.style.color = "#fde68a";
+      return;
+    }
+    const p = PEOPLE[selectedIndex], saved = String(savedPinsMap[p.name.toLowerCase()] || "").trim();
+    if (!saved) { badge.textContent = "✨ Create PIN (" + p.name + ")"; badge.style.color = "#fde047"; }
+    else if (unlockedPinUser === p.name) { badge.textContent = "🔓 PIN Ready (" + p.name + ")"; badge.style.color = "#4ade80"; }
+    else { badge.textContent = "🔒 Input PIN (" + p.name + ")"; badge.style.color = "#fca5a5"; }
+  }
+
+  function syncPinToChatbox(personName, pinValue) {
+    savedPinsMap[personName.toLowerCase()] = pinValue;
+    unlockedPinUser = personName;
+    currentChatUser = personName;
+    const s = document.getElementById("chatSenderSelect"); if (s) s.value = personName;
+    const cp = document.getElementById("chatPinInput"); if (cp) cp.value = pinValue;
+    updatePinBadgeUI();
+    updateActionPinStatus();
+    if (APPS_SCRIPT_URL) {
+      fetch(APPS_SCRIPT_URL, {
+        method: "POST",
+        mode: "no-cors",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({ type: "set_pin", memberName: personName, pin: pinValue })
+      }).catch(() => {});
+    }
+  }
+
+  function openQuickTaskModal() {
+    if (isViewingProvinceOffice()) { alert("View-only lang ni nga provincial office."); return; }
+    if (selectedIndex < 0 || !PEOPLE[selectedIndex]) { alert("I-click una sa 3D office ang employee."); return; }
+    requestPinAction("UPDATE_TASK", document.getElementById("noteInput").value.trim() || PEOPLE[selectedIndex].note || "");
+  }
+
+  function requestPinAction(actionType, presetTask) {
+    if (isViewingProvinceOffice()) { alert("View-only lang ni nga provincial office."); return; }
+    if (selectedIndex < 0 || !PEOPLE[selectedIndex]) { alert("I-click una sa 3D office ang user."); return; }
+    if (!["CHECK_OUT","STATUS_OFFLINE","STATUS_LEAVE","STATUS_ABSENT","UPDATE_TASK"].includes(actionType) && isAfterHours) {
+      alert("7:30 PM+ na (Auto-Offline).");
+      return;
+    }
+    const p = PEOPLE[selectedIndex], savedPin = String(savedPinsMap[p.name.toLowerCase()] || "").trim();
+    pendingPinAction = actionType;
+    pendingPinIsCreate = !savedPin;
+    pendingTaskText = typeof presetTask === "string" ? presetTask : document.getElementById("noteInput").value.trim();
+    pendingProjectId = p.projectId || "";
+    pendingLocation = p.location || "";
+
+    document.getElementById("pinModalErr").textContent = "";
+    document.getElementById("pinModalInput").value = "";
+    document.getElementById("honorRuleBox").textContent = (actionType === "CHECK_OUT" || actionType === "STATUS_OFFLINE")
+      ? "ℹ️ Check-Out / Offline: Record accurate departure time when leaving duty."
+      : "⚠️ Honor Rule: Check-in only when physically at the office / on duty, and set accurate activity title, Project ID (if on-field) & location.";
+
+    const showDetails = (actionType === "UPDATE_TASK" || actionType === "STATUS_ACTIVITY");
+    document.getElementById("fieldDetailsBox").classList.toggle("visible", showDetails);
+
+    document.getElementById("taskModalInput").value = pendingTaskText || (actionType === "STATUS_ACTIVITY" ? "On-Field Inspection" : "");
+    document.getElementById("projectIdModalInput").value = pendingProjectId;
+    document.getElementById("locationModalInput").value = pendingLocation;
+
+    document.getElementById("pinModalTitle").textContent = (actionType === "UPDATE_TASK" ? "SET ACTIVITY / TASK • " : (actionType === "STATUS_ACTIVITY" ? "ON-FIELD ACTIVITY • " : (pendingPinIsCreate ? "CREATE PIN • " : "INPUT PIN • "))) + p.name;
+    document.getElementById("pinModalSub").textContent = showDetails
+      ? "Ibutang ang Activity/Seminar/Training title, optional Project ID(s) (on-field), ug optional Location(s) ni " + p.name + "."
+      : (pendingPinIsCreate ? "Pag-create og imong PIN para kang " + p.name + "." : "Isulod ang PIN ni " + p.name + ".");
+
+    document.getElementById("pinModalBackdrop").classList.add("open");
+    setTimeout(() => {
+      if (showDetails) document.getElementById("taskModalInput").focus();
+      else document.getElementById("pinModalInput").focus();
+    }, 40);
+  }
+
+  function closePinModal() {
+    pendingPinAction = null; pendingPinIsCreate = false; pendingTaskText = ""; pendingProjectId = ""; pendingLocation = "";
+    document.getElementById("pinModalBackdrop").classList.remove("open");
+    document.getElementById("pinModalErr").textContent = "";
+  }
+
+  async function confirmPinModal() {
+    if (selectedIndex < 0 || !PEOPLE[selectedIndex] || !pendingPinAction) return;
+    const p = PEOPLE[selectedIndex], savedPin = String(savedPinsMap[p.name.toLowerCase()] || "").trim();
+    const entered = String(document.getElementById("pinModalInput").value || "").trim(), errEl = document.getElementById("pinModalErr");
+    const showDetails = (pendingPinAction === "UPDATE_TASK" || pendingPinAction === "STATUS_ACTIVITY");
+
+    if (showDetails) {
+      const tVal = String(document.getElementById("taskModalInput").value || "").trim();
+      if (!tVal) { errEl.textContent = "Palihog isulod ang Activity Title / Seminar / Task."; return; }
+      pendingTaskText = tVal;
+      pendingProjectId = String(document.getElementById("projectIdModalInput").value || "").trim();
+      pendingLocation = String(document.getElementById("locationModalInput").value || "").trim();
+      document.getElementById("noteInput").value = tVal;
+    }
+    if (savedPin) {
+      if (!entered) { errEl.textContent = "Palihog isulod ang PIN."; return; }
+      if (entered !== savedPin) { errEl.textContent = "Sayop ang PIN!"; return; }
+      syncPinToChatbox(p.name, entered);
+    } else {
+      if (!entered) { errEl.textContent = "Palihog pag-type og bag-ong PIN."; return; }
+      syncPinToChatbox(p.name, entered);
+    }
+    const act = pendingPinAction, customTask = pendingTaskText, projId = pendingProjectId, loc = pendingLocation;
+    closePinModal();
+    await executeAuthorizedAction(p, act, customTask, projId, loc);
+  }
+
+  async function executeAuthorizedAction(p, actionType, customTask, projId, loc) {
+    const noteVal = (typeof customTask === "string" && customTask.trim()) ? customTask.trim() : document.getElementById("noteInput").value.trim();
+    const now = new Date(), hmStr = String(now.getHours()).padStart(2,"0") + ":" + String(now.getMinutes()).padStart(2,"0"), dateKey = now.toLocaleDateString("en-CA");
+    let timingText = "";
+    p.location = typeof loc === "string" ? loc : (p.location || "");
+    if (typeof projId === "string" && projId.trim()) p.projectId = projId.trim();
+
+    if (actionType === "UPDATE_TASK") {
+      p.note = noteVal;
+      if (p.status === "offline") p.status = "online";
+      timingText = getTimingBadgeText(p);
+    } else if (actionType === "CHECK_IN") {
+      p.status = "online"; p.note = noteVal || "Checked-In at Office"; p.projectId = ""; p.location = ""; p.checkInAt = hmStr; p.checkOutAt = "";
+      timingText = getTimingBadgeText(p);
+      triggerStaffInteraction(selectedIndex, "wave", true);
+    } else if (actionType === "CHECK_OUT") {
+      p.status = "offline"; p.note = "Checked-Out (Uli na)"; p.projectId = ""; p.location = ""; p.checkOutAt = hmStr;
+      document.getElementById("noteInput").value = "";
+    } else {
+      const map = {
+        STATUS_ONLINE:["online","In Office"], STATUS_ACTIVITY:["activity","Activity sa Gawas"],
+        STATUS_PASSLIP:["passlip","Passlip"], STATUS_PTL:["ptl","PTL"],
+        STATUS_LEAVE:["leave","On Leave"], STATUS_ABSENT:["absent","Absent"], STATUS_OFFLINE:["offline","Uli na"]
+      };
+      const [st, defNote] = map[actionType] || ["online","In Office"];
+      p.status = st;
+      if (st === "offline") {
+        p.note = "Uli na"; p.projectId = ""; p.location = ""; p.checkOutAt = hmStr;
+        document.getElementById("noteInput").value = "";
+      } else {
+        p.note = noteVal || defNote;
+        if (st !== "activity") p.projectId = "";
+        if (st !== "activity" && st !== "online") p.location = "";
+        if (st === "online") timingText = getTimingBadgeText(p);
+      }
+    }
+
+    if (p.status !== "online" && coffeeBusy && activeCoffeeName === p.name) stopCoffeeWalk();
+    const logEntry = {
+      date: dateKey, time: hmStr, name: p.name, province: p.province || "Regional",
+      action: actionType, status: p.status, timing: timingText, note: noteVal || p.note || "",
+      projectId: p.status === "activity" ? (p.projectId || "") : "", location: p.location || ""
+    };
+    todayLogsData.unshift(logEntry);
+    allLogsData.unshift(logEntry);
+    renderTodayLogTable();
+    renderFloor();
+    showToast("✅ Updated " + p.name + " (" + statusLabel(p.status) + ")");
+    await postStatusPayload(p, actionType, logEntry);
+  }
+
+  /* =========================================================================
+     USER INTERACTIONS (Wave, Kudos, Coffee, Focus Camera, @Ping in Chat)
+     ========================================================================= */
+  function spawnFloatingEmote(obj, emojis) {
+    if (!obj || !camera3D) return;
+    const layer = document.getElementById("emoteLayer");
+    if (!layer) return;
+    obj.avatarGroup.getWorldPosition(tempWorldVec3);
+    tempWorldVec3.y += 1.65;
+    const sp = project3DToScreen(tempWorldVec3);
+    if (!sp.visible) return;
+    emojis.forEach((emo, i) => {
+      setTimeout(() => {
+        const el = document.createElement("div");
+        el.className = "floating-emote";
+        el.textContent = emo;
+        el.style.left = (sp.x + (Math.random() - 0.5) * 44).toFixed(1) + "px";
+        el.style.top = (sp.y - 8).toFixed(1) + "px";
+        layer.appendChild(el);
+        setTimeout(() => { if (el.parentNode) el.parentNode.removeChild(el); }, 1850);
+      }, i * 140);
+    });
+  }
+
+  function triggerStaffInteraction(idx, kind, silentToast) {
+    const obj = staff3DObjects[idx];
+    if (!obj) return;
+    const now = performance.now();
+    obj.emoteType = kind;
+    obj.emoteUntil = now + 2600;
+
+    if (kind === "wave") {
+      spawnFloatingEmote(obj, ["👋", "✨"]);
+      if (!silentToast) showToast("👋 Nag-wave ka kang " + obj.person.name + "!");
+    } else if (kind === "kudos") {
+      spawnFloatingEmote(obj, ["👏", "🌟", "🔥"]);
+      if (!silentToast) showToast("👏 Kudos sent to " + obj.person.name + "!");
+    } else if (kind === "coffee") {
+      spawnFloatingEmote(obj, ["☕", "💛"]);
+      if (!isViewingProvinceOffice() && obj.person.status === "online" && !coffeeBusy && !isDancingNow()) {
+        startSpecificCoffeeWalk(obj.person);
+        if (!silentToast) showToast("☕ Gipang-kape nimo si " + obj.person.name + "!");
+      } else if (!silentToast) {
+        showToast("☕ Sent virtual coffee to " + obj.person.name + "!");
+      }
+    }
+  }
+
+  function interactWithSelected(kind) {
+    if (selectedIndex < 0) return;
+    triggerStaffInteraction(selectedIndex, kind, false);
+  }
+
+  function focusOnSelected3D() {
+    if (selectedIndex < 0 || !staff3DObjects[selectedIndex]) return;
+    const obj = staff3DObjects[selectedIndex];
+    camDesiredTarget = { x: obj.homePos.x, y: 1.2, z: obj.homePos.z };
+    camDesiredSpherical = { theta: 0.35, phi: 1.05, radius: 13.5 };
+    showToast("🎯 Focused on " + obj.person.name);
+  }
+
+  function pingSelectedInChat() {
+    if (selectedIndex < 0 || !PEOPLE[selectedIndex]) return;
+    const p = PEOPLE[selectedIndex];
+    if (window.innerWidth <= 780) switchMobileTab("chat");
+    if (!convoUnlocked) {
+      showToast("🔒 I-unlock una ang Chatbox para ma-ping si " + p.name);
+      const inp = document.getElementById("convoPasskeyInput");
+      if (inp) inp.focus();
+      return;
+    }
+    const chatInp = document.getElementById("chatInput");
+    if (chatInp) {
+      const mention = "@" + p.name + " ";
+      if (!chatInp.value.startsWith(mention)) chatInp.value = mention + chatInp.value;
+      chatInp.focus();
+    }
+  }
+
+  /* =========================================================================
+     CHATBOX LOGIC
+     ========================================================================= */
+  function populateChatSenderSelect() {
+    document.getElementById("chatSenderSelect").innerHTML =
+      `<option value="" selected disabled>-- Choose your name --</option>` +
+      PEOPLE.map(p => `<option value="${esc(p.name)}">${esc(p.name)}</option>`).join("");
+    updatePinBadgeUI();
+  }
+
+  function updatePinBadgeUI() {
+    const b = document.getElementById("chatPinBadge"), pi = document.getElementById("chatPinInput");
+    if (!currentChatUser) { b.textContent = "👤 Name"; b.className = "chat-pin-badge"; pi.placeholder = "PIN"; return; }
+    const has = Boolean(savedPinsMap[currentChatUser.toLowerCase()]);
+    if (unlockedPinUser === currentChatUser) { b.textContent = "🔓 OK"; b.className = "chat-pin-badge unlocked"; pi.placeholder = "PIN"; }
+    else if (has) { b.textContent = "🔒 PIN"; b.className = "chat-pin-badge"; pi.placeholder = "Enter PIN"; }
+    else { b.textContent = "✨ New"; b.className = "chat-pin-badge"; pi.placeholder = "Set PIN"; }
+  }
+
+  function onChatSenderChange() {
+    currentChatUser = document.getElementById("chatSenderSelect").value;
+    const saved = String(savedPinsMap[currentChatUser.toLowerCase()] || "").trim();
+    document.getElementById("chatPinInput").value = (unlockedPinUser === currentChatUser && saved) ? saved : "";
+    updatePinBadgeUI();
+    renderChatMessages();
+  }
+
+  function onChatPinInput() {
+    if (!currentChatUser) return;
+    const e = document.getElementById("chatPinInput").value.trim(), s = savedPinsMap[currentChatUser.toLowerCase()];
+    if (s && e === s) unlockedPinUser = currentChatUser;
+    else if (unlockedPinUser === currentChatUser && e !== s) unlockedPinUser = "";
+    updatePinBadgeUI();
+    updateActionPinStatus();
+  }
+
+  function unlockConvoPanel() {
+    if (document.getElementById("convoPasskeyInput").value.trim() === CONVO_PASSKEY) {
+      convoUnlocked = true;
+      document.getElementById("chatGateBox").style.display = "none";
+      document.getElementById("chatMessages").classList.add("unlocked");
+      document.getElementById("chatForm").classList.remove("locked-ui");
+      document.getElementById("chatSubLabel").textContent = "Unlocked • PDMU Convo";
+      renderChatMessages();
+    } else {
+      document.getElementById("chatGateError").textContent = "Invalid passkey.";
+    }
+  }
+
+  function lockConvoPanel() {
+    convoUnlocked = false; unlockedPinUser = "";
+    document.getElementById("convoPasskeyInput").value = "";
+    document.getElementById("chatGateBox").style.display = "flex";
+    document.getElementById("chatMessages").classList.remove("unlocked");
+    document.getElementById("chatForm").classList.add("locked-ui");
+    document.getElementById("chatSubLabel").textContent = "Enter chat passkey to view & join convo";
+    updatePinBadgeUI();
+    updateActionPinStatus();
+  }
+
+  function setReplyTarget(id, sender, text) {
+    replyTarget = { id, sender, text: String(text || "").slice(0, 70) };
+    document.getElementById("replyBannerText").textContent = "Replying to " + sender + ": " + replyTarget.text;
+    document.getElementById("replyBanner").classList.add("active");
+    document.getElementById("chatInput").focus();
+  }
+
+  function clearReplyTarget() {
+    replyTarget = null;
+    document.getElementById("replyBanner").classList.remove("active");
+  }
+
+  function getAvatarForSender(name) {
+    if (!name) return DEFAULT_AVATAR;
+    if (MEMBER_AVATARS[name]) return MEMBER_AVATARS[name];
+    const clean = String(name).replace(/\s*\(.*?\)\s*/g, "").trim().toLowerCase();
+    for (const k of Object.keys(MEMBER_AVATARS)) {
+      if (k.replace(/\s*\(.*?\)\s*/g, "").trim().toLowerCase() === clean) return MEMBER_AVATARS[k];
+    }
+    return DEFAULT_AVATAR;
+  }
+
+  function renderChatMessages() {
+    const box = document.getElementById("chatMessages");
+    if (!convoUnlocked) return;
+    if (!chatMessages.length) {
+      box.innerHTML = `<div style="font-size:11px; color:#cbd5e1; text-align:center; padding:18px 8px;">No messages yet.</div>`;
+      return;
+    }
+    box.innerHTML = chatMessages.map(m => {
+      const isMine = currentChatUser && m.sender === currentChatUser;
+      const q = m.replyTo && m.replyTo.sender ? `<div class="msg-reply-quote"><strong>${esc(m.replyTo.sender)}:</strong> ${esc(m.replyTo.text)}</div>` : "";
+      const rx = m.reactions || {};
+      const btns = ["👍","❤️","😂","👏"].map(emo => {
+        const u = Array.isArray(rx[emo]) ? rx[emo] : [];
+        const act = currentChatUser && u.includes(currentChatUser);
+        return `<button type="button" class="msg-act-btn ${act?"reacted":""}" onclick="toggleReaction('${esc(m.id)}','${emo}')">${emo}${u.length?" "+u.length:""}</button>`;
+      }).join("") + `<button type="button" class="msg-act-btn" onclick="setReplyTarget('${esc(m.id)}','${esc(m.sender)}','${esc(m.message)}')">↩ Reply</button>`;
+      return `<div class="msg-row ${isMine?"mine":""}"><img class="msg-avatar" src="${esc(getAvatarForSender(m.sender))}" onerror="this.onerror=null;this.src='${DEFAULT_AVATAR}';"><div class="msg-col"><div class="msg-sender">${esc(m.sender)}</div><div class="msg-bubble">${q}${esc(m.message)}</div><div class="msg-actions-bar">${btns}</div><div class="msg-time">${esc(formatTimeOnly(m.sentAt||""))}</div></div></div>`;
+    }).join("");
+    box.scrollTop = box.scrollHeight;
+  }
+
+  async function sendChatMessage(e) {
+    e.preventDefault();
+    if (!convoUnlocked) return;
+    const sender = document.getElementById("chatSenderSelect").value;
+    if (!sender) { alert("Pilia una ang imong pangalan."); return; }
+    const pinVal = document.getElementById("chatPinInput").value.trim(), input = document.getElementById("chatInput"), text = input.value.trim();
+    if (!text) return;
+    const key = sender.toLowerCase(), ex = savedPinsMap[key];
+    if (ex) {
+      if (unlockedPinUser !== sender && pinVal !== ex) { alert("Enter sakto nga PIN para kang " + sender + "."); return; }
+      unlockedPinUser = sender;
+    } else {
+      if (!pinVal) { alert("Palihog pag-type og PIN."); return; }
+      syncPinToChatbox(sender, pinVal);
+    }
+    updatePinBadgeUI();
+    updateActionPinStatus();
+    const msgId = "m_" + Date.now() + "_" + Math.random().toString(36).slice(2,6), now = new Date();
+    const savedReply = replyTarget ? { sender: replyTarget.sender, text: replyTarget.text } : null;
+    chatMessages.push({
+      id: msgId, sender, message: text,
+      sentAt: String(now.getHours()).padStart(2,"0") + ":" + String(now.getMinutes()).padStart(2,"0"),
+      replyTo: savedReply, reactions: {}
+    });
+    input.value = "";
+    clearReplyTarget();
+    renderChatMessages();
+    if (APPS_SCRIPT_URL) {
+      fetch(APPS_SCRIPT_URL, {
+        method: "POST", mode: "no-cors",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({ type: "chat", id: msgId, sender, message: text, replyTo: savedReply })
+      }).catch(() => {});
+    }
+  }
+
+  async function toggleReaction(msgId, emoji) {
+    if (!convoUnlocked || !currentChatUser) return;
+    const t = chatMessages.find(m => m.id === msgId);
+    if (!t) return;
+    if (!t.reactions) t.reactions = {};
+    if (!Array.isArray(t.reactions[emoji])) t.reactions[emoji] = [];
+    const pos = t.reactions[emoji].indexOf(currentChatUser);
+    if (pos > -1) t.reactions[emoji].splice(pos, 1);
+    else t.reactions[emoji].push(currentChatUser);
+    renderChatMessages();
+    if (APPS_SCRIPT_URL) {
+      fetch(APPS_SCRIPT_URL, {
+        method: "POST", mode: "no-cors",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({ type: "react", msgId, emoji, reactor: currentChatUser })
+      }).catch(() => {});
+    }
+  }
+
+  /* =========================================================================
+     SUMMARY COUNTS & COFFEE WALK
+     ========================================================================= */
+  function updateSummaryCounts() {
+    const prov = document.getElementById("provFilter").value, list = PEOPLE.filter(p => (p.province || "Regional") === prov);
+    const c = { online:0, activity:0, passlip:0, ptl:0, leave:0, absent:0, offline:0 };
+    list.forEach(p => { c[p.status] = (c[p.status] || 0) + 1; });
+    document.getElementById("cntTotal").textContent = list.length;
+    document.getElementById("cntOnline").textContent = c.online;
+    document.getElementById("cntActivity").textContent = c.activity;
+    document.getElementById("cntPasslip").textContent = c.passlip;
+    document.getElementById("cntPtl").textContent = c.ptl;
+    document.getElementById("cntLeave").textContent = c.leave;
+    document.getElementById("cntAbsent").textContent = c.absent;
+    document.getElementById("cntOffline").textContent = c.offline;
+  }
+
+  function quickFilter(st) { document.getElementById("statusFilter").value = st; renderFloor(); }
+  function isDancingNow() { return danceEndTime > Date.now(); }
+
+  function stopCoffeeWalk() {
+    clearTimeout(coffeeDrinkTimeout);
+    clearInterval(coffeeChatterInterval);
+    coffeeDrinkTimeout = null; coffeeChatterInterval = null;
+    coffeeBusy = false; activeCoffeeName = ""; coffeePhase = "idle"; coffeeProgress = 0; coffeeChatterIndex = 0;
+  }
+
+  function pickFairRandomOnlineStaff() {
+    const online = PEOPLE.filter(p => p.status === "online" && (p.province || "Regional") === "Regional");
+    if (!online.length) return null;
+    if (online.length === 1) return online[0];
+    const filtered = online.filter(p => !recentCoffeeNames.includes(p.name));
+    const pool = filtered.length ? filtered : online;
+    const chosen = pool[Math.floor(Math.random() * pool.length)];
+    recentCoffeeNames.push(chosen.name);
+    const maxRemember = Math.max(1, online.length - 1);
+    while (recentCoffeeNames.length > maxRemember) recentCoffeeNames.shift();
+    return chosen;
+  }
+
+  function startSpecificCoffeeWalk(p) {
+    if (!p || p.status !== "online") return;
+    coffeeBusy = true; activeCoffeeName = p.name; coffeePhase = "to"; coffeeProgress = 0; coffeeChatterIndex = 0;
+    clearTimeout(coffeeDrinkTimeout); clearInterval(coffeeChatterInterval);
+    renderFloor();
+    coffeeChatterInterval = setInterval(() => {
+      if (!coffeeBusy || p.status !== "online") { stopCoffeeWalk(); renderFloor(); return; }
+      coffeeChatterIndex++;
+      renderFloor();
+    }, 6000);
+    coffeeDrinkTimeout = setTimeout(() => {
+      if (!coffeeBusy || p.status !== "online") { stopCoffeeWalk(); renderFloor(); return; }
+      coffeePhase = "back";
+      coffeeChatterIndex++;
+      renderFloor();
+    }, COFFEE_DURATION_MS);
+  }
+
+  function triggerCoffeeBreak() {
+    if (coffeeBusy || isDancingNow() || isAfterHours || isViewingProvinceOffice()) return;
+    const p = pickFairRandomOnlineStaff();
+    if (p) startSpecificCoffeeWalk(p);
+  }
+
+  /* =========================================================================
+     3D VIRTUAL OFFICE (Three.js) — Modernized Lighting, Face Mapping & Rings
+     ========================================================================= */
+  function map2Dto3D(px, py) { return { x: ((px - 50) / 50) * 14.2, z: ((py - 50) / 50) * 10.2 }; }
+
+  function createFallbackFrameTexture(labelText, bgColor) {
+    const c = document.createElement("canvas"); c.width = 512; c.height = 256; const ctx = c.getContext("2d");
+    ctx.fillStyle = bgColor || "#030954"; ctx.fillRect(0, 0, 512, 256);
+    ctx.strokeStyle = "#fbbf24"; ctx.lineWidth = 8; ctx.strokeRect(12, 12, 488, 232);
+    ctx.fillStyle = "#fde047"; ctx.font = "bold 28px Inter, sans-serif"; ctx.textAlign = "center"; ctx.fillText("PDMU REGIONAL WALL", 256, 112);
+    ctx.fillStyle = "#fff"; ctx.font = "bold 22px Inter, sans-serif"; ctx.fillText(labelText, 256, 152);
+    return new THREE.CanvasTexture(c);
+  }
+
+  function tryLoadImageToMaterial(url, fallbackUrl, photoMat) {
+    if (!photoMat) return;
+    const loadUrl = (src, nextFallback) => {
+      if (!src) return;
+      const img = new Image();
+      img.crossOrigin = "anonymous";
+      img.onload = () => {
+        const tex = new THREE.Texture(img);
+        tex.needsUpdate = true;
+        photoMat.map = tex;
+        photoMat.needsUpdate = true;
+      };
+      img.onerror = () => { if (nextFallback) loadUrl(nextFallback, null); };
+      img.src = src;
+    };
+    loadUrl(url, fallbackUrl);
+  }
+
+  function tryLoadCircularFaceTexture(url, targetMat) {
+    if (!url || !targetMat) return;
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.onload = () => {
+      const size = 256;
+      const c = document.createElement("canvas");
+      c.width = size; c.height = size;
+      const ctx = c.getContext("2d");
+      ctx.beginPath();
+      ctx.arc(size / 2, size / 2, size / 2 - 4, 0, Math.PI * 2);
+      ctx.closePath();
+      ctx.clip();
+      const aspect = img.width / Math.max(1, img.height);
+      let sw = size, sh = size, sx = 0, sy = 0;
+      if (aspect > 1) { sw = size * aspect; sx = -(sw - size) / 2; }
+      else { sh = size / aspect; sy = 0; }
+      ctx.drawImage(img, sx, sy, sw, sh);
+      const tex = new THREE.CanvasTexture(c);
+      tex.needsUpdate = true;
+      targetMat.map = tex;
+      targetMat.opacity = 1;
+      targetMat.needsUpdate = true;
+    };
+    img.src = url;
+  }
+
+  function buildChristmasTree3D(x, z) {
+    const treeGroup = new THREE.Group();
+    treeGroup.position.set(x, 0, z);
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.28, 0.8, 12), new THREE.MeshStandardMaterial({ color: 0x5c3a21 }));
+    trunk.position.y = 0.4; trunk.castShadow = true; treeGroup.add(trunk);
+    const leafMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.6 });
+    [[1.35, 1.4, 1.3], [1.05, 1.25, 2.1], [0.75, 1.1, 2.8]].forEach(([rad, h, y]) => {
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(rad, h, 16), leafMat);
+      cone.position.y = y; cone.castShadow = true; treeGroup.add(cone);
+    });
+    const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.26, 0), new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xf59e0b, emissiveIntensity: 0.8 }));
+    star.position.y = 3.52; treeGroup.add(star);
+    const orbColors = [0xdc2626, 0xfbbf24, 0x38bdf8, 0xf472b6];
+    for (let i = 0; i < 16; i++) {
+      const ang = i * 1.15;
+      const tier = i < 7 ? 0 : (i < 12 ? 1 : 2);
+      const r = tier === 0 ? 1.15 : (tier === 1 ? 0.85 : 0.55);
+      const y = tier === 0 ? 1.05 : (tier === 1 ? 1.85 : 2.55);
+      const orb = new THREE.Mesh(new THREE.SphereGeometry(0.10, 10, 10), new THREE.MeshStandardMaterial({ color: orbColors[i % orbColors.length], emissive: orbColors[i % orbColors.length], emissiveIntensity: 0.4 }));
+      orb.position.set(Math.cos(ang)*r, y, Math.sin(ang)*r);
+      treeGroup.add(orb);
+    }
+    [[-0.75, 0.22, 0.65, 0xdc2626], [0.72, 0.25, 0.62, 0x2563eb], [0.05, 0.18, 0.92, 0xf59e0b]].forEach(([gx, gy, gz, col]) => {
+      const box = new THREE.Mesh(new THREE.BoxGeometry(0.46, gy*2, 0.46), new THREE.MeshStandardMaterial({ color: col }));
+      box.position.set(gx, gy, gz); box.castShadow = true; treeGroup.add(box);
+    });
+    scene3D.add(treeGroup);
+  }
+
+  function buildDetailedChibiCharacter3D(p) {
+    const charGroup = new THREE.Group();
+    const skinMat = new THREE.MeshStandardMaterial({ color: 0xfcd5b5, roughness: 0.42 });
+    const shirtMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(p.shirt || "#3b82f6"), roughness: 0.42 });
+    const hairMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(p.hair || "#27272a"), roughness: 0.55 });
+    const pantsMat = new THREE.MeshStandardMaterial({ color: 0x1e3a8a, roughness: 0.65 });
+
+    const legGeo = new THREE.CylinderGeometry(0.075, 0.072, 0.34, 12);
+    const legL = new THREE.Mesh(legGeo, pantsMat); legL.rotation.x = Math.PI/2; legL.position.set(-0.14, 0.02, 0.16); legL.castShadow = true;
+    const legR = new THREE.Mesh(legGeo, pantsMat); legR.rotation.x = Math.PI/2; legR.position.set(0.14, 0.02, 0.16); legR.castShadow = true;
+    charGroup.add(legL, legR);
+
+    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.23, 0.27, 0.44, 18), shirtMat);
+    torso.position.set(0, 0.28, 0); torso.castShadow = true; charGroup.add(torso);
+    if (p.stripe) {
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(0.256, 0.26, 0.11, 18), new THREE.MeshStandardMaterial({ color: 0xffffff }));
+      band.position.set(0, 0.28, 0); charGroup.add(band);
+    }
+
+    const armLGroup = new THREE.Group(); armLGroup.position.set(-0.28, 0.42, 0.02);
+    const armL = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.06, 0.34, 12), skinMat);
+    armL.position.set(0, -0.12, 0.14); armL.rotation.x = Math.PI*0.42; armL.castShadow = true; armLGroup.add(armL);
+
+    const armRGroup = new THREE.Group(); armRGroup.position.set(0.28, 0.42, 0.02);
+    const armR = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.06, 0.34, 12), skinMat);
+    armR.position.set(0, -0.12, 0.14); armR.rotation.x = Math.PI*0.42; armR.castShadow = true; armRGroup.add(armR);
+    charGroup.add(armLGroup, armRGroup);
+
+    const headGroup = new THREE.Group(); headGroup.position.set(0, 0.92, 0.04);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.44, 28, 24), skinMat);
+    head.scale.set(1.04, 1.0, 0.98); head.castShadow = true; headGroup.add(head);
+
+    const earGeo = new THREE.SphereGeometry(0.09, 12, 12);
+    const earL = new THREE.Mesh(earGeo, skinMat); earL.position.set(-0.44, -0.02, 0);
+    const earR = new THREE.Mesh(earGeo, skinMat); earR.position.set(0.44, -0.02, 0);
+    headGroup.add(earL, earR);
+
+    const crown = new THREE.Mesh(new THREE.SphereGeometry(0.465, 28, 20), hairMat);
+    crown.scale.set(1.06, 1.02, 1.04); crown.position.set(0, 0.07, -0.04); crown.castShadow = true; headGroup.add(crown);
+    const bangL = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.12, 0.14), hairMat); bangL.position.set(-0.22, 0.27, 0.36); bangL.rotation.z = -0.18;
+    const bangR = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.11, 0.14), hairMat); bangR.position.set(0.18, 0.28, 0.37); bangR.rotation.z = 0.14;
+    headGroup.add(bangL, bangR);
+
+    if (p.pigtails) {
+      const tieMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(p.hairtie || "#ec4899") });
+      [-1, 1].forEach(side => {
+        const tie = new THREE.Mesh(new THREE.TorusGeometry(0.08, 0.032, 8, 16), tieMat);
+        tie.position.set(side*0.45, 0.18, -0.06); tie.rotation.y = side*0.6;
+        const tail = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.48, 14), hairMat);
+        tail.position.set(side*0.56, -0.06, -0.12); tail.rotation.z = side*0.36; tail.castShadow = true;
+        headGroup.add(tie, tail);
+      });
+    }
+
+    // Stylized chibi face (always visible as fallback)
+    const eyeWhiteMat = new THREE.MeshBasicMaterial({ color: 0xffffff }), irisMat = new THREE.MeshBasicMaterial({ color: 0x3b1d0e }), pupilMat = new THREE.MeshBasicMaterial({ color: 0x0f172a });
+    [-0.155, 0.155].forEach(ex => {
+      const ew = new THREE.Mesh(new THREE.SphereGeometry(0.072, 14, 14), eyeWhiteMat); ew.scale.set(1, 1.15, 0.45); ew.position.set(ex, 0.01, 0.41);
+      const ir = new THREE.Mesh(new THREE.SphereGeometry(0.048, 12, 12), irisMat); ir.scale.set(1, 1.1, 0.45); ir.position.set(ex+(ex<0?0.008:-0.008), 0.005, 0.435);
+      const pu = new THREE.Mesh(new THREE.SphereGeometry(0.024, 10, 10), pupilMat); pu.position.set(ex+(ex<0?0.012:-0.012), 0.005, 0.45);
+      headGroup.add(ew, ir, pu);
+    });
+    const browGeo = new THREE.BoxGeometry(0.12, 0.028, 0.03);
+    const browL = new THREE.Mesh(browGeo, hairMat); browL.position.set(-0.155, 0.14, 0.41); browL.rotation.z = 0.08;
+    const browR = new THREE.Mesh(browGeo, hairMat); browR.position.set(0.155, 0.14, 0.41); browR.rotation.z = -0.08;
+    const cheekGeo = new THREE.SphereGeometry(0.048, 10, 10); cheekGeo.scale(1.2, 0.7, 0.4);
+    const cheekMat = new THREE.MeshBasicMaterial({ color: 0xfba5a5 });
+    const cheekL = new THREE.Mesh(cheekGeo, cheekMat); cheekL.position.set(-0.25, -0.08, 0.38);
+    const cheekR = new THREE.Mesh(cheekGeo, cheekMat); cheekR.position.set(0.25, -0.08, 0.38);
+    const smile = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.032, 0.03), new THREE.MeshBasicMaterial({ color: 0xe11d48 }));
+    smile.position.set(0, -0.14, 0.42); smile.rotation.x = -0.15;
+    headGroup.add(browL, browR, cheekL, cheekR, smile);
+
+    // Optional real-photo face medallion overlay (loads when CORS permits, seamlessly blends onto face!)
+    const avatarUrl = MEMBER_AVATARS[p.name];
+    if (avatarUrl) {
+      const facePhotoMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0 });
+      const faceDisc = new THREE.Mesh(new THREE.CircleGeometry(0.37, 28), facePhotoMat);
+      faceDisc.position.set(0, -0.01, 0.455);
+      headGroup.add(faceDisc);
+      tryLoadCircularFaceTexture(avatarUrl, facePhotoMat);
+    }
+
+    charGroup.add(headGroup);
+    return { charGroup, headGroup, armLGroup, armRGroup };
+  }
+
+  function buildWorkstation3D(p, idx) {
+    const unitGroup = new THREE.Group(), pos = map2Dto3D(p.x, p.y);
+    unitGroup.position.set(pos.x, 0, pos.z);
+    const isChief = p.name.includes("Chief"), legMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.3, roughness: 0.5 });
+
+    // Modern desk with sleek dark navy trim
+    const deskTop = new THREE.Mesh(
+      new THREE.BoxGeometry(1.78, 0.10, 0.88),
+      new THREE.MeshStandardMaterial({ color: isChief ? 0xf59e0b : 0xf8fafc, roughness: 0.35 })
+    );
+    deskTop.position.set(0, 0.70, 0.44); deskTop.castShadow = true; deskTop.receiveShadow = true;
+    unitGroup.add(deskTop);
+
+    [[-0.78,0.35,0.08],[0.78,0.35,0.08],[-0.78,0.35,0.80],[0.78,0.35,0.80]].forEach(([lx,ly,lz]) => {
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.70, 0.075), legMat);
+      leg.position.set(lx, ly, lz); leg.castShadow = true; unitGroup.add(leg);
+    });
+
+    // Sleek laptop
+    const lapMat = new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.4, roughness: 0.4 });
+    const lapScreenMat = new THREE.MeshStandardMaterial({ color: 0x7dd3fc, emissive: 0x0284c7, emissiveIntensity: 0.5 });
+    const lapGroup = new THREE.Group(); lapGroup.position.set(0, 0.76, 0.36);
+    const lapBase = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.03, 0.38), lapMat); lapBase.position.set(0, 0.015, 0); lapBase.castShadow = true;
+    const lapLid = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.36, 0.025), lapMat); lapLid.position.set(0, 0.19, 0.17); lapLid.rotation.x = -0.22; lapLid.castShadow = true;
+    const lapScreen = new THREE.Mesh(new THREE.PlaneGeometry(0.48, 0.30), lapScreenMat); lapScreen.position.set(0, 0.19, 0.155); lapScreen.rotation.x = -0.22; lapScreen.rotation.y = Math.PI;
+    lapGroup.add(lapBase, lapLid, lapScreen); unitGroup.add(lapGroup);
+
+    const mug = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.06, 0.11, 12), new THREE.MeshStandardMaterial({ color: 0xfbbf24 }));
+    mug.position.set(0.62, 0.81, 0.42); unitGroup.add(mug);
+
+    const seat = new THREE.Mesh(new THREE.CylinderGeometry(0.31, 0.27, 0.09, 16), new THREE.MeshStandardMaterial({ color: isChief ? 0xd97706 : 0x1e3a8a }));
+    seat.position.set(0, 0.44, -0.34); seat.castShadow = true;
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.18, 0.4, 12), legMat);
+    stem.position.set(0, 0.2, -0.34); unitGroup.add(seat, stem);
+
+    const parts = buildDetailedChibiCharacter3D(p);
+    parts.charGroup.position.set(0, 0.49, -0.34);
+    unitGroup.add(parts.charGroup);
+
+    const hitBox = new THREE.Mesh(new THREE.BoxGeometry(1.9, 2.0, 1.7), new THREE.MeshBasicMaterial({ visible: false }));
+    hitBox.position.set(0, 1.0, 0.05);
+    hitBox.userData = { personIdx: idx };
+    unitGroup.add(hitBox);
+    scene3D.add(unitGroup);
+
+    // Floating 3D Tag with Actual Portrait Face Chip
+    const tagEl = document.createElement("div");
+    tagEl.className = "tag-3d-card";
+    tagEl.onclick = (ev) => { ev.stopPropagation(); selectPerson(idx); };
+
+    const bubbleEl = document.createElement("div");
+    bubbleEl.className = "bubble-tag-3d st-offline";
+
+    const nameRowEl = document.createElement("div");
+    nameRowEl.className = "name-row-3d";
+
+    const faceImg = document.createElement("img");
+    faceImg.className = "face-chip-3d";
+    faceImg.src = getAvatarForSender(p.name);
+    faceImg.alt = p.name;
+    faceImg.onerror = function() { this.onerror = null; this.src = DEFAULT_AVATAR; };
+
+    const nameText = document.createElement("span");
+    nameText.textContent = p.name;
+
+    nameRowEl.appendChild(faceImg);
+    nameRowEl.appendChild(nameText);
+    tagEl.appendChild(bubbleEl);
+    tagEl.appendChild(nameRowEl);
+    document.getElementById("labels3dOverlay").appendChild(tagEl);
+
+    staff3DObjects.push({
+      person: p, idx, group: unitGroup, avatarGroup: parts.charGroup,
+      headGroup: parts.headGroup, armLGroup: parts.armLGroup, armRGroup: parts.armRGroup,
+      lapScreenMat, homePos: { x: pos.x, z: pos.z },
+      tagEl, bubbleEl, nameRowEl, hitBox,
+      emoteType: null, emoteUntil: 0
+    });
+  }
+
+  function createWoodFloorTexture() {
+    const c = document.createElement("canvas"); c.width = 256; c.height = 256; const ctx = c.getContext("2d");
+    ctx.fillStyle = "#e2b887"; ctx.fillRect(0, 0, 256, 256);
+    const shades = ["#d8ab76","#e8c294","#d1a068","#edd0a6"];
+    for (let y = 0; y < 256; y += 32) {
+      ctx.fillStyle = shades[(y / 32) % shades.length];
+      ctx.fillRect(0, y, 256, 30);
+      ctx.fillStyle = "rgba(120, 72, 32, 0.18)";
+      ctx.fillRect(0, y + 30, 256, 2);
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(9, 7);
+    return tex;
+  }
+
+  function init3DOffice() {
+    const host = document.getElementById("threeCanvasHost");
+    if (!host || typeof THREE === "undefined") return;
+    scene3D = new THREE.Scene();
+    camera3D = new THREE.PerspectiveCamera(36, host.clientWidth / Math.max(1, host.clientHeight), 0.1, 160);
+    renderer3D = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer3D.setSize(host.clientWidth, host.clientHeight);
+    renderer3D.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer3D.shadowMap.enabled = true;
+    renderer3D.shadowMap.type = THREE.PCFSoftShadowMap;
+    host.appendChild(renderer3D.domElement);
+    raycaster3D = new THREE.Raycaster();
+    pointerNDC3D = new THREE.Vector2();
+
+    scene3D.add(new THREE.HemisphereLight(0xfffbeb, 0xd97706, 0.95));
+    const dirLight = new THREE.DirectionalLight(0xffffff, 0.88);
+    dirLight.position.set(14, 26, 16); dirLight.castShadow = true;
+    dirLight.shadow.mapSize.width = dirLight.shadow.mapSize.height = 1024;
+    const d = 20;
+    dirLight.shadow.camera.left = dirLight.shadow.camera.bottom = -d;
+    dirLight.shadow.camera.right = dirLight.shadow.camera.top = d;
+    scene3D.add(dirLight);
+
+    [0xf472b6, 0x38bdf8, 0xfacc15].forEach((col, i) => {
+      const pl = new THREE.PointLight(col, 0, 22);
+      pl.position.set((i - 1) * 9, 6, 0);
+      scene3D.add(pl);
+      discoLights3D.push(pl);
+    });
+
+    // Floor & Modern Navy/White Accent Walls
+    const floorMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(32, 0.4, 23.5),
+      new THREE.MeshStandardMaterial({ map: createWoodFloorTexture(), roughness: 0.62 })
+    );
+    floorMesh.position.set(0, -0.2, 0); floorMesh.receiveShadow = true; scene3D.add(floorMesh);
+
+    const wallMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.65 });
+    const trimMat = new THREE.MeshStandardMaterial({ color: 0x030954, roughness: 0.5 });
+    const backWall = new THREE.Mesh(new THREE.BoxGeometry(32, 3.6, 0.35), wallMat); backWall.position.set(0, 1.6, -11.6); backWall.receiveShadow = true;
+    const backTrim = new THREE.Mesh(new THREE.BoxGeometry(32, 0.24, 0.40), trimMat); backTrim.position.set(0, 0.12, -11.58);
+    const leftWall = new THREE.Mesh(new THREE.BoxGeometry(0.35, 3.6, 23.5), wallMat); leftWall.position.set(-15.8, 1.6, 0); leftWall.receiveShadow = true;
+    const leftTrim = new THREE.Mesh(new THREE.BoxGeometry(0.40, 0.24, 23.5), trimMat); leftTrim.position.set(-15.78, 0.12, 0);
+    scene3D.add(backWall, backTrim, leftWall, leftTrim);
+
+    // Glowing Gold Selection Ring on Floor
+    const ringGeo = new THREE.RingGeometry(1.15, 1.38, 36);
+    const ringMat = new THREE.MeshBasicMaterial({ color: 0xfbbf24, side: THREE.DoubleSide, transparent: true, opacity: 0.9 });
+    selectionRing3D = new THREE.Mesh(ringGeo, ringMat);
+    selectionRing3D.rotation.x = -Math.PI / 2;
+    selectionRing3D.position.y = 0.04;
+    selectionRing3D.visible = false;
+    scene3D.add(selectionRing3D);
+
+    // Fairy Lights
+    const bulbColors = [0xef4444, 0x22c55e, 0xfacc15, 0x38bdf8];
+    for (let bx = -14.5; bx <= 14.5; bx += 1.45) {
+      const idx = fairyBulbs3D.length;
+      const col = bulbColors[idx % bulbColors.length];
+      const mat = new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.8 });
+      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 10), mat);
+      bulb.position.set(bx, 3.22 + Math.sin(bx * 0.7) * 0.14, -11.35);
+      scene3D.add(bulb);
+      fairyBulbs3D.push({ mesh: bulb, mat, phase: idx * 0.8 });
+    }
+
+    // Wall Photo Frames (Regional)
+    regionalWallFramesGroup = new THREE.Group();
+    const frameBorderMat = new THREE.MeshStandardMaterial({ color: 0x030954, roughness: 0.4 });
+    const cardColors = ["#030954","#1e3a8a","#0f172a","#172554"], cardLabels = ["PHOTO 1","PHOTO 2","PHOTO 3","PHOTO 4"];
+    [-4.5, 0.0, 4.5, 9.0].forEach((wx, idx) => {
+      const frame = new THREE.Mesh(new THREE.BoxGeometry(3.96, 2.06, 0.10), frameBorderMat);
+      frame.position.set(wx, 1.95, -11.41); frame.castShadow = true; regionalWallFramesGroup.add(frame);
+      const photoMat = new THREE.MeshBasicMaterial({ map: createFallbackFrameTexture(cardLabels[idx], cardColors[idx]) });
+      const photoPlane = new THREE.Mesh(new THREE.PlaneGeometry(3.76, 1.86), photoMat);
+      photoPlane.position.set(wx, 1.95, -11.355); regionalWallFramesGroup.add(photoPlane);
+      tryLoadImageToMaterial(PORTAL_CONFIG.WALL_PHOTO_URLS[idx], PORTAL_CONFIG.WALL_PHOTO_FALLBACKS[idx], photoMat);
+    });
+    scene3D.add(regionalWallFramesGroup);
+
+    // Whiteboard & Cabinets
+    const boardFrame = new THREE.Mesh(new THREE.BoxGeometry(4.6, 2.0, 0.14), new THREE.MeshStandardMaterial({ color: 0x334155 }));
+    boardFrame.position.set(-11.2, 1.95, -11.38); scene3D.add(boardFrame);
+    [-3.0, 2.5, 8.0].forEach(bx => {
+      const shelf = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.95, 0.45), new THREE.MeshStandardMaterial({ color: 0xb45309 }));
+      shelf.position.set(bx, 0.48, -11.0); shelf.castShadow = true; scene3D.add(shelf);
+    });
+
+    // Chief Rug & Lounge Sofa
+    const carpet = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.04, 4.8), new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.85 }));
+    carpet.position.set(CARPET_3D_CENTER.x, 0.02, CARPET_3D_CENTER.z); carpet.receiveShadow = true; scene3D.add(carpet);
+
+    const sofaMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.7 });
+    const sofaBase = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.45, 1.15), sofaMat); sofaBase.position.set(-11.5, 0.22, 9.4); sofaBase.castShadow = true;
+    const sofaBack = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.6, 0.25), sofaMat); sofaBack.position.set(-11.5, 0.65, 9.85); scene3D.add(sofaBase, sofaBack);
+
+    // Interactive Coffee Bar (clickable!)
+    const coffeeCounter = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.85, 1.0), new THREE.MeshStandardMaterial({ color: 0x451a03 }));
+    coffeeCounter.position.set(COFFEE_3D_SPOT.x, 0.42, COFFEE_3D_SPOT.z + 0.8); coffeeCounter.castShadow = true;
+    const coffeeMachine = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.55, 0.48), new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.3, roughness: 0.4 }));
+    coffeeMachine.position.set(COFFEE_3D_SPOT.x, 1.12, COFFEE_3D_SPOT.z + 0.8);
+    coffeeMachineHitBox = new THREE.Mesh(new THREE.BoxGeometry(2.0, 1.6, 1.3), new THREE.MeshBasicMaterial({ visible: false }));
+    coffeeMachineHitBox.position.set(COFFEE_3D_SPOT.x, 0.8, COFFEE_3D_SPOT.z + 0.8);
+    coffeeMachineHitBox.userData = { isCoffeeBar: true };
+    scene3D.add(coffeeCounter, coffeeMachine, coffeeMachineHitBox);
+
+    buildChristmasTree3D(13.8, -9.6);
+
+    // Snow Particles
+    const snowCount = 240;
+    const snowPositions = new Float32Array(snowCount * 3);
+    for (let i = 0; i < snowCount; i++) {
+      snowPositions[i*3] = (Math.random() - 0.5) * 31;
+      snowPositions[i*3 + 1] = Math.random() * 14;
+      snowPositions[i*3 + 2] = (Math.random() - 0.5) * 22;
+      snowVelocities.push(0.015 + Math.random() * 0.02);
+    }
+    const snowGeo = new THREE.BufferGeometry();
+    snowGeo.setAttribute("position", new THREE.BufferAttribute(snowPositions, 3));
+    const snowMat = new THREE.PointsMaterial({ color: 0xffffff, size: 0.18, transparent: true, opacity: 0.85 });
+    snowPoints3D = new THREE.Points(snowGeo, snowMat);
+    scene3D.add(snowPoints3D);
+
+    // Plants
+    [[-14.5,-10.3],[-14.5,10.3],[14.5,10.3]].forEach(([px, pz]) => {
+      const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.28, 0.48, 12), new THREE.MeshStandardMaterial({ color: 0xd97706 }));
+      pot.position.set(px, 0.24, pz);
+      const bush = new THREE.Mesh(new THREE.DodecahedronGeometry(0.55), new THREE.MeshStandardMaterial({ color: 0x16a34a }));
+      bush.position.set(px, 0.82, pz); bush.castShadow = true; scene3D.add(pot, bush);
+    });
+
+    PEOPLE.forEach((p, idx) => buildWorkstation3D(p, idx));
+    update3DCameraTransform();
+    bind3DInteractions(host);
+    animate3DLoop();
+  }
+
+  function update3DCameraTransform() {
+    if (!camera3D) return;
+    const sp = Math.sin(camSpherical.phi);
+    camera3D.position.set(
+      camTarget.x + camSpherical.radius * sp * Math.sin(camSpherical.theta),
+      camTarget.y + camSpherical.radius * Math.cos(camSpherical.phi),
+      camTarget.z + camSpherical.radius * sp * Math.cos(camSpherical.theta)
+    );
+    camera3D.lookAt(camTarget.x, camTarget.y, camTarget.z);
+  }
+
+  function reset3DCamera() {
+    camDesiredSpherical = { theta: 0.44, phi: 0.94, radius: defaultRadius() };
+    camDesiredTarget = { x: 0, y: 1.0, z: 0.4 };
+  }
+
+  function getTouchDist(t1, t2) {
+    return Math.hypot(t1.clientX - t2.clientX, t1.clientY - t2.clientY);
+  }
+
+  function handleStageClick(clientX, clientY) {
+    const r = renderer3D.domElement.getBoundingClientRect();
+    if (clientX < r.left || clientX > r.right || clientY < r.top || clientY > r.bottom) return;
+    pointerNDC3D.x = ((clientX - r.left) / r.width) * 2 - 1;
+    pointerNDC3D.y = -((clientY - r.top) / r.height) * 2 + 1;
+    raycaster3D.setFromCamera(pointerNDC3D, camera3D);
+
+    const targets = staff3DObjects.filter(o => o.group.visible).map(o => o.hitBox);
+    if (coffeeMachineHitBox) targets.push(coffeeMachineHitBox);
+    const hits = raycaster3D.intersectObjects(targets, false);
+    if (!hits.length) return;
+    const ud = hits[0].object.userData;
+    if (ud && typeof ud.personIdx === "number") {
+      selectPerson(ud.personIdx);
+    } else if (ud && ud.isCoffeeBar) {
+      if (!coffeeBusy) {
+        triggerCoffeeBreak();
+        showToast("☕ Coffee break triggered!");
+      }
+    }
+  }
+
+  function bind3DInteractions(host) {
+    host.addEventListener("pointerdown", e => {
+      if (e.pointerType === "touch") return;
+      isDragging3D = true; dragMoved3D = false; prevPointer3D = { x: e.clientX, y: e.clientY };
+    });
+    window.addEventListener("pointermove", e => {
+      if (e.pointerType === "touch" || !isDragging3D) return;
+      const dx = e.clientX - prevPointer3D.x, dy = e.clientY - prevPointer3D.y;
+      if (Math.abs(dx) > 3 || Math.abs(dy) > 3) dragMoved3D = true;
+      prevPointer3D = { x: e.clientX, y: e.clientY };
+      camDesiredSpherical.theta -= dx * 0.0075;
+      camDesiredSpherical.phi = Math.max(0.35, Math.min(1.32, camDesiredSpherical.phi - dy * 0.0065));
+    });
+    window.addEventListener("pointerup", e => {
+      if (e.pointerType === "touch") return;
+      if (isDragging3D && !dragMoved3D) handleStageClick(e.clientX, e.clientY);
+      isDragging3D = false;
+    });
+
+    host.addEventListener("touchstart", e => {
+      if (e.touches.length === 2) {
+        isDragging3D = false; dragMoved3D = true;
+        pinchStartDist = Math.max(10, getTouchDist(e.touches[0], e.touches[1]));
+        pinchStartRadius = camDesiredSpherical.radius;
+      } else if (e.touches.length === 1) {
+        pinchStartDist = 0; isDragging3D = true; dragMoved3D = false;
+        prevPointer3D = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+      }
+    }, { passive: true });
+
+    host.addEventListener("touchmove", e => {
+      if (e.touches.length === 2 && pinchStartDist > 0) {
+        e.preventDefault();
+        const curDist = Math.max(10, getTouchDist(e.touches[0], e.touches[1]));
+        camDesiredSpherical.radius = Math.max(10, Math.min(58, pinchStartRadius * (pinchStartDist / curDist)));
+      } else if (e.touches.length === 1 && isDragging3D) {
+        e.preventDefault();
+        const dx = e.touches[0].clientX - prevPointer3D.x, dy = e.touches[0].clientY - prevPointer3D.y;
+        if (Math.abs(dx) > 4 || Math.abs(dy) > 4) dragMoved3D = true;
+        prevPointer3D = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+        camDesiredSpherical.theta -= dx * 0.008;
+        camDesiredSpherical.phi = Math.max(0.35, Math.min(1.32, camDesiredSpherical.phi - dy * 0.0065));
+      }
+    }, { passive: false });
+
+    host.addEventListener("touchend", e => {
+      if (e.touches.length < 2) pinchStartDist = 0;
+      if (isDragging3D && !dragMoved3D && e.changedTouches && e.changedTouches.length) {
+        handleStageClick(e.changedTouches[0].clientX, e.changedTouches[0].clientY);
+      }
+      if (e.touches.length === 0) isDragging3D = false;
+    }, { passive: true });
+
+    host.addEventListener("wheel", e => {
+      e.preventDefault();
+      camDesiredSpherical.radius = Math.max(10, Math.min(58, camDesiredSpherical.radius + e.deltaY * 0.016));
+    }, { passive: false });
+
+    window.addEventListener("resize", onWindowResize3D);
+  }
+
+  function onWindowResize3D() {
+    const host = document.getElementById("threeCanvasHost");
+    if (!host || !renderer3D || !camera3D) return;
+    const w = host.clientWidth, h = host.clientHeight;
+    if (w > 0 && h > 0) {
+      camera3D.aspect = w / h;
+      camera3D.updateProjectionMatrix();
+      renderer3D.setSize(w, h);
+    }
+  }
+
+  function project3DToScreen(wv) {
+    const host = document.getElementById("threeCanvasHost");
+    const v = wv.clone().project(camera3D);
+    return { x: (v.x * 0.5 + 0.5) * host.clientWidth, y: (-(v.y * 0.5) + 0.5) * host.clientHeight, visible: v.z < 1 };
+  }
+
+  function animate3DLoop() {
+    requestAnimationFrame(animate3DLoop);
+    if (!renderer3D || !scene3D || !camera3D) return;
+    const nowMs = performance.now(), nowSec = nowMs * 0.001, dancing = isDancingNow();
+
+    // Smooth camera damping
+    const lerpF = 0.12;
+    camSpherical.theta += (camDesiredSpherical.theta - camSpherical.theta) * lerpF;
+    camSpherical.phi += (camDesiredSpherical.phi - camSpherical.phi) * lerpF;
+    camSpherical.radius += (camDesiredSpherical.radius - camSpherical.radius) * lerpF;
+    camTarget.x += (camDesiredTarget.x - camTarget.x) * lerpF;
+    camTarget.y += (camDesiredTarget.y - camTarget.y) * lerpF;
+    camTarget.z += (camDesiredTarget.z - camTarget.z) * lerpF;
+    update3DCameraTransform();
+
+    // Selection ring pulse
+    if (selectionRing3D && selectedIndex >= 0 && staff3DObjects[selectedIndex] && staff3DObjects[selectedIndex].group.visible) {
+      const selObj = staff3DObjects[selectedIndex];
+      selectionRing3D.visible = true;
+      selectionRing3D.position.set(selObj.homePos.x, 0.04, selObj.homePos.z);
+      const pulse = 1 + Math.sin(nowSec * 5) * 0.06;
+      selectionRing3D.scale.set(pulse, pulse, 1);
+    } else if (selectionRing3D) {
+      selectionRing3D.visible = false;
+    }
+
+    fairyBulbs3D.forEach(b => {
+      b.mat.emissiveIntensity = 0.45 + 0.55 * Math.abs(Math.sin(nowSec * 3.2 + b.phase));
+    });
+
+    if (snowPoints3D && snowEnabled) {
+      const posAttr = snowPoints3D.geometry.attributes.position;
+      for (let i = 0; i < snowVelocities.length; i++) {
+        let ny = posAttr.getY(i) - snowVelocities[i];
+        if (ny < 0.1) ny = 14;
+        posAttr.setY(i, ny);
+      }
+      posAttr.needsUpdate = true;
+    }
+
+    discoLights3D.forEach((pl, i) => { pl.intensity = dancing ? (1.6 + Math.sin(nowSec * 6 + i * 2) * 1.1) : 0; });
+
+    staff3DObjects.forEach(obj => {
+      const p = obj.person, isOnline = p.status === "online";
+      const isCoffeeWalker = coffeeBusy && activeCoffeeName === p.name && isOnline;
+      const isEmoting = obj.emoteUntil && nowMs < obj.emoteUntil;
+
+      if (!obj.group.visible) { obj.tagEl.classList.add("hidden-out"); return; }
+
+      if (isCoffeeWalker) {
+        const tx = COFFEE_3D_SPOT.x - obj.homePos.x, tz = COFFEE_3D_SPOT.z - obj.homePos.z;
+        if (coffeePhase === "to") {
+          coffeeProgress = Math.min(1, coffeeProgress + 0.025);
+          if (coffeeProgress >= 1) coffeePhase = "drink";
+        } else if (coffeePhase === "drink") {
+          coffeeProgress = 1;
+        } else if (coffeePhase === "back") {
+          coffeeProgress = Math.max(0, coffeeProgress - 0.025);
+          if (coffeeProgress <= 0) { stopCoffeeWalk(); renderFloor(); }
+        }
+        const bobAmp = (coffeePhase === "drink") ? 0.04 : 0.12;
+        const bobSpeed = (coffeePhase === "drink") ? 6 : 12;
+        obj.avatarGroup.position.set(
+          tx * coffeeProgress,
+          0.49 + Math.abs(Math.sin(nowSec * bobSpeed)) * bobAmp,
+          -0.34 + (tz + 0.34) * coffeeProgress
+        );
+        obj.avatarGroup.rotation.y = coffeePhase === "back" ? Math.PI : 0;
+        if (obj.headGroup) {
+          obj.headGroup.rotation.x = Math.sin(nowSec * 8) * 0.12;
+          obj.headGroup.rotation.y = Math.cos(nowSec * 5) * 0.15;
+        }
+      } else {
+        let hopY = isOnline ? (dancing ? Math.abs(Math.sin(nowSec * 9 + obj.idx)) * 0.22 : Math.sin(nowSec * 4 + obj.idx) * 0.025) : 0;
+        let rotY = dancing && isOnline ? Math.sin(nowSec * 7 + obj.idx) * 0.45 : 0;
+
+        if (isEmoting && obj.emoteType === "kudos") {
+          hopY = Math.abs(Math.sin(nowSec * 14)) * 0.28;
+          rotY = Math.sin(nowSec * 10) * 0.35;
+        }
+
+        obj.avatarGroup.position.set(0, 0.49 + hopY, -0.34);
+        obj.avatarGroup.rotation.y = rotY;
+
+        if (obj.armLGroup && obj.armRGroup && obj.headGroup) {
+          if (isEmoting && obj.emoteType === "wave") {
+            obj.armRGroup.rotation.x = -2.2;
+            obj.armRGroup.rotation.z = Math.sin(nowSec * 16) * 0.55;
+            obj.armLGroup.rotation.x = 0.2;
+            obj.headGroup.rotation.y = Math.sin(nowSec * 6) * 0.18;
+          } else if (isOnline) {
+            obj.armRGroup.rotation.z = 0;
+            obj.armLGroup.rotation.x = Math.sin(nowSec * 11 + obj.idx) * 0.28;
+            obj.armRGroup.rotation.x = Math.cos(nowSec * 11 + obj.idx) * 0.28;
+            obj.headGroup.rotation.x = Math.sin(nowSec * 3.5 + obj.idx) * 0.06;
+            obj.headGroup.rotation.y = Math.cos(nowSec * 2.4 + obj.idx) * 0.12;
+          } else {
+            obj.armRGroup.rotation.z = 0;
+            obj.armLGroup.rotation.x = obj.armRGroup.rotation.x = obj.headGroup.rotation.y = 0;
+            obj.headGroup.rotation.x = 0.12;
+          }
+        }
+      }
+
+      if (obj.lapScreenMat) obj.lapScreenMat.emissiveIntensity = isOnline ? (0.45 + Math.sin(nowSec * 5 + obj.idx) * 0.15) : 0.05;
+      const sc = isOnline ? 1.06 : 0.92;
+      obj.avatarGroup.scale.set(sc, sc, sc);
+
+      obj.avatarGroup.getWorldPosition(tempWorldVec3);
+      tempWorldVec3.y += 1.56;
+      const sp = project3DToScreen(tempWorldVec3);
+      if (sp.visible) {
+        obj.tagEl.style.left = sp.x.toFixed(1) + "px";
+        obj.tagEl.style.top = sp.y.toFixed(1) + "px";
+      }
+    });
+    renderer3D.render(scene3D, camera3D);
+  }
+
+  function renderFloor() {
+    if (coffeeBusy && activeCoffeeName) {
+      const wp = PEOPLE.find(p => p.name === activeCoffeeName);
+      if (!wp || wp.status !== "online") stopCoffeeWalk();
+    }
+    updateSummaryCounts();
+    syncViewOnlyUi();
+    const prov = document.getElementById("provFilter").value, stFilter = document.getElementById("statusFilter").value, hideOut = document.getElementById("hideOutChk").checked;
+    if (regionalWallFramesGroup) regionalWallFramesGroup.visible = (prov === "Regional");
+
+    staff3DObjects.forEach(obj => {
+      const p = obj.person, isOut = p.status !== "online", provMatch = (p.province || "Regional") === prov;
+      const hidden = !provMatch || (stFilter !== "ALL" && p.status !== stFilter) || (hideOut && isOut);
+      const walkingCoffee = coffeeBusy && activeCoffeeName === p.name && p.status === "online" && !PROVINCE_CODES.includes(prov);
+      obj.group.visible = !hidden;
+      obj.tagEl.classList.toggle("hidden-out", hidden);
+      obj.tagEl.classList.toggle("selected", obj.idx === selectedIndex);
+      if (p.name === "Jojo (Chief)" && prov === "Regional") {
+        obj.group.position.set(CARPET_3D_CENTER.x, 0, CARPET_3D_CENTER.z);
+        obj.homePos = { x: CARPET_3D_CENTER.x, z: CARPET_3D_CENTER.z };
+      } else {
+        const pos = map2Dto3D(p.x, p.y);
+        obj.group.position.set(pos.x, 0, pos.z);
+        obj.homePos = { x: pos.x, z: pos.z };
+      }
+      let cls = "st-" + p.status, txt = formatBubbleText(p);
+      if (walkingCoffee) { cls = "st-coffee"; txt = getCoffeeChatterLine(p); }
+      obj.bubbleEl.className = "bubble-tag-3d " + cls;
+      obj.bubbleEl.textContent = txt;
+    });
+    updateSelectedFooter();
+  }
+
+  function selectPerson(idx) {
+    selectedIndex = idx;
+    const p = PEOPLE[idx];
+    document.getElementById("noteInput").value = (p.status === "offline") ? "" : (p.note || "");
+    renderFloor();
+  }
+
+  function updateSelectedFooter() {
+    updateActionPinStatus();
+    const dock = document.getElementById("interactDock");
+    const faceThumb = document.getElementById("selectedFaceThumb");
+
+    if (selectedIndex < 0 || !PEOPLE[selectedIndex]) {
+      document.getElementById("selectedInfo").innerHTML = "Click a member on the 3D office to select";
+      document.getElementById("timingBadge").textContent = "--";
+      document.getElementById("checkTimesInfo").textContent = "In: -- | Out: --";
+      if (dock) dock.classList.remove("visible");
+      if (faceThumb) faceThumb.classList.remove("visible");
+      return;
+    }
+
+    const p = PEOPLE[selectedIndex], prov = document.getElementById("provFilter").value;
+    const avatarSrc = getAvatarForSender(p.name);
+
+    if (faceThumb) {
+      faceThumb.src = avatarSrc;
+      faceThumb.onerror = function() { this.onerror = null; this.src = DEFAULT_AVATAR; };
+      faceThumb.classList.add("visible");
+    }
+
+    if (dock) {
+      document.getElementById("interactName").textContent = p.name;
+      const iAv = document.getElementById("interactAvatar");
+      iAv.src = avatarSrc;
+      iAv.onerror = function() { this.onerror = null; this.src = DEFAULT_AVATAR; };
+      dock.classList.add("visible");
+    }
+
+    document.getElementById("selectedInfo").innerHTML =
+      "Selected: <strong>" + esc(p.name) + "</strong> (" + esc(prov) + ") — " + esc(statusLabel(p.status)) +
+      (isViewingProvinceOffice() ? " • [View Only]" : "");
+    document.getElementById("timingBadge").textContent = getTimingBadgeText(p);
+    document.getElementById("checkTimesInfo").textContent =
+      "In: " + (formatTimeOnly(p.checkInAt) || "--") + " | Out: " + (formatTimeOnly(p.checkOutAt) || "--");
+  }
+
+  async function postStatusPayload(p, action, logEntry) {
+    if (!APPS_SCRIPT_URL) return;
+    try {
+      await fetch(APPS_SCRIPT_URL, {
+        method: "POST", mode: "no-cors",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({
+          type: "status", name: p.name, status: p.status,
+          note: p.status === "offline" ? "" : p.note,
+          projectId: p.status === "activity" ? (p.projectId || "") : "",
+          location: p.status === "offline" ? "" : (p.location || ""),
+          province: p.province || "Regional", action,
+          time: logEntry ? formatTimeOnly(logEntry.time) : "",
+          timing: logEntry ? logEntry.timing : "",
+          checkInAt: formatTimeOnly(p.checkInAt) || "",
+          checkOutAt: formatTimeOnly(p.checkOutAt) || ""
+        })
+      });
+    } catch (_) {}
+  }
+
+  function startDanceBreak(mins) {
+    if (isAfterHours) return;
+    danceEndTime = Date.now() + (mins || DANCE_BREAK_MINUTES) * 60000;
+    document.getElementById("danceBanner").classList.add("active");
+    clearInterval(danceCountdownInterval);
+    danceCountdownInterval = setInterval(() => {
+      const rem = Math.max(0, Math.floor((danceEndTime - Date.now()) / 1000));
+      if (rem <= 0) { stopDanceBreak(); return; }
+      document.getElementById("danceTimerText").textContent =
+        String(Math.floor(rem / 60)).padStart(2, "0") + ":" + String(rem % 60).padStart(2, "0");
+    }, 1000);
+  }
+
+  function stopDanceBreak() {
+    danceEndTime = 0;
+    clearInterval(danceCountdownInterval);
+    document.getElementById("danceBanner").classList.remove("active");
+  }
+
+  function checkAutoOfflineSchedule() {
+    const now = new Date(), m = now.getHours() * 60 + now.getMinutes(), after = (m >= 19 * 60 + 30) || (m < 6 * 60);
+    isAfterHours = after;
+    document.getElementById("stageWrap").classList.toggle("after-hours-dim", after);
+    document.getElementById("afterHoursPill").classList.toggle("active", after);
+  }
+
+  /* =========================================================================
+     LOGS MODAL, PRINT & CSV EXPORT
+     ========================================================================= */
+  function openTodayLogModal() {
+    const sel = document.getElementById("logMemberFilter");
+    if (sel && sel.options.length <= 1) {
+      PEOPLE.forEach(p => {
+        const opt = document.createElement("option");
+        opt.value = p.name; opt.textContent = p.name;
+        sel.appendChild(opt);
+      });
+    }
+    if (sel && selectedIndex >= 0 && PEOPLE[selectedIndex]) sel.value = PEOPLE[selectedIndex].name;
+    const todayIso = new Date().toLocaleDateString("en-CA");
+    const df = document.getElementById("logDateFrom"), dt = document.getElementById("logDateTo");
+    if (df && !df.value) df.value = todayIso;
+    if (dt && !dt.value) dt.value = todayIso;
+
+    document.getElementById("logModalBackdrop").classList.add("open");
+    renderTodayLogTable();
+    fetchFromSheet(false);
+  }
+
+  function closeTodayLogModal() { document.getElementById("logModalBackdrop").classList.remove("open"); }
+
+  function getFilteredLogsForPrint() {
+    const member = (document.getElementById("logMemberFilter") && document.getElementById("logMemberFilter").value) || "ALL";
+    const dFrom = normalizeDateIso((document.getElementById("logDateFrom") && document.getElementById("logDateFrom").value) || "");
+    const dTo = normalizeDateIso((document.getElementById("logDateTo") && document.getElementById("logDateTo").value) || "");
+    const source = allLogsData.length ? allLogsData : todayLogsData;
+    return source.filter(r => {
+      const mOk = member === "ALL" || String(r.name || "").trim().toLowerCase() === String(member).trim().toLowerCase();
+      const dStr = normalizeDateIso(r.date || "");
+      const fOk = !dFrom || !dStr || dStr >= dFrom;
+      const tOk = !dTo || !dStr || dStr <= dTo;
+      return mOk && fOk && tOk;
+    });
+  }
+
+  function renderTodayLogTable() {
+    const rows = getFilteredLogsForPrint();
+    document.getElementById("logTableBody").innerHTML = rows.length
+      ? rows.map(r => `<tr><td>${esc(normalizeDateIso(r.date) || "")}</td><td>${esc(formatTimeOnly(r.time))}</td><td><strong>${esc(r.name)}</strong></td><td>${esc(r.status)}</td><td>${esc(r.note)}</td><td>${esc(r.status === "activity" ? (r.projectId || "-") : "N/A")}</td><td>${esc(r.location || "-")}</td></tr>`).join("")
+      : `<tr><td colspan="7">No task logs found for selected filter.</td></tr>`;
+  }
+
+  function printIndividualTaskLog() {
+    const member = (document.getElementById("logMemberFilter") && document.getElementById("logMemberFilter").value) || "ALL";
+    const dFrom = (document.getElementById("logDateFrom") && document.getElementById("logDateFrom").value) || "All Dates";
+    const dTo = (document.getElementById("logDateTo") && document.getElementById("logDateTo").value) || "All Dates";
+    const rows = getFilteredLogsForPrint();
+    if (!rows.length) {
+      const tb = document.getElementById("logTableBody");
+      if (tb) tb.innerHTML = `<tr><td colspan="7" style="color:#fde047; font-weight:800;">Walay log records nga ma-print sa napili nga petsa (${esc(dFrom)} to ${esc(dTo)}) o pangalan (${esc(member)}).</td></tr>`;
+      try { alert("Walay log records nga ma-print sa napili nga petsa/pangalan."); } catch (_) {}
+      return;
+    }
+
+    const trHtml = rows.map((r, i) => `
+      <tr>
+        <td style="text-align:center;">${i + 1}</td>
+        <td>${esc(normalizeDateIso(r.date) || "")}</td>
+        <td>${esc(formatTimeOnly(r.time))}</td>
+        <td>${esc(r.name)}</td>
+        <td>${esc(r.status)}</td>
+        <td>${esc(r.note)}</td>
+        <td>${esc(r.status === "activity" ? (r.projectId || "-") : "N/A")}</td>
+        <td>${esc(r.location || "-")}</td>
+      </tr>`).join("");
+
+    const docHtml = `
+      <html><head><title>PDMU Task Log - ${esc(member)}</title>
+      <style>
+        body { font-family: Arial, sans-serif; padding: 24px; color: #111; }
+        h2, h4 { margin: 0; text-align: center; }
+        .meta { margin: 14px 0; font-size: 13px; display: flex; justify-content: space-between; border-bottom: 2px solid #030954; padding-bottom: 8px; }
+        table { width: 100%; border-collapse: collapse; font-size: 11.5px; margin-top: 10px; }
+        th, td { border: 1px solid #333; padding: 6px 8px; text-align: left; }
+        th { background: #f1f5f9; font-weight: bold; }
+        .sign-box { margin-top: 42px; display: flex; justify-content: space-between; font-size: 12px; }
+        .sign-line { width: 240px; border-top: 1px solid #000; padding-top: 4px; text-align: center; }
+        @media print { button { display: none; } }
+      </style></head><body>
+      <button onclick="window.print()" style="padding:8px 14px; font-weight:bold; margin-bottom:12px; cursor:pointer;">🖨️ Print / Save PDF</button>
+      <h4>DILG CARAGA • PROJECT DEVELOPMENT AND MANAGEMENT UNIT (PDMU)</h4>
+      <h2>INDIVIDUAL DAILY TASK, SEMINAR &amp; ON-FIELD LOG</h2>
+      <div class="meta">
+        <div><strong>Personnel:</strong> ${esc(member === "ALL" ? "All PDMU Personnel" : member)}</div>
+        <div><strong>Period:</strong> ${esc(dFrom)} to ${esc(dTo)}</div>
+      </div>
+      <table>
+        <thead><tr><th style="width:32px;">#</th><th>Date</th><th>Time</th><th>Name</th><th>Status</th><th>Activity Title / Task</th><th>Project ID(s)</th><th>Location(s) / Venue</th></tr></thead>
+        <tbody>${trHtml}</tbody>
+      </table>
+      <div class="sign-box">
+        <div class="sign-line">Prepared by:<br><strong>${esc(member === "ALL" ? "PDMU Staff" : member)}</strong></div>
+        <div class="sign-line">Noted by:<br><strong>JOJO / JESREEL (PDMU Chief / Asst. Chief)</strong></div>
+      </div>
+      </body></html>`;
+
+    const win = window.open("", "_blank", "width=960,height=720");
+    if (win && win.document) { win.document.open(); win.document.write(docHtml); win.document.close(); return; }
+
+    const printFrame = document.createElement("iframe");
+    printFrame.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;";
+    document.body.appendChild(printFrame);
+    const fDoc = printFrame.contentWindow.document;
+    fDoc.open(); fDoc.write(docHtml); fDoc.close();
+    setTimeout(() => {
+      try { printFrame.contentWindow.focus(); printFrame.contentWindow.print(); } catch (_) {}
+      setTimeout(() => { if (printFrame.parentNode) printFrame.parentNode.removeChild(printFrame); }, 1500);
+    }, 250);
+  }
+
+  function exportTodayLogCsv() {
+    const rows = getFilteredLogsForPrint();
+    const lines = [["Date","Time","Name","Office","Status","Activity Title / Task","Project ID(s)","Location(s)"].join(",")].concat(
+      rows.map(r => [normalizeDateIso(r.date)||"",formatTimeOnly(r.time),r.name,r.province,r.status,r.note,r.status==="activity"?(r.projectId||""):"N/A",r.location||""].map(v => `"${String(v||"").replace(/"/g,'""')}"`).join(","))
+    );
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" }));
+    a.download = "PDMU_Task_Log_" + new Date().toISOString().slice(0, 10) + ".csv";
+    a.click();
+  }
+
+  /* =========================================================================
+     GOOGLE APPS SCRIPT LIVE SYNC
+     ========================================================================= */
+  async function fetchFromSheet(showAlert) {
+    if (!APPS_SCRIPT_URL) { document.getElementById("syncPill").textContent = "Local Mode"; return; }
+    try {
+      const json = await (await fetch(APPS_SCRIPT_URL + "?t=" + Date.now())).json();
+      if (json && json.ok) {
+        if (Array.isArray(json.data)) json.data.forEach(row => {
+          const m = PEOPLE.find(p => p.name.toLowerCase() === String(row.name || "").trim().toLowerCase());
+          if (m) {
+            m.status = normalizeStatus(row.status);
+            m.note = (m.status === "offline") ? "" : (row.note || "");
+            if (m.status === "offline") { m.projectId = ""; m.location = ""; }
+            m.checkInAt = row.checkInAt ? formatTimeOnly(row.checkInAt) : "";
+            m.checkOutAt = row.checkOutAt ? formatTimeOnly(row.checkOutAt) : "";
+          }
+        });
+        if (Array.isArray(json.messages)) { chatMessages = json.messages; if (convoUnlocked) renderChatMessages(); }
+        if (json.pins) { savedPinsMap = json.pins; updatePinBadgeUI(); updateActionPinStatus(); }
+        if (Array.isArray(json.allLogs)) {
+          allLogsData = json.allLogs.map(r => Object.assign({}, r, { date: normalizeDateIso(r.date), time: formatTimeOnly(r.time) }));
+          allLogsData.forEach(l => {
+            const m = PEOPLE.find(p => p.name.toLowerCase() === String(l.name || "").trim().toLowerCase());
+            if (m && m.status === "activity" && !m.projectId && l.projectId) m.projectId = l.projectId;
+            if (m && m.status !== "offline" && !m.location && l.location) m.location = l.location;
+          });
+        }
+        if (Array.isArray(json.todayLogs)) {
+          todayLogsData = json.todayLogs.map(r => Object.assign({}, r, { date: normalizeDateIso(r.date), time: formatTimeOnly(r.time) }));
+        }
+        renderTodayLogTable();
+        renderFloor();
+        document.getElementById("syncPill").textContent = "Live Synced";
+        if (showAlert) showToast("🔄 Sheet Synced!");
+      }
+    } catch (_) {
+      document.getElementById("syncPill").textContent = "Offline Cache";
+    }
+  }
+
+  populateChatSenderSelect();
+  init3DOffice();
+  renderFloor();
+  checkAutoOfflineSchedule();
+  fetchFromSheet(false);
+  setTimeout(triggerCoffeeBreak, 3500);
+  setInterval(() => fetchFromSheet(false), 15000);
+  setInterval(triggerCoffeeBreak, COFFEE_INTERVAL_MS);
+</script>
+</body>
+</html>
