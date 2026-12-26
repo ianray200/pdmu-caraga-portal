@@ -3,11 +3,13 @@ import Link from 'next/link';
 
 export default function VirtualOfficePage() {
   return (
-    <main className="min-h-screen bg-slate-50 text-slate-900 flex flex-col">
-      <Navbar />
+    <main className="h-[100dvh] max-h-[100dvh] overflow-hidden bg-slate-50 text-slate-900 flex flex-col">
+      <div className="shrink-0">
+        <Navbar />
+      </div>
 
-      <div className="w-full max-w-full px-4 sm:px-6 lg:px-8 py-3 flex-1 flex flex-col">
-        <div className="mb-2.5 flex items-center justify-between gap-4">
+      <div className="w-full max-w-full px-3 sm:px-5 py-2 flex-1 min-h-0 flex flex-col">
+        <div className="mb-1.5 shrink-0 flex items-center justify-between gap-4">
           <Link
             href="/"
             className="shrink-0 text-xs font-bold text-[#061534] hover:underline"
@@ -19,12 +21,13 @@ export default function VirtualOfficePage() {
           </span>
         </div>
 
-        <div className="w-full min-h-[920px] h-[calc(100vh-88px)] flex-1 rounded-2xl overflow-hidden border border-slate-200 bg-white shadow-sm">
+        <div className="w-full flex-1 min-h-0 rounded-2xl overflow-hidden border border-slate-200 bg-[#030954] shadow-sm">
           <iframe
             src="/virtual-office/index.html"
             title="PDMU Virtual Office 3D"
             allow="fullscreen; camera; microphone"
-            className="w-full h-full min-h-[920px] border-0"
+            allowFullScreen
+            className="w-full h-full border-0 block"
           />
         </div>
       </div>
