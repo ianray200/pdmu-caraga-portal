@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#030954">
-<title>PDMU Virtual Office 3D — Clean & Interactive</title>
+<title>PDMU Virtual Office 3D — Clean &amp; Interactive</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&family=Plus+Jakarta+Sans:wght@700;800&display=swap" rel="stylesheet">
@@ -116,6 +116,26 @@
     color: #fecaca; font-weight: 800; display: none;
   }
   .view-only-pill.active { display: inline-flex; }
+  .admin-active-pill {
+    font-size: 10.5px; padding: 4px 10px; border-radius: 999px;
+    background: linear-gradient(135deg, #dc2626, #b91c1c);
+    border: 1px solid #fde047; color: #fff; font-weight: 900;
+    display: none; align-items: center; gap: 5px;
+    box-shadow: 0 0 12px rgba(239, 68, 68, 0.55);
+  }
+  .admin-active-pill.active { display: inline-flex; }
+  .admin-toggle-btn {
+    background: rgba(7, 17, 110, 0.92); color: var(--gold-bright);
+    border: 1.5px solid var(--gold-main); border-radius: 999px;
+    padding: 4px 11px; font-family: inherit; font-size: 10.5px; font-weight: 900;
+    cursor: pointer; display: inline-flex; align-items: center; gap: 4px;
+    transition: all 0.15s ease;
+  }
+  .admin-toggle-btn:hover { background: var(--gold-main); color: var(--navy-main); }
+  .admin-toggle-btn.unlocked {
+    background: linear-gradient(135deg, #fbbf24, #f59e0b);
+    color: var(--navy-main); border-color: #fff;
+  }
   .install-pwa-btn {
     background: linear-gradient(135deg, #16a34a, #15803d); color: #fff;
     border: 1px solid #bbf7d0; border-radius: 999px; padding: 4px 10px;
@@ -147,18 +167,8 @@
     flex-shrink: 0;
     letter-spacing: 0.4px;
   }
-  .ticker-track {
-    flex: 1;
-    overflow: hidden;
-    white-space: nowrap;
-    color: #e2e8f0;
-    font-weight: 600;
-  }
-  .ticker-content {
-    display: inline-block;
-    padding-left: 100%;
-    animation: tickerScroll 32s linear infinite;
-  }
+  .ticker-track { flex: 1; overflow: hidden; white-space: nowrap; color: #e2e8f0; font-weight: 600; }
+  .ticker-content { display: inline-block; padding-left: 100%; animation: tickerScroll 32s linear infinite; }
   .ticker-track:hover .ticker-content { animation-play-state: paused; }
   @keyframes tickerScroll {
     0% { transform: translateX(0); }
@@ -174,12 +184,7 @@
     gap: 8px;
     margin-bottom: 10px;
   }
-  .vo-tools {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 5px;
-    align-items: center;
-  }
+  .vo-tools { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
   .vo-tools select, .vo-tools button, .vo-tools label {
     background: rgba(7, 17, 110, 0.9);
     color: #fff;
@@ -197,10 +202,7 @@
   }
   .vo-tools select:hover, .vo-tools label:hover { border-color: var(--gold-main); }
   .vo-tools button:hover {
-    background: var(--gold-main);
-    color: var(--navy-main);
-    border-color: var(--gold-bright);
-    transform: translateY(-1px);
+    background: var(--gold-main); color: var(--navy-main); border-color: var(--gold-bright); transform: translateY(-1px);
   }
   .vo-tools button.field-btn { background: linear-gradient(135deg, #ea580c, #c2410c); border-color: #fed7aa; }
   .vo-tools button.dance-btn { background: linear-gradient(135deg, #ec4899, #db2777); border-color: #fbcfe8; }
@@ -216,112 +218,61 @@
   /* Quick Staff Search */
   .staff-search-wrap { position: relative; display: inline-flex; align-items: center; }
   .staff-search-input {
-    background: rgba(2, 6, 54, 0.92);
-    color: #fff;
-    border: 1.5px solid var(--border-gold);
-    border-radius: var(--radius-sm);
-    padding: 6px 8px 6px 26px;
-    font-family: inherit;
-    font-size: 10.5px;
-    font-weight: 600;
-    width: 155px;
-    outline: none;
-    transition: all 0.15s ease;
+    background: rgba(2, 6, 54, 0.92); color: #fff;
+    border: 1.5px solid var(--border-gold); border-radius: var(--radius-sm);
+    padding: 6px 8px 6px 26px; font-family: inherit; font-size: 10.5px; font-weight: 600;
+    width: 150px; outline: none; transition: all 0.15s ease;
   }
-  .staff-search-input:focus { border-color: var(--gold-bright); width: 185px; }
-  .staff-search-icon {
-    position: absolute; left: 8px; font-size: 11px; pointer-events: none; opacity: 0.8;
-  }
+  .staff-search-input:focus { border-color: var(--gold-bright); width: 180px; }
+  .staff-search-icon { position: absolute; left: 8px; font-size: 11px; pointer-events: none; opacity: 0.8; }
   .staff-search-results {
-    position: absolute;
-    top: calc(100% + 4px);
-    left: 0;
-    width: 240px;
-    max-height: 240px;
-    overflow-y: auto;
-    background: #030954;
-    border: 1.5px solid var(--gold-main);
-    border-radius: 10px;
-    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55);
-    z-index: 200;
-    display: none;
-    flex-direction: column;
+    position: absolute; top: calc(100% + 4px); left: 0; width: 240px; max-height: 240px;
+    overflow-y: auto; background: #030954; border: 1.5px solid var(--gold-main);
+    border-radius: 10px; box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55); z-index: 200;
+    display: none; flex-direction: column;
   }
   .staff-search-results.open { display: flex; }
   .search-item {
-    display: flex; align-items: center; gap: 8px;
-    padding: 7px 10px; cursor: pointer;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-    font-size: 11px;
+    display: flex; align-items: center; gap: 8px; padding: 7px 10px; cursor: pointer;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08); font-size: 11px;
   }
   .search-item:hover { background: rgba(251, 191, 36, 0.16); }
-  .search-item img {
-    width: 24px; height: 24px; border-radius: 50%; object-fit: cover; object-position: center top;
-    border: 1px solid var(--gold-main);
-  }
+  .search-item img { width: 24px; height: 24px; border-radius: 50%; object-fit: cover; object-position: center top; border: 1px solid var(--gold-main); }
   .search-item-meta { display: flex; flex-direction: column; min-width: 0; flex: 1; }
   .search-item-name { font-weight: 800; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .search-item-sub { font-size: 9.5px; color: var(--text-muted); }
 
   .summary-strip {
-    flex: 1 1 360px;
-    min-width: 0;
-    background: rgba(7, 17, 110, 0.65);
-    border: 1.5px solid var(--border-gold);
-    border-radius: 10px;
-    padding: 4px 5px;
-    display: grid;
-    grid-template-columns: repeat(8, minmax(0, 1fr));
-    gap: 4px;
+    flex: 1 1 360px; min-width: 0;
+    background: rgba(7, 17, 110, 0.65); border: 1.5px solid var(--border-gold);
+    border-radius: 10px; padding: 4px 5px;
+    display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px;
   }
   .stat-card {
-    background: rgba(3, 9, 84, 0.85);
-    border: 1px solid rgba(251, 191, 36, 0.28);
-    border-radius: 7px;
-    padding: 4px 3px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
-    min-width: 0;
-    transition: all 0.16s ease;
+    background: rgba(3, 9, 84, 0.85); border: 1px solid rgba(251, 191, 36, 0.28);
+    border-radius: 7px; padding: 4px 3px; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; cursor: pointer; min-width: 0; transition: all 0.16s ease;
   }
   .stat-card:hover { border-color: var(--gold-main); transform: translateY(-1px); }
   .stat-num { font-size: 13px; font-weight: 900; line-height: 1.1; }
-  .stat-lbl {
-    font-size: 7.5px; font-weight: 800; color: #e2e8f0;
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; margin-top: 1px;
-  }
+  .stat-lbl { font-size: 7.5px; font-weight: 800; color: #e2e8f0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; margin-top: 1px; }
   .c-total { color: #fde047; } .c-online { color: #4ade80; } .c-activity { color: #fb923c; }
   .c-passlip { color: #facc15; } .c-ptl { color: #2dd4bf; } .c-leave { color: #60a5fa; }
   .c-absent { color: #cbd5e1; } .c-offline { color: #e879f9; }
 
-  @media (max-width: 1200px) {
-    .summary-strip { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  }
+  @media (max-width: 1200px) { .summary-strip { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 
   /* Main Layout */
-  .vo-main-grid {
-    display: grid;
-    grid-template-columns: 290px minmax(0, 1fr);
-    gap: 10px;
-    align-items: stretch;
-  }
+  .vo-main-grid { display: grid; grid-template-columns: 290px minmax(0, 1fr); gap: 10px; align-items: stretch; }
   body.standalone-full .vo-main-grid { grid-template-columns: 315px minmax(0, 1fr); flex: 1; }
   .chat-panel-slot, .stage-wrap-slot { min-width: 0; width: 100%; }
 
   /* Chat Panel */
   .chat-panel {
     background: linear-gradient(180deg, rgba(7, 17, 110, 0.92) 0%, rgba(3, 9, 84, 0.96) 100%);
-    border: 1.5px solid var(--border-gold-strong);
-    border-radius: var(--radius-md);
-    padding: 10px;
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    height: 550px;
-    overflow: hidden;
+    border: 1.5px solid var(--border-gold-strong); border-radius: var(--radius-md);
+    padding: 10px; display: flex; flex-direction: column; justify-content: space-between;
+    height: 550px; overflow: hidden;
   }
   body.standalone-full .chat-panel { height: calc(100vh - 255px); min-height: 490px; }
   .chat-top { border-bottom: 1px solid rgba(251, 191, 36, 0.3); padding-bottom: 7px; margin-bottom: 8px; }
@@ -341,16 +292,8 @@
   }
   .chat-gate-title { font-size: 13px; font-weight: 900; color: var(--gold-bright); }
   .chat-gate-desc { font-size: 10.5px; color: var(--text-muted); max-width: 220px; line-height: 1.4; }
-  .chat-gate-input {
-    width: 100%; max-width: 210px; background: var(--navy-mid); color: #fff;
-    border: 1.5px solid var(--gold-main); border-radius: 7px; padding: 7px 10px;
-    font-family: inherit; font-size: 11.5px; text-align: center; outline: none;
-  }
-  .chat-gate-btn {
-    background: linear-gradient(135deg, #fbbf24, #f59e0b); color: var(--navy-main);
-    border: none; border-radius: 7px; padding: 7px 16px;
-    font-family: inherit; font-size: 11.5px; font-weight: 900; cursor: pointer;
-  }
+  .chat-gate-input { width: 100%; max-width: 210px; background: var(--navy-mid); color: #fff; border: 1.5px solid var(--gold-main); border-radius: 7px; padding: 7px 10px; font-family: inherit; font-size: 11.5px; text-align: center; outline: none; }
+  .chat-gate-btn { background: linear-gradient(135deg, #fbbf24, #f59e0b); color: var(--navy-main); border: none; border-radius: 7px; padding: 7px 16px; font-family: inherit; font-size: 11.5px; font-weight: 900; cursor: pointer; }
   .chat-messages { flex: 1; min-height: 0; overflow-y: auto; display: none; flex-direction: column; gap: 9px; padding-right: 4px; margin-bottom: 8px; }
   .chat-messages.unlocked { display: flex; }
   .msg-row { display: flex; align-items: flex-end; gap: 7px; }
@@ -382,100 +325,49 @@
 
   /* 3D Stage */
   .stage-wrap {
-    position: relative;
-    width: 100%;
-    height: 550px;
-    border-radius: var(--radius-md);
-    overflow: hidden;
-    border: 1.5px solid var(--border-gold-strong);
+    position: relative; width: 100%; height: 550px; border-radius: var(--radius-md);
+    overflow: hidden; border: 1.5px solid var(--border-gold-strong);
     background: radial-gradient(circle at 50% 22%, #fffbeb 0%, #fef3c7 50%, #fde68a 100%);
-    user-select: none;
-    touch-action: none;
+    user-select: none; touch-action: none;
   }
   body.standalone-full .stage-wrap { height: calc(100vh - 255px); min-height: 490px; }
   .stage-wrap.after-hours-dim { background: radial-gradient(circle at 50% 25%, #1e1b4b 0%, #0f172a 70%, #020617 100%); }
   #threeCanvasHost { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; touch-action: none; }
   #threeCanvasHost:active { cursor: grabbing; }
 
-  /* CLEAN MINIMALIST 3D NAMEPLATES (No permanent clutter!) */
+  /* CLEAN MINIMALIST 3D NAMEPLATES */
   .labels-3d-overlay { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 15; }
   .tag-3d-card {
-    position: absolute;
-    transform: translate(-50%, -100%);
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    pointer-events: auto;
-    cursor: pointer;
-    transition: transform 0.15s ease;
+    position: absolute; transform: translate(-50%, -100%);
+    display: flex; flex-direction: column; align-items: center;
+    pointer-events: auto; cursor: pointer; transition: transform 0.15s ease;
   }
   .tag-3d-card.hidden-out { display: none !important; }
   .tag-3d-card:hover { z-index: 30; transform: translate(-50%, -104%) scale(1.06); }
   .tag-3d-card.selected { z-index: 35; }
   .tag-3d-card.selected .name-row-3d {
-    background: var(--gold-main);
-    color: var(--navy-main);
-    border-color: #0f172a;
-    transform: scale(1.1);
-    box-shadow: 0 4px 16px rgba(251, 191, 36, 0.75);
+    background: var(--gold-main); color: var(--navy-main); border-color: #0f172a;
+    transform: scale(1.1); box-shadow: 0 4px 16px rgba(251, 191, 36, 0.75);
   }
-
-  /* Temporary 3-second Interaction / Coffee Bubble ONLY */
   .temp-bubble-3d {
-    display: none;
-    padding: 3px 9px;
-    border-radius: 999px;
-    border: 1.5px solid #0f172a;
-    background: #fde047;
-    color: #030954;
-    font-size: 9px;
-    font-weight: 900;
-    margin-bottom: 4px;
-    white-space: nowrap;
-    max-width: 200px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
-    animation: popIn 0.2s ease;
+    display: none; padding: 3px 9px; border-radius: 999px; border: 1.5px solid #0f172a;
+    background: #fde047; color: #030954; font-size: 9px; font-weight: 900; margin-bottom: 4px;
+    white-space: nowrap; max-width: 200px; overflow: hidden; text-overflow: ellipsis;
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3); animation: popIn 0.2s ease;
   }
   .temp-bubble-3d.active { display: block; }
   @keyframes popIn {
     from { opacity: 0; transform: scale(0.75) translateY(4px); }
     to { opacity: 1; transform: scale(1) translateY(0); }
   }
-
   .name-row-3d {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    background: rgba(255, 255, 255, 0.95);
-    color: #0f172a;
-    border: 1.5px solid #334155;
-    border-radius: 999px;
-    padding: 2px 7px 2px 2.5px;
-    font-size: 8.5px;
-    font-weight: 900;
-    white-space: nowrap;
-    box-shadow: 0 3px 8px rgba(15, 23, 42, 0.24);
-    transition: all 0.15s ease;
+    display: inline-flex; align-items: center; gap: 5px;
+    background: rgba(255, 255, 255, 0.95); color: #0f172a; border: 1.5px solid #334155;
+    border-radius: 999px; padding: 2px 7px 2px 2.5px; font-size: 8.5px; font-weight: 900;
+    white-space: nowrap; box-shadow: 0 3px 8px rgba(15, 23, 42, 0.24); transition: all 0.15s ease;
   }
-  .face-chip-3d {
-    width: 21px;
-    height: 21px;
-    border-radius: 50%;
-    object-fit: cover;
-    object-position: center top;
-    border: 1.5px solid #030954;
-    background: #030954;
-    flex-shrink: 0;
-  }
-  .status-dot-3d {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    border: 1px solid #0f172a;
-    flex-shrink: 0;
-  }
+  .face-chip-3d { width: 21px; height: 21px; border-radius: 50%; object-fit: cover; object-position: center top; border: 1.5px solid #030954; background: #030954; flex-shrink: 0; }
+  .status-dot-3d { width: 8px; height: 8px; border-radius: 50%; border: 1px solid #0f172a; flex-shrink: 0; }
   .dot-online { background: #22c55e; box-shadow: 0 0 6px #22c55e; }
   .dot-activity { background: #f97316; box-shadow: 0 0 6px #f97316; }
   .dot-passlip { background: #eab308; }
@@ -487,8 +379,7 @@
   /* Floating Emote Reactions */
   .emote-layer { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 40; }
   .floating-emote {
-    position: absolute; font-size: 22px; font-weight: 900;
-    transform: translate(-50%, -50%);
+    position: absolute; font-size: 22px; font-weight: 900; transform: translate(-50%, -50%);
     animation: floatUpFade 1.8s cubic-bezier(0.22, 1, 0.36, 1) forwards;
     filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.45));
   }
@@ -500,21 +391,11 @@
 
   /* CLICK-TO-VIEW EMPLOYEE INSPECTOR CARD */
   .inspector-card {
-    position: absolute;
-    top: 12px;
-    right: 12px;
-    width: 285px;
-    z-index: 38;
-    display: none;
-    flex-direction: column;
-    gap: 10px;
-    background: rgba(3, 9, 84, 0.93);
-    backdrop-filter: blur(14px);
-    border: 1.5px solid var(--gold-main);
-    border-radius: 14px;
-    padding: 12px;
-    box-shadow: 0 16px 36px rgba(2, 6, 23, 0.65);
-    animation: slideInRight 0.2s ease;
+    position: absolute; top: 12px; right: 12px; width: 292px; z-index: 38;
+    display: none; flex-direction: column; gap: 9px;
+    background: rgba(3, 9, 84, 0.94); backdrop-filter: blur(14px);
+    border: 1.5px solid var(--gold-main); border-radius: 14px; padding: 12px;
+    box-shadow: 0 16px 36px rgba(2, 6, 23, 0.65); animation: slideInRight 0.2s ease;
   }
   .inspector-card.open { display: flex; }
   @keyframes slideInRight {
@@ -522,85 +403,63 @@
     to { opacity: 1; transform: translateX(0); }
   }
   .insp-head { display: flex; align-items: center; gap: 10px; position: relative; }
-  .insp-avatar {
-    width: 46px; height: 46px; border-radius: 50%;
-    object-fit: cover; object-position: center top;
-    border: 2px solid var(--gold-main); background: var(--navy-mid); flex-shrink: 0;
-  }
+  .insp-avatar { width: 46px; height: 46px; border-radius: 50%; object-fit: cover; object-position: center top; border: 2px solid var(--gold-main); background: var(--navy-mid); flex-shrink: 0; }
   .insp-title-col { min-width: 0; flex: 1; }
   .insp-name { font-size: 13.5px; font-weight: 900; color: var(--gold-bright); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .insp-sub { font-size: 10px; color: var(--text-muted); margin-top: 2px; display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
-  .insp-status-pill {
-    font-size: 9px; font-weight: 900; padding: 2px 7px; border-radius: 999px;
-    color: #0f172a; text-transform: uppercase;
-  }
+  .insp-status-pill { font-size: 9px; font-weight: 900; padding: 2px 7px; border-radius: 999px; color: #0f172a; text-transform: uppercase; }
   .insp-close {
-    position: absolute; top: -4px; right: -4px;
-    background: rgba(255, 255, 255, 0.12); color: #fff;
-    border: none; width: 22px; height: 22px; border-radius: 50%;
-    font-size: 11px; font-weight: 900; cursor: pointer;
+    position: absolute; top: -4px; right: -4px; background: rgba(255, 255, 255, 0.12); color: #fff;
+    border: none; width: 22px; height: 22px; border-radius: 50%; font-size: 11px; font-weight: 900; cursor: pointer;
   }
   .insp-close:hover { background: #ef4444; }
-
   .insp-details {
-    background: rgba(2, 6, 54, 0.72);
-    border: 1px solid rgba(251, 191, 36, 0.25);
-    border-radius: 10px;
-    padding: 9px 10px;
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    font-size: 11px;
+    background: rgba(2, 6, 54, 0.72); border: 1px solid rgba(251, 191, 36, 0.25);
+    border-radius: 10px; padding: 9px 10px; display: flex; flex-direction: column; gap: 6px; font-size: 11px;
   }
   .insp-row-lbl { font-size: 9px; font-weight: 800; color: var(--gold-main); text-transform: uppercase; letter-spacing: 0.4px; }
   .insp-row-val { color: #f8fafc; font-weight: 600; line-height: 1.35; word-break: break-word; }
   .insp-time-grid {
     display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
-    padding-top: 5px; border-top: 1px solid rgba(255, 255, 255, 0.1);
-    font-size: 10px; color: #cbd5e1;
+    padding-top: 5px; border-top: 1px solid rgba(255, 255, 255, 0.1); font-size: 10px; color: #cbd5e1;
   }
-
-  .insp-actions {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 5px;
-  }
+  .insp-actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
   .insp-act-btn {
-    background: rgba(255, 255, 255, 0.1);
-    color: #fff;
-    border: 1px solid rgba(251, 191, 36, 0.4);
-    border-radius: 8px;
-    padding: 6px 4px;
-    font-family: inherit;
-    font-size: 9.5px;
-    font-weight: 800;
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 3px;
-    transition: all 0.14s ease;
+    background: rgba(255, 255, 255, 0.1); color: #fff; border: 1px solid rgba(251, 191, 36, 0.4);
+    border-radius: 8px; padding: 6px 4px; font-family: inherit; font-size: 9.5px; font-weight: 800;
+    cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 3px; transition: all 0.14s ease;
   }
   .insp-act-btn:hover { background: var(--gold-main); color: var(--navy-main); transform: translateY(-1px); }
 
+  /* Admin Quick Override Bar inside Inspector Card */
+  .insp-admin-bar {
+    display: none;
+    flex-direction: column;
+    gap: 5px;
+    padding-top: 7px;
+    border-top: 1px dashed rgba(251, 191, 36, 0.5);
+  }
+  .insp-admin-bar.visible { display: flex; }
+  .insp-admin-lbl { font-size: 9px; font-weight: 900; color: #fca5a5; letter-spacing: 0.4px; }
+  .insp-admin-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+  .admin-office-btn {
+    background: linear-gradient(135deg, #16a34a, #15803d); color: #fff;
+    border: 1px solid #bbf7d0; border-radius: 7px; padding: 6px 5px;
+    font-family: inherit; font-size: 9.5px; font-weight: 900; cursor: pointer;
+  }
+  .admin-checkout-btn {
+    background: linear-gradient(135deg, #dc2626, #b91c1c); color: #fff;
+    border: 1px solid #fecaca; border-radius: 7px; padding: 6px 5px;
+    font-family: inherit; font-size: 9.5px; font-weight: 900; cursor: pointer;
+  }
+
   /* Toast Notification */
   .vo-toast {
-    position: absolute;
-    bottom: 44px;
-    left: 12px;
-    z-index: 50;
-    background: rgba(3, 9, 84, 0.94);
-    border: 1.5px solid var(--gold-main);
-    color: var(--gold-bright);
-    border-radius: 10px;
-    padding: 7px 12px;
-    font-size: 11px;
-    font-weight: 800;
-    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.4);
-    opacity: 0;
-    pointer-events: none;
-    transform: translateY(6px);
-    transition: all 0.22s ease;
+    position: absolute; bottom: 44px; left: 12px; z-index: 50;
+    background: rgba(3, 9, 84, 0.94); border: 1.5px solid var(--gold-main);
+    color: var(--gold-bright); border-radius: 10px; padding: 7px 12px;
+    font-size: 11px; font-weight: 800; box-shadow: 0 8px 22px rgba(0, 0, 0, 0.4);
+    opacity: 0; pointer-events: none; transform: translateY(6px); transition: all 0.22s ease;
   }
   .vo-toast.show { opacity: 1; transform: translateY(0); }
 
@@ -611,82 +470,48 @@
     border: 1px solid var(--border-gold); border-radius: 999px;
     padding: 4px 10px; font-size: 9.5px; font-weight: 700; color: #fde68a;
   }
-  .hud-3d-btn {
-    background: var(--gold-main); color: var(--navy-main); border: none;
-    border-radius: 999px; padding: 2px 8px; font-family: inherit;
-    font-size: 9.5px; font-weight: 900; cursor: pointer;
-  }
+  .hud-3d-btn { background: var(--gold-main); color: var(--navy-main); border: none; border-radius: 999px; padding: 2px 8px; font-family: inherit; font-size: 9.5px; font-weight: 900; cursor: pointer; }
   .prov-3d-banner {
     display: none; position: absolute; top: 12px; left: 50%; transform: translateX(-50%); z-index: 25;
-    background: rgba(3, 9, 84, 0.92); color: var(--gold-bright);
-    border: 1.5px solid var(--gold-main); border-radius: 999px;
-    padding: 5px 14px; font-size: 10.5px; font-weight: 900; white-space: nowrap;
+    background: rgba(3, 9, 84, 0.92); color: var(--gold-bright); border: 1.5px solid var(--gold-main);
+    border-radius: 999px; padding: 5px 14px; font-size: 10.5px; font-weight: 900; white-space: nowrap;
   }
   .prov-3d-banner.active { display: block; }
   .dance-banner {
     position: absolute; top: 12px; left: 50%; transform: translateX(-50%); z-index: 45;
-    display: none; align-items: center; gap: 8px;
-    background: rgba(15, 23, 42, 0.94); border: 2px solid #f472b6;
-    border-radius: 999px; padding: 5px 14px; font-size: 11px; font-weight: 900; color: var(--gold-bright);
+    display: none; align-items: center; gap: 8px; background: rgba(15, 23, 42, 0.94);
+    border: 2px solid #f472b6; border-radius: 999px; padding: 5px 14px;
+    font-size: 11px; font-weight: 900; color: var(--gold-bright);
   }
   .dance-banner.active { display: inline-flex; }
   .dance-stop-btn { background: #ef4444; color: #fff; border: 1px solid #fff; border-radius: 999px; padding: 2px 9px; font-size: 9.5px; font-weight: 900; cursor: pointer; }
 
   /* Footer Control Bar */
   .vo-footer {
-    margin-top: 10px;
-    background: rgba(7, 17, 110, 0.85);
-    border: 1px solid var(--border-gold);
-    border-radius: 10px;
-    padding: 9px 12px;
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    align-items: center;
-    gap: 10px;
-    font-size: 11px;
+    margin-top: 10px; background: rgba(7, 17, 110, 0.85); border: 1px solid var(--border-gold);
+    border-radius: 10px; padding: 9px 12px; display: flex; flex-wrap: wrap;
+    justify-content: space-between; align-items: center; gap: 10px; font-size: 11px;
   }
   .selected-user-wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-  .selected-face-thumb {
-    width: 32px; height: 32px; border-radius: 50%; object-fit: cover; object-position: center top;
-    border: 2px solid var(--gold-main); background: var(--navy-main); display: none;
-  }
+  .selected-face-thumb { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; object-position: center top; border: 2px solid var(--gold-main); background: var(--navy-main); display: none; }
   .selected-face-thumb.visible { display: block; }
   .controls-group { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
   .controls-group.view-only-locked button,
   .controls-group.view-only-locked input { opacity: 0.42; pointer-events: none; cursor: not-allowed; }
-  .note-input {
-    background: var(--navy-main); color: #fff; border: 1.5px solid var(--border-gold);
-    border-radius: 7px; padding: 6px 9px; font-family: inherit; font-size: 11px; min-width: 185px; outline: none;
-  }
-  .task-set-btn {
-    background: linear-gradient(135deg, #fbbf24, #f59e0b); color: var(--navy-main);
-    border: none; border-radius: 7px; padding: 6px 10px; font-family: inherit; font-size: 11px; font-weight: 900; cursor: pointer;
-  }
-  .pin-lock-status, .timing-pill {
-    font-size: 10px; font-weight: 800; padding: 3px 8px; border-radius: 999px;
-    border: 1px solid var(--border-gold); background: var(--navy-main); color: var(--gold-bright);
-  }
-  .checkin-btn {
-    background: linear-gradient(135deg, #16a34a, #15803d); color: #fff;
-    border: 1.5px solid #bbf7d0; border-radius: 7px; padding: 6px 11px; font-family: inherit; font-size: 11px; font-weight: 900; cursor: pointer;
-  }
-  .checkout-btn {
-    background: linear-gradient(135deg, #dc2626, #b91c1c); color: #fff;
-    border: 1.5px solid #fecaca; border-radius: 7px; padding: 6px 11px; font-family: inherit; font-size: 11px; font-weight: 900; cursor: pointer;
-  }
+  .note-input { background: var(--navy-main); color: #fff; border: 1.5px solid var(--border-gold); border-radius: 7px; padding: 6px 9px; font-family: inherit; font-size: 11px; min-width: 185px; outline: none; }
+  .task-set-btn { background: linear-gradient(135deg, #fbbf24, #f59e0b); color: var(--navy-main); border: none; border-radius: 7px; padding: 6px 10px; font-family: inherit; font-size: 11px; font-weight: 900; cursor: pointer; }
+  .pin-lock-status, .timing-pill { font-size: 10px; font-weight: 800; padding: 3px 8px; border-radius: 999px; border: 1px solid var(--border-gold); background: var(--navy-main); color: var(--gold-bright); }
+  .checkin-btn { background: linear-gradient(135deg, #16a34a, #15803d); color: #fff; border: 1.5px solid #bbf7d0; border-radius: 7px; padding: 6px 11px; font-family: inherit; font-size: 11px; font-weight: 900; cursor: pointer; }
+  .checkout-btn { background: linear-gradient(135deg, #dc2626, #b91c1c); color: #fff; border: 1.5px solid #fecaca; border-radius: 7px; padding: 6px 11px; font-family: inherit; font-size: 11px; font-weight: 900; cursor: pointer; }
   .status-btns { display: flex; flex-wrap: wrap; gap: 4px; }
-  .status-btns button {
-    font-family: inherit; font-size: 10.5px; font-weight: 800; padding: 5px 8px;
-    border-radius: 6px; border: 1.5px solid #0f172a; cursor: pointer; color: #0f172a;
-  }
+  .status-btns button { font-family: inherit; font-size: 10.5px; font-weight: 800; padding: 5px 8px; border-radius: 6px; border: 1.5px solid #0f172a; cursor: pointer; color: #0f172a; }
 
-  /* Modals (PIN, Logs, Field Board) */
-  .pin-modal-backdrop, .log-modal-backdrop, .field-modal-backdrop {
+  /* Modals */
+  .pin-modal-backdrop, .log-modal-backdrop, .field-modal-backdrop, .admin-modal-backdrop {
     position: fixed; inset: 0; background: rgba(2, 6, 23, 0.82); backdrop-filter: blur(6px);
     z-index: 1000; display: none; align-items: center; justify-content: center; padding: 14px;
   }
-  .pin-modal-backdrop.open, .log-modal-backdrop.open, .field-modal-backdrop.open { display: flex; }
+  .pin-modal-backdrop.open, .log-modal-backdrop.open, .field-modal-backdrop.open, .admin-modal-backdrop.open { display: flex; }
   .pin-modal-card {
     width: 100%; max-width: 540px; background: linear-gradient(160deg, #050d6b, #030954);
     border: 2px solid var(--gold-main); border-radius: 16px; padding: 20px;
@@ -706,7 +531,7 @@
   .pin-cancel-btn { background: #334155; color: #fff; border: 1px solid #94a3b8; border-radius: 8px; padding: 8px 16px; font-family: inherit; font-size: 12.5px; font-weight: 800; cursor: pointer; }
 
   .log-modal-card {
-    width: 100%; max-width: 980px; max-height: 84vh;
+    width: 100%; max-width: 1020px; max-height: 85vh;
     background: linear-gradient(160deg, #050d6b, #030954);
     border: 2px solid var(--gold-main); border-radius: 14px; padding: 16px;
     display: flex; flex-direction: column; gap: 10px;
@@ -719,10 +544,9 @@
   table.log-tbl th { background: var(--navy-mid); color: var(--gold-bright); font-weight: 900; position: sticky; top: 0; }
   table.log-tbl tr:hover td { background: rgba(251, 191, 36, 0.07); }
 
-  .locate-btn {
-    background: var(--gold-main); color: var(--navy-main); border: none; border-radius: 6px;
-    padding: 3px 8px; font-family: inherit; font-size: 10px; font-weight: 900; cursor: pointer;
-  }
+  .locate-btn { background: var(--gold-main); color: var(--navy-main); border: none; border-radius: 6px; padding: 3px 8px; font-family: inherit; font-size: 10px; font-weight: 900; cursor: pointer; }
+  .mini-green-btn { background: #16a34a; color: #fff; border: 1px solid #bbf7d0; border-radius: 6px; padding: 3px 8px; font-family: inherit; font-size: 10px; font-weight: 800; cursor: pointer; }
+  .mini-red-btn { background: #dc2626; color: #fff; border: 1px solid #fecaca; border-radius: 6px; padding: 3px 8px; font-family: inherit; font-size: 10px; font-weight: 800; cursor: pointer; }
 
   /* Mobile Responsive */
   .mobile-bottom-nav { display: none; }
@@ -771,6 +595,8 @@
     </div>
     <div class="header-pills">
       <button type="button" class="install-pwa-btn" id="installPwaBtn" onclick="installPwaApp()">📲 Install App</button>
+      <span class="admin-active-pill" id="adminActivePill">🛡️ ADMIN FULL CONTROL</span>
+      <button type="button" class="admin-toggle-btn" id="adminToggleBtn" onclick="openAdminGateOrPanel()">🛡️ Admin</button>
       <span class="view-only-pill" id="viewOnlyPill">👁 VIEW ONLY (OTHER OFFICE)</span>
       <span class="after-hours-pill" id="afterHoursPill">🌙 7:30 PM+ • AUTO-OFFLINE</span>
       <span class="sync-pill" id="syncPill">Syncing...</span>
@@ -807,7 +633,6 @@
         <option value="offline">Offline</option>
       </select>
 
-      <!-- Quick Staff Search & Jump-to-Desk -->
       <div class="staff-search-wrap">
         <span class="staff-search-icon">🔍</span>
         <input type="text" id="staffSearchInput" class="staff-search-input" placeholder="Find staff..." oninput="onStaffSearchInput()" onfocus="onStaffSearchInput()" autocomplete="off">
@@ -929,6 +754,15 @@
             <button type="button" class="insp-act-btn" onclick="focusOnSelected3D()">🎯 Focus</button>
             <button type="button" class="insp-act-btn" onclick="pingSelectedInChat()">💬 @Ping</button>
           </div>
+
+          <!-- ADMIN QUICK OVERRIDE BAR (Visible only when Admin Mode is unlocked) -->
+          <div class="insp-admin-bar" id="inspAdminBar">
+            <div class="insp-admin-lbl">🛡️ ADMIN QUICK OVERRIDE (NO PIN)</div>
+            <div class="insp-admin-btns">
+              <button type="button" class="admin-office-btn" onclick="adminQuickOverrideSelected('RETURN_OFFICE')">🏢 Back in Office</button>
+              <button type="button" class="admin-checkout-btn" onclick="adminQuickOverrideSelected('FORCE_CHECKOUT')">🚪 Force Check-Out</button>
+            </div>
+          </div>
         </div>
 
         <div class="hud-3d-corner">
@@ -971,6 +805,52 @@
   <button type="button" class="mob-nav-btn" id="mobBtnChat" onclick="switchMobileTab('chat')">💬<span>Chat</span></button>
   <button type="button" class="mob-nav-btn" id="mobBtnLogs" onclick="openTodayLogModal()">📋<span>Logs</span></button>
 </nav>
+
+<!-- ADMIN PASSKEY GATE MODAL -->
+<div class="admin-modal-backdrop" id="adminGateBackdrop" onclick="if(event.target===this) closeAdminGateModal()">
+  <div class="pin-modal-card" style="max-width:420px;">
+    <div class="pin-modal-title">🛡️ ADMIN FULL-CONTROL LOGIN</div>
+    <div class="pin-modal-sub">Enter the Admin Passkey to unlock full control (force check-out, return staff from field, bypass PINs, and manage all offices).</div>
+    <input type="password" id="adminPasskeyInput" class="pin-modal-input" placeholder="Enter Admin Passkey" autocomplete="off" onkeydown="if(event.key==='Enter'){event.preventDefault();confirmAdminLogin();}">
+    <div class="pin-modal-err" id="adminGateErr"></div>
+    <div class="pin-modal-actions">
+      <button type="button" class="pin-confirm-btn" onclick="confirmAdminLogin()">🔓 Unlock Admin</button>
+      <button type="button" class="pin-cancel-btn" onclick="closeAdminGateModal()">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- ADMIN CONTROL CENTER MODAL -->
+<div class="admin-modal-backdrop" id="adminPanelBackdrop" onclick="if(event.target===this) closeAdminPanelModal()">
+  <div class="log-modal-card">
+    <div class="log-modal-head">
+      <h3>🛡️ ADMIN FULL-CONTROL CENTER</h3>
+      <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
+        <select id="adminOfficeFilter" onchange="renderAdminPanelTable()" style="background:#07116e; color:#fde047; border:1px solid #fbbf24; border-radius:6px; padding:4px 7px; font-size:10.5px; font-weight:800;">
+          <option value="ALL">All Offices</option>
+          <option value="Regional">Regional Office</option>
+          <option value="PDI">PDI</option>
+          <option value="SDN">SDN</option>
+          <option value="ADN">ADN</option>
+          <option value="ADS">ADS</option>
+          <option value="SDS">SDS</option>
+        </select>
+        <button type="button" class="mini-red-btn" style="padding:5px 10px;" onclick="adminBulkCheckoutAll()">🚪 Force Check-Out ALL Active</button>
+        <button type="button" class="chat-lock-top-btn" onclick="lockAdminMode()">🔒 Lock Admin</button>
+        <button type="button" class="chat-lock-top-btn" onclick="closeAdminPanelModal()">✕ Close</button>
+      </div>
+    </div>
+    <div style="font-size:11px; color:#fde68a; background:rgba(251,191,36,0.12); border:1px solid rgba(251,191,36,0.35); border-radius:8px; padding:7px 10px;">
+      💡 <strong>Admin Mode Active:</strong> Pwede nimo i-click ang bisan kinsa sa 3D office ug usbon ilang status/task <strong>nga walay PIN</strong>, o gamiton ang mga quick buttons sa ubos para sa mga nakalimot og check-out o nakabalik na gikan sa field.
+    </div>
+    <div class="log-table-wrap">
+      <table class="log-tbl">
+        <thead><tr><th>Personnel</th><th>Office</th><th>Current Status</th><th>Task / Location</th><th>In / Out</th><th>Quick Admin Override</th></tr></thead>
+        <tbody id="adminPanelBody"><tr><td colspan="6">Loading...</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+</div>
 
 <!-- ON-FIELD / WHEREABOUTS BOARD MODAL -->
 <div class="field-modal-backdrop" id="fieldModalBackdrop" onclick="if(event.target===this) closeFieldBoardModal()">
@@ -1052,10 +932,14 @@
     document.body.classList.add("standalone-full");
   }
 
+  /* =========================================================================
+     PORTAL CONFIGURATION (Change ADMIN_PASSKEY to your own secret password!)
+     ========================================================================= */
   const PORTAL_CONFIG = {
     GITHUB_PAGES_URL: "https://www.pdmu13.com/virtual-office",
     APPS_SCRIPT_URL: "https://script.google.com/macros/s/AKfycbw7-3e7fOJ_cNRqbFQNBmZ2K-XnU15C-MDLiYRVOrYwMJtTeF_Y-ZA04QnXmVzSkR-f/exec",
     CONVO_PASSKEY: "PDMU2026",
+    ADMIN_PASSKEY: "PDMUADMIN2026", // <--- Ilisi ni sa imong kaugalingong Admin Passkey
     WALL_PHOTO_URLS: ["./wall1.jpg", "./wall2.JPG", "./wall3.jpeg", "./wall4.png"],
     WALL_PHOTO_FALLBACKS: [
       "https://pdmuweb.github.io/pdmu-virtual-office/wall1.jpg",
@@ -1067,19 +951,15 @@
 
   const APPS_SCRIPT_URL = PORTAL_CONFIG.APPS_SCRIPT_URL;
   const CONVO_PASSKEY = PORTAL_CONFIG.CONVO_PASSKEY;
+  const ADMIN_PASSKEY = PORTAL_CONFIG.ADMIN_PASSKEY;
   const DANCE_BREAK_MINUTES = 30;
   const COFFEE_DURATION_MS = 60000;
   const COFFEE_INTERVAL_MS = 180000;
   const PROVINCE_CODES = ["PDI", "SDN", "ADN", "ADS", "SDS"];
 
   const STATUS_COLORS_HEX = {
-    online: 0x22c55e,
-    activity: 0xf97316,
-    passlip: 0xeab308,
-    ptl: 0x14b8a6,
-    leave: 0x3b82f6,
-    absent: 0x64748b,
-    offline: 0x334155
+    online: 0x22c55e, activity: 0xf97316, passlip: 0xeab308,
+    ptl: 0x14b8a6, leave: 0x3b82f6, absent: 0x64748b, offline: 0x334155
   };
   const STATUS_BG_CSS = {
     online: "#4ade80", activity: "#fb923c", passlip: "#facc15",
@@ -1152,11 +1032,11 @@
     { name: "Jeunesse", x: 64, y: 66, hair: "#3b2314", shirt: "#3b82f6", status: "offline", note: "", projectId: "", location: "", province: "SDS", checkInAt: "", checkOutAt: "" }
   ];
 
+  let adminModeUnlocked = false;
   let deferredInstallPrompt = null, selectedIndex = -1, pendingPinAction = null, pendingPinIsCreate = false, pendingTaskText = "", pendingProjectId = "", pendingLocation = "";
   let convoUnlocked = false, currentChatUser = "", unlockedPinUser = "", savedPinsMap = {}, chatMessages = [], todayLogsData = [], allLogsData = [], replyTarget = null;
   let coffeeBusy = false, activeCoffeeName = "", coffeePhase = "idle", coffeeProgress = 0, coffeeChatterIndex = 0, coffeeDrinkTimeout = null, coffeeChatterInterval = null, recentCoffeeNames = [];
-  let danceEndTime = 0, danceCountdownInterval = null, isAfterHours = false, snowEnabled = true;
-  let toastTimeout = null;
+  let danceEndTime = 0, danceCountdownInterval = null, isAfterHours = false, snowEnabled = true, toastTimeout = null;
 
   let scene3D, camera3D, renderer3D, staff3DObjects = [], regionalWallFramesGroup = null, discoLights3D = [], fairyBulbs3D = [], snowPoints3D = null, snowVelocities = [];
   let selectionRing3D = null, coffeeMachineHitBox = null;
@@ -1169,6 +1049,121 @@
 
   let isDragging3D = false, dragMoved3D = false, prevPointer3D = { x: 0, y: 0 }, pinchStartDist = 0, pinchStartRadius = 32.0, raycaster3D, pointerNDC3D;
   const COFFEE_3D_SPOT = { x: -7.2, z: 8.6 }, CARPET_3D_CENTER = { x: 10.6, z: 7.8 }, tempWorldVec3 = new THREE.Vector3();
+
+  /* =========================================================================
+     ADMIN FULL-CONTROL MODE (Bypass PIN, Force Check-Out, Back in Office, Bulk)
+     ========================================================================= */
+  function openAdminGateOrPanel() {
+    if (adminModeUnlocked) {
+      renderAdminPanelTable();
+      document.getElementById("adminPanelBackdrop").classList.add("open");
+    } else {
+      document.getElementById("adminPasskeyInput").value = "";
+      document.getElementById("adminGateErr").textContent = "";
+      document.getElementById("adminGateBackdrop").classList.add("open");
+      setTimeout(() => document.getElementById("adminPasskeyInput").focus(), 40);
+    }
+  }
+  function closeAdminGateModal() { document.getElementById("adminGateBackdrop").classList.remove("open"); }
+  function closeAdminPanelModal() { document.getElementById("adminPanelBackdrop").classList.remove("open"); }
+
+  function confirmAdminLogin() {
+    const val = String(document.getElementById("adminPasskeyInput").value || "").trim();
+    if (val === ADMIN_PASSKEY) {
+      adminModeUnlocked = true;
+      closeAdminGateModal();
+      syncAdminUiState();
+      showToast("🛡️ Admin Full-Control Unlocked!");
+      renderAdminPanelTable();
+      document.getElementById("adminPanelBackdrop").classList.add("open");
+    } else {
+      document.getElementById("adminGateErr").textContent = "Sayop ang Admin Passkey.";
+    }
+  }
+
+  function lockAdminMode() {
+    adminModeUnlocked = false;
+    closeAdminPanelModal();
+    syncAdminUiState();
+    showToast("🔒 Admin Mode Locked.");
+  }
+
+  function syncAdminUiState() {
+    const pill = document.getElementById("adminActivePill");
+    const btn = document.getElementById("adminToggleBtn");
+    const inspBar = document.getElementById("inspAdminBar");
+    if (pill) pill.classList.toggle("active", adminModeUnlocked);
+    if (btn) {
+      btn.classList.toggle("unlocked", adminModeUnlocked);
+      btn.textContent = adminModeUnlocked ? "🛡️ Admin Panel" : "🛡️ Admin";
+    }
+    if (inspBar) inspBar.classList.toggle("visible", adminModeUnlocked);
+    syncViewOnlyUi();
+    updateActionPinStatus();
+  }
+
+  async function adminOverridePerson(idx, mode) {
+    if (!adminModeUnlocked) return;
+    const p = PEOPLE[idx];
+    if (!p) return;
+    selectedIndex = idx;
+    if (mode === "FORCE_CHECKOUT") {
+      await executeAuthorizedAction(p, "CHECK_OUT", "Checked-Out (Admin Override)", "", "", true);
+    } else if (mode === "RETURN_OFFICE") {
+      await executeAuthorizedAction(p, "STATUS_ONLINE", "Returned to Office (Admin)", "", "", true);
+    }
+    renderAdminPanelTable();
+  }
+
+  async function adminQuickOverrideSelected(mode) {
+    if (!adminModeUnlocked || selectedIndex < 0) return;
+    await adminOverridePerson(selectedIndex, mode);
+  }
+
+  async function adminBulkCheckoutAll() {
+    if (!adminModeUnlocked) return;
+    const officeFilter = (document.getElementById("adminOfficeFilter") && document.getElementById("adminOfficeFilter").value) || "ALL";
+    const targets = PEOPLE.map((p, idx) => ({ p, idx })).filter(({ p }) =>
+      p.status !== "offline" && (officeFilter === "ALL" || (p.province || "Regional") === officeFilter)
+    );
+    if (!targets.length) { showToast("ℹ️ Walay active personnel nga i-check-out."); return; }
+    const ok = confirm(`Force Check-Out tanan (${targets.length}) ka active personnel sa ${officeFilter === "ALL" ? "Tanang Offices" : officeFilter}?`);
+    if (!ok) return;
+
+    for (const { p } of targets) {
+      await executeAuthorizedAction(p, "CHECK_OUT", "Checked-Out (Admin Bulk)", "", "", true);
+    }
+    renderAdminPanelTable();
+    showToast(`🚪 Checked-out ${targets.length} personnel!`);
+  }
+
+  function renderAdminPanelTable() {
+    const body = document.getElementById("adminPanelBody");
+    if (!body) return;
+    const officeFilter = (document.getElementById("adminOfficeFilter") && document.getElementById("adminOfficeFilter").value) || "ALL";
+    const list = PEOPLE.map((p, idx) => ({ p, idx })).filter(({ p }) =>
+      officeFilter === "ALL" || (p.province || "Regional") === officeFilter
+    );
+    // Sort active / non-offline staff to the top
+    list.sort((a, b) => (a.p.status === "offline" ? 1 : 0) - (b.p.status === "offline" ? 1 : 0));
+
+    body.innerHTML = list.map(({ p, idx }) => {
+      const taskLoc = [p.note, p.location ? ("📍 " + p.location) : ""].filter(Boolean).join(" • ") || "-";
+      return `
+        <tr>
+          <td><strong>${esc(p.name)}</strong></td>
+          <td>${esc(p.province || "Regional")}</td>
+          <td><span style="background:${STATUS_BG_CSS[p.status] || "#cbd5e1"}; color:#0f172a; padding:2px 6px; border-radius:99px; font-weight:800; font-size:9.5px;">${esc(statusLabel(p.status))}</span></td>
+          <td>${esc(taskLoc)}</td>
+          <td style="white-space:nowrap;">${esc(formatTimeOnly(p.checkInAt) || "--")} / ${esc(formatTimeOnly(p.checkOutAt) || "--")}</td>
+          <td style="display:flex; gap:4px; flex-wrap:wrap;">
+            ${p.status !== "online" ? `<button type="button" class="mini-green-btn" onclick="adminOverridePerson(${idx},'RETURN_OFFICE')">🏢 In Office</button>` : ""}
+            ${p.status !== "offline" ? `<button type="button" class="mini-red-btn" onclick="adminOverridePerson(${idx},'FORCE_CHECKOUT')">🚪 Check-Out</button>` : `<span style="color:#94a3b8; font-size:10px;">Offline</span>`}
+            <button type="button" class="locate-btn" onclick="closeAdminPanelModal(); jumpToStaff(${idx});">🎯</button>
+          </td>
+        </tr>`;
+    }).join("");
+  }
 
   window.addEventListener("beforeinstallprompt", (e) => {
     e.preventDefault(); deferredInstallPrompt = e;
@@ -1271,12 +1266,12 @@
   function isViewingProvinceOffice() { return PROVINCE_CODES.includes(document.getElementById("provFilter").value); }
 
   function syncViewOnlyUi() {
-    const ro = isViewingProvinceOffice();
+    const ro = isViewingProvinceOffice() && !adminModeUnlocked;
     document.getElementById("actionControlsGroup").classList.toggle("view-only-locked", ro);
     document.getElementById("viewOnlyPill").classList.toggle("active", ro);
     const pb = document.getElementById("prov3dBanner");
-    if (ro) {
-      pb.textContent = document.getElementById("provFilter").value + " PROVINCIAL OFFICE (3D • VIEW ONLY)";
+    if (isViewingProvinceOffice()) {
+      pb.textContent = document.getElementById("provFilter").value + (adminModeUnlocked ? " PROVINCIAL OFFICE (🛡️ ADMIN FULL CONTROL)" : " PROVINCIAL OFFICE (3D • VIEW ONLY)");
       pb.classList.add("active");
     } else {
       pb.classList.remove("active");
@@ -1284,31 +1279,21 @@
   }
 
   /* =========================================================================
-     LIVE ATTENDANCE TICKER
+     LIVE ATTENDANCE TICKER & QUICK STAFF SEARCH
      ========================================================================= */
   function updateLiveTicker() {
     const items = [];
     PEOPLE.forEach(p => {
-      if (p.status === "online") {
-        items.push(`🟢 ${p.name} (In Office${p.checkInAt ? " • " + formatTimeOnly(p.checkInAt) : ""})`);
-      } else if (p.status === "activity") {
-        items.push(`🟠 ${p.name} (On-Field${p.location ? " @ " + p.location : ""})`);
-      } else if (p.status === "passlip") {
-        items.push(`🟡 ${p.name} (Passlip)`);
-      } else if (p.status === "leave") {
-        items.push(`🔵 ${p.name} (On Leave)`);
-      }
+      if (p.status === "online") items.push(`🟢 ${p.name} (In Office${p.checkInAt ? " • " + formatTimeOnly(p.checkInAt) : ""})`);
+      else if (p.status === "activity") items.push(`🟠 ${p.name} (On-Field${p.location ? " @ " + p.location : ""})`);
+      else if (p.status === "passlip") items.push(`🟡 ${p.name} (Passlip)`);
+      else if (p.status === "leave") items.push(`🔵 ${p.name} (On Leave)`);
     });
     const el = document.getElementById("tickerContent");
     if (!el) return;
-    el.textContent = items.length
-      ? items.join("   •   ")
-      : "🌙 All personnel are currently offline. Click any staff avatar to view details or check in.";
+    el.textContent = items.length ? items.join("   •   ") : "🌙 All personnel are currently offline. Click any staff avatar to view details or check in.";
   }
 
-  /* =========================================================================
-     QUICK STAFF SEARCH & JUMP-TO-DESK
-     ========================================================================= */
   function onStaffSearchInput() {
     const q = String(document.getElementById("staffSearchInput").value || "").trim().toLowerCase();
     const box = document.getElementById("staffSearchResults");
@@ -1318,7 +1303,6 @@
       (x.p.province || "Regional").toLowerCase().includes(q) ||
       (x.p.location || "").toLowerCase().includes(q)
     ).slice(0, 8);
-
     if (!matches.length) {
       box.innerHTML = `<div style="padding:10px; font-size:10.5px; color:#cbd5e1; text-align:center;">No matching staff found.</div>`;
     } else {
@@ -1347,9 +1331,7 @@
     document.getElementById("staffSearchResults").classList.remove("open");
     document.getElementById("staffSearchInput").value = "";
     const provSel = document.getElementById("provFilter");
-    if (provSel.value !== (p.province || "Regional")) {
-      provSel.value = p.province || "Regional";
-    }
+    if (provSel.value !== (p.province || "Regional")) provSel.value = p.province || "Regional";
     document.getElementById("statusFilter").value = "ALL";
     document.getElementById("hideOutChk").checked = false;
     selectPerson(idx);
@@ -1359,18 +1341,11 @@
   /* =========================================================================
      ON-FIELD / WHEREABOUTS BOARD MODAL
      ========================================================================= */
-  function openFieldBoardModal() {
-    renderFieldBoardTable();
-    document.getElementById("fieldModalBackdrop").classList.add("open");
-  }
-  function closeFieldBoardModal() {
-    document.getElementById("fieldModalBackdrop").classList.remove("open");
-  }
+  function openFieldBoardModal() { renderFieldBoardTable(); document.getElementById("fieldModalBackdrop").classList.add("open"); }
+  function closeFieldBoardModal() { document.getElementById("fieldModalBackdrop").classList.remove("open"); }
   function renderFieldBoardTable() {
     const body = document.getElementById("fieldBoardBody");
-    const outList = PEOPLE.map((p, idx) => ({ p, idx })).filter(({ p }) =>
-      ["activity", "passlip", "ptl", "leave"].includes(p.status)
-    );
+    const outList = PEOPLE.map((p, idx) => ({ p, idx })).filter(({ p }) => ["activity", "passlip", "ptl", "leave"].includes(p.status));
     if (!outList.length) {
       body.innerHTML = `<tr><td colspan="7" style="text-align:center; color:#cbd5e1; padding:16px;">No personnel currently on-field, passlip, PTL, or on leave.</td></tr>`;
       return;
@@ -1383,19 +1358,30 @@
         <td>${esc(p.note || "-")}</td>
         <td>${esc(p.status === "activity" ? (p.projectId || "-") : "N/A")}</td>
         <td>${esc(p.location || "-")}</td>
-        <td><button type="button" class="locate-btn" onclick="closeFieldBoardModal(); jumpToStaff(${idx});">🎯 Locate</button></td>
+        <td style="display:flex; gap:4px; flex-wrap:wrap;">
+          <button type="button" class="locate-btn" onclick="closeFieldBoardModal(); jumpToStaff(${idx});">🎯 Locate</button>
+          ${adminModeUnlocked ? `<button type="button" class="mini-green-btn" onclick="adminOverridePerson(${idx},'RETURN_OFFICE'); renderFieldBoardTable();">🏢 In Office</button>` : ""}
+        </td>
       </tr>`).join("");
   }
 
   /* =========================================================================
-     PIN & STATUS ACTIONS
+     PIN & STATUS ACTIONS (With Admin Override Bypass)
      ========================================================================= */
   function updateActionPinStatus() {
     const badge = document.getElementById("actionPinStatus");
     if (selectedIndex < 0 || !PEOPLE[selectedIndex]) {
-      badge.textContent = "👆 Click User First"; badge.style.color = "#fde68a"; return;
+      badge.textContent = adminModeUnlocked ? "🛡️ Admin Ready" : "👆 Click User First";
+      badge.style.color = adminModeUnlocked ? "#4ade80" : "#fde68a";
+      return;
     }
-    const p = PEOPLE[selectedIndex], saved = String(savedPinsMap[p.name.toLowerCase()] || "").trim();
+    const p = PEOPLE[selectedIndex];
+    if (adminModeUnlocked) {
+      badge.textContent = "🛡️ Admin Override (" + p.name + ")";
+      badge.style.color = "#4ade80";
+      return;
+    }
+    const saved = String(savedPinsMap[p.name.toLowerCase()] || "").trim();
     if (!saved) { badge.textContent = "✨ Create PIN (" + p.name + ")"; badge.style.color = "#fde047"; }
     else if (unlockedPinUser === p.name) { badge.textContent = "🔓 PIN Ready (" + p.name + ")"; badge.style.color = "#4ade80"; }
     else { badge.textContent = "🔒 Input PIN (" + p.name + ")"; badge.style.color = "#fca5a5"; }
@@ -1417,29 +1403,43 @@
   }
 
   function openQuickTaskModal() {
-    if (isViewingProvinceOffice()) { alert("View-only lang ni nga provincial office."); return; }
+    if (isViewingProvinceOffice() && !adminModeUnlocked) { alert("View-only lang ni nga provincial office."); return; }
     if (selectedIndex < 0 || !PEOPLE[selectedIndex]) { alert("I-click una sa 3D office ang employee."); return; }
     requestPinAction("UPDATE_TASK", document.getElementById("noteInput").value.trim() || PEOPLE[selectedIndex].note || "");
   }
 
   function requestPinAction(actionType, presetTask) {
-    if (isViewingProvinceOffice()) { alert("View-only lang ni nga provincial office."); return; }
+    if (isViewingProvinceOffice() && !adminModeUnlocked) { alert("View-only lang ni nga provincial office."); return; }
     if (selectedIndex < 0 || !PEOPLE[selectedIndex]) { alert("I-click una sa 3D office ang user."); return; }
-    if (!["CHECK_OUT","STATUS_OFFLINE","STATUS_LEAVE","STATUS_ABSENT","UPDATE_TASK"].includes(actionType) && isAfterHours) {
+    if (!adminModeUnlocked && !["CHECK_OUT","STATUS_OFFLINE","STATUS_LEAVE","STATUS_ABSENT","UPDATE_TASK"].includes(actionType) && isAfterHours) {
       alert("7:30 PM+ na (Auto-Offline)."); return;
     }
-    const p = PEOPLE[selectedIndex], savedPin = String(savedPinsMap[p.name.toLowerCase()] || "").trim();
+
+    const p = PEOPLE[selectedIndex];
+    const showDetails = (actionType === "UPDATE_TASK" || actionType === "STATUS_ACTIVITY");
+
+    // ADMIN BYPASS: Execute simple status / check-in / check-out immediately without PIN modal!
+    if (adminModeUnlocked && !showDetails) {
+      const noteText = typeof presetTask === "string" ? presetTask : document.getElementById("noteInput").value.trim();
+      executeAuthorizedAction(p, actionType, noteText, p.projectId || "", p.location || "", true);
+      return;
+    }
+
+    const savedPin = String(savedPinsMap[p.name.toLowerCase()] || "").trim();
     pendingPinAction = actionType; pendingPinIsCreate = !savedPin;
     pendingTaskText = typeof presetTask === "string" ? presetTask : document.getElementById("noteInput").value.trim();
     pendingProjectId = p.projectId || ""; pendingLocation = p.location || "";
 
     document.getElementById("pinModalErr").textContent = "";
     document.getElementById("pinModalInput").value = "";
-    document.getElementById("honorRuleBox").textContent = (actionType === "CHECK_OUT" || actionType === "STATUS_OFFLINE")
-      ? "ℹ️ Check-Out / Offline: Record accurate departure time when leaving duty."
-      : "⚠️ Honor Rule: Check-in only when physically at the office / on duty, and set accurate activity title, Project ID (if on-field) & location.";
+    document.getElementById("pinModalInput").style.display = adminModeUnlocked ? "none" : "block";
 
-    const showDetails = (actionType === "UPDATE_TASK" || actionType === "STATUS_ACTIVITY");
+    document.getElementById("honorRuleBox").textContent = adminModeUnlocked
+      ? "🛡️ Admin Override Mode: No employee PIN required. Changes will be logged under Admin Override."
+      : ((actionType === "CHECK_OUT" || actionType === "STATUS_OFFLINE")
+          ? "ℹ️ Check-Out / Offline: Record accurate departure time when leaving duty."
+          : "⚠️ Honor Rule: Check-in only when physically at the office / on duty, and set accurate activity title, Project ID (if on-field) & location.");
+
     document.getElementById("fieldDetailsBox").classList.toggle("visible", showDetails);
     document.getElementById("taskModalInput").value = pendingTaskText || (actionType === "STATUS_ACTIVITY" ? "On-Field Inspection" : "");
     document.getElementById("projectIdModalInput").value = pendingProjectId;
@@ -1453,7 +1453,7 @@
     document.getElementById("pinModalBackdrop").classList.add("open");
     setTimeout(() => {
       if (showDetails) document.getElementById("taskModalInput").focus();
-      else document.getElementById("pinModalInput").focus();
+      else if (!adminModeUnlocked) document.getElementById("pinModalInput").focus();
     }, 40);
   }
 
@@ -1461,6 +1461,7 @@
     pendingPinAction = null; pendingPinIsCreate = false; pendingTaskText = ""; pendingProjectId = ""; pendingLocation = "";
     document.getElementById("pinModalBackdrop").classList.remove("open");
     document.getElementById("pinModalErr").textContent = "";
+    document.getElementById("pinModalInput").style.display = "block";
   }
 
   async function confirmPinModal() {
@@ -1477,20 +1478,24 @@
       pendingLocation = String(document.getElementById("locationModalInput").value || "").trim();
       document.getElementById("noteInput").value = tVal;
     }
-    if (savedPin) {
-      if (!entered) { errEl.textContent = "Palihog isulod ang PIN."; return; }
-      if (entered !== savedPin) { errEl.textContent = "Sayop ang PIN!"; return; }
-      syncPinToChatbox(p.name, entered);
-    } else {
-      if (!entered) { errEl.textContent = "Palihog pag-type og bag-ong PIN."; return; }
-      syncPinToChatbox(p.name, entered);
+
+    if (!adminModeUnlocked) {
+      if (savedPin) {
+        if (!entered) { errEl.textContent = "Palihog isulod ang PIN."; return; }
+        if (entered !== savedPin) { errEl.textContent = "Sayop ang PIN!"; return; }
+        syncPinToChatbox(p.name, entered);
+      } else {
+        if (!entered) { errEl.textContent = "Palihog pag-type og bag-ong PIN."; return; }
+        syncPinToChatbox(p.name, entered);
+      }
     }
+
     const act = pendingPinAction, customTask = pendingTaskText, projId = pendingProjectId, loc = pendingLocation;
     closePinModal();
-    await executeAuthorizedAction(p, act, customTask, projId, loc);
+    await executeAuthorizedAction(p, act, customTask, projId, loc, adminModeUnlocked);
   }
 
-  async function executeAuthorizedAction(p, actionType, customTask, projId, loc) {
+  async function executeAuthorizedAction(p, actionType, customTask, projId, loc, isAdminOverride) {
     const noteVal = (typeof customTask === "string" && customTask.trim()) ? customTask.trim() : document.getElementById("noteInput").value.trim();
     const now = new Date(), hmStr = String(now.getHours()).padStart(2,"0") + ":" + String(now.getMinutes()).padStart(2,"0"), dateKey = now.toLocaleDateString("en-CA");
     let timingText = "";
@@ -1500,11 +1505,13 @@
     if (actionType === "UPDATE_TASK") {
       p.note = noteVal; if (p.status === "offline") p.status = "online"; timingText = getTimingBadgeText(p);
     } else if (actionType === "CHECK_IN") {
-      p.status = "online"; p.note = noteVal || "Checked-In at Office"; p.projectId = ""; p.location = ""; p.checkInAt = hmStr; p.checkOutAt = "";
+      p.status = "online"; p.note = noteVal || (isAdminOverride ? "Checked-In (Admin)" : "Checked-In at Office");
+      p.projectId = ""; p.location = ""; p.checkInAt = hmStr; p.checkOutAt = "";
       timingText = getTimingBadgeText(p);
-      triggerStaffInteraction(selectedIndex, "wave", true);
+      if (selectedIndex >= 0) triggerStaffInteraction(selectedIndex, "wave", true);
     } else if (actionType === "CHECK_OUT") {
-      p.status = "offline"; p.note = "Checked-Out (Uli na)"; p.projectId = ""; p.location = ""; p.checkOutAt = hmStr;
+      p.status = "offline"; p.note = isAdminOverride ? (noteVal || "Checked-Out (Admin)") : "Checked-Out (Uli na)";
+      p.projectId = ""; p.location = ""; p.checkOutAt = hmStr;
       document.getElementById("noteInput").value = "";
     } else {
       const map = {
@@ -1515,7 +1522,7 @@
       const [st, defNote] = map[actionType] || ["online","In Office"];
       p.status = st;
       if (st === "offline") {
-        p.note = "Uli na"; p.projectId = ""; p.location = ""; p.checkOutAt = hmStr;
+        p.note = isAdminOverride ? "Offline (Admin)" : "Uli na"; p.projectId = ""; p.location = ""; p.checkOutAt = hmStr;
         document.getElementById("noteInput").value = "";
       } else {
         p.note = noteVal || defNote;
@@ -1526,17 +1533,18 @@
     }
 
     if (p.status !== "online" && coffeeBusy && activeCoffeeName === p.name) stopCoffeeWalk();
+    const loggedAction = isAdminOverride ? ("ADMIN_" + actionType) : actionType;
     const logEntry = {
       date: dateKey, time: hmStr, name: p.name, province: p.province || "Regional",
-      action: actionType, status: p.status, timing: timingText, note: noteVal || p.note || "",
+      action: loggedAction, status: p.status, timing: timingText, note: noteVal || p.note || "",
       projectId: p.status === "activity" ? (p.projectId || "") : "", location: p.location || ""
     };
     todayLogsData.unshift(logEntry);
     allLogsData.unshift(logEntry);
     renderTodayLogTable();
     renderFloor();
-    showToast("✅ Updated " + p.name + " (" + statusLabel(p.status) + ")");
-    await postStatusPayload(p, actionType, logEntry);
+    showToast((isAdminOverride ? "🛡️ Admin: " : "✅ ") + p.name + " → " + statusLabel(p.status));
+    await postStatusPayload(p, loggedAction, logEntry);
   }
 
   /* =========================================================================
@@ -1548,9 +1556,7 @@
     obj.tempBubbleEl.classList.add("active");
     clearTimeout(obj.tempBubbleTimer);
     obj.tempBubbleTimer = setTimeout(() => {
-      if (!(coffeeBusy && activeCoffeeName === obj.person.name)) {
-        obj.tempBubbleEl.classList.remove("active");
-      }
+      if (!(coffeeBusy && activeCoffeeName === obj.person.name)) obj.tempBubbleEl.classList.remove("active");
     }, durationMs || 3000);
   }
 
@@ -1565,8 +1571,7 @@
     emojis.forEach((emo, i) => {
       setTimeout(() => {
         const el = document.createElement("div");
-        el.className = "floating-emote";
-        el.textContent = emo;
+        el.className = "floating-emote"; el.textContent = emo;
         el.style.left = (sp.x + (Math.random() - 0.5) * 44).toFixed(1) + "px";
         el.style.top = (sp.y - 8).toFixed(1) + "px";
         layer.appendChild(el);
@@ -1578,38 +1583,26 @@
   function triggerStaffInteraction(idx, kind, silentToast) {
     const obj = staff3DObjects[idx];
     if (!obj) return;
-    const now = performance.now();
-    obj.emoteType = kind;
-    obj.emoteUntil = now + 2800;
-
+    obj.emoteType = kind; obj.emoteUntil = performance.now() + 2800;
     if (kind === "wave") {
-      spawnFloatingEmote(obj, ["👋", "✨"]);
-      showTempBubble(obj, "👋 Hi there!", 3000);
+      spawnFloatingEmote(obj, ["👋", "✨"]); showTempBubble(obj, "👋 Hi there!", 3000);
       if (!silentToast) showToast("👋 Nag-wave ka kang " + obj.person.name + "!");
     } else if (kind === "kudos") {
-      spawnFloatingEmote(obj, ["👏", "🌟", "🔥"]);
-      showTempBubble(obj, "👏 Good job!", 3000);
+      spawnFloatingEmote(obj, ["👏", "🌟", "🔥"]); showTempBubble(obj, "👏 Good job!", 3000);
       if (!silentToast) showToast("👏 Kudos sent to " + obj.person.name + "!");
     } else if (kind === "update") {
-      spawnFloatingEmote(obj, ["📄", "🔔"]);
-      showTempBubble(obj, "📄 Need update!", 3200);
+      spawnFloatingEmote(obj, ["📄", "🔔"]); showTempBubble(obj, "📄 Need update!", 3200);
       if (!silentToast) showToast("📄 Pinged " + obj.person.name + " for an update!");
     } else if (kind === "coffee") {
-      spawnFloatingEmote(obj, ["☕", "💛"]);
-      showTempBubble(obj, "☕ Coffee time!", 3000);
+      spawnFloatingEmote(obj, ["☕", "💛"]); showTempBubble(obj, "☕ Coffee time!", 3000);
       if (!isViewingProvinceOffice() && obj.person.status === "online" && !coffeeBusy && !isDancingNow()) {
         startSpecificCoffeeWalk(obj.person);
         if (!silentToast) showToast("☕ Gipang-kape nimo si " + obj.person.name + "!");
-      } else if (!silentToast) {
-        showToast("☕ Sent virtual coffee to " + obj.person.name + "!");
-      }
+      } else if (!silentToast) showToast("☕ Sent virtual coffee to " + obj.person.name + "!");
     }
   }
 
-  function interactWithSelected(kind) {
-    if (selectedIndex < 0) return;
-    triggerStaffInteraction(selectedIndex, kind, false);
-  }
+  function interactWithSelected(kind) { if (selectedIndex >= 0) triggerStaffInteraction(selectedIndex, kind, false); }
 
   function focusOnSelected3D() {
     if (selectedIndex < 0 || !staff3DObjects[selectedIndex]) return;
@@ -1625,8 +1618,7 @@
     if (window.innerWidth <= 780) switchMobileTab("chat");
     if (!convoUnlocked) {
       showToast("🔒 I-unlock una ang Chatbox para ma-ping si " + p.name);
-      const inp = document.getElementById("convoPasskeyInput");
-      if (inp) inp.focus();
+      const inp = document.getElementById("convoPasskeyInput"); if (inp) inp.focus();
       return;
     }
     const chatInp = document.getElementById("chatInput");
@@ -1724,8 +1716,10 @@
     const sender = document.getElementById("chatSenderSelect").value; if (!sender) { alert("Pilia una ang imong pangalan."); return; }
     const pinVal = document.getElementById("chatPinInput").value.trim(), input = document.getElementById("chatInput"), text = input.value.trim(); if (!text) return;
     const key = sender.toLowerCase(), ex = savedPinsMap[key];
-    if (ex) { if (unlockedPinUser !== sender && pinVal !== ex) { alert("Enter sakto nga PIN para kang " + sender + "."); return; } unlockedPinUser = sender; }
-    else { if (!pinVal) { alert("Palihog pag-type og PIN."); return; } syncPinToChatbox(sender, pinVal); }
+    if (!adminModeUnlocked) {
+      if (ex) { if (unlockedPinUser !== sender && pinVal !== ex) { alert("Enter sakto nga PIN para kang " + sender + "."); return; } unlockedPinUser = sender; }
+      else { if (!pinVal) { alert("Palihog pag-type og PIN."); return; } syncPinToChatbox(sender, pinVal); }
+    }
     updatePinBadgeUI(); updateActionPinStatus();
     const msgId = "m_" + Date.now() + "_" + Math.random().toString(36).slice(2,6), now = new Date();
     const savedReply = replyTarget ? { sender: replyTarget.sender, text: replyTarget.text } : null;
@@ -1798,10 +1792,9 @@
   }
 
   /* =========================================================================
-     3D VIRTUAL OFFICE (Three.js) — Color-Coded Desk Glow + Clean Labels
+     3D VIRTUAL OFFICE (Three.js)
      ========================================================================= */
   function map2Dto3D(px, py) { return { x: ((px - 50) / 50) * 14.2, z: ((py - 50) / 50) * 10.2 }; }
-
   function createFallbackFrameTexture(labelText, bgColor) {
     const c = document.createElement("canvas"); c.width = 512; c.height = 256; const ctx = c.getContext("2d");
     ctx.fillStyle = bgColor || "#030954"; ctx.fillRect(0, 0, 512, 256);
@@ -1810,7 +1803,6 @@
     ctx.fillStyle = "#fff"; ctx.font = "bold 22px Inter, sans-serif"; ctx.fillText(labelText, 256, 152);
     return new THREE.CanvasTexture(c);
   }
-
   function tryLoadImageToMaterial(url, fallbackUrl, photoMat) {
     if (!photoMat) return;
     const loadUrl = (src, nextFallback) => {
@@ -1822,7 +1814,6 @@
     };
     loadUrl(url, fallbackUrl);
   }
-
   function buildChristmasTree3D(x, z) {
     const treeGroup = new THREE.Group(); treeGroup.position.set(x, 0, z);
     const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.28, 0.8, 12), new THREE.MeshStandardMaterial({ color: 0x5c3a21 }));
@@ -1846,61 +1837,45 @@
     });
     scene3D.add(treeGroup);
   }
-
   function buildDetailedChibiCharacter3D(p) {
     const charGroup = new THREE.Group();
     const skinMat = new THREE.MeshStandardMaterial({ color: 0xfcd5b5, roughness: 0.42 });
     const shirtMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(p.shirt || "#3b82f6"), roughness: 0.42 });
     const hairMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(p.hair || "#27272a"), roughness: 0.55 });
     const pantsMat = new THREE.MeshStandardMaterial({ color: 0x1e3a8a, roughness: 0.65 });
-
     const legGeo = new THREE.CylinderGeometry(0.075, 0.072, 0.34, 12);
     const legL = new THREE.Mesh(legGeo, pantsMat); legL.rotation.x = Math.PI/2; legL.position.set(-0.14, 0.02, 0.16); legL.castShadow = true;
     const legR = new THREE.Mesh(legGeo, pantsMat); legR.rotation.x = Math.PI/2; legR.position.set(0.14, 0.02, 0.16); legR.castShadow = true;
     charGroup.add(legL, legR);
-
     const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.23, 0.27, 0.44, 18), shirtMat);
     torso.position.set(0, 0.28, 0); torso.castShadow = true; charGroup.add(torso);
     if (p.stripe) {
       const band = new THREE.Mesh(new THREE.CylinderGeometry(0.256, 0.26, 0.11, 18), new THREE.MeshStandardMaterial({ color: 0xffffff }));
       band.position.set(0, 0.28, 0); charGroup.add(band);
     }
-
     const armLGroup = new THREE.Group(); armLGroup.position.set(-0.28, 0.42, 0.02);
-    const armL = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.06, 0.34, 12), skinMat);
-    armL.position.set(0, -0.12, 0.14); armL.rotation.x = Math.PI*0.42; armL.castShadow = true; armLGroup.add(armL);
-
+    const armL = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.06, 0.34, 12), skinMat); armL.position.set(0, -0.12, 0.14); armL.rotation.x = Math.PI*0.42; armL.castShadow = true; armLGroup.add(armL);
     const armRGroup = new THREE.Group(); armRGroup.position.set(0.28, 0.42, 0.02);
-    const armR = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.06, 0.34, 12), skinMat);
-    armR.position.set(0, -0.12, 0.14); armR.rotation.x = Math.PI*0.42; armR.castShadow = true; armRGroup.add(armR);
+    const armR = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.06, 0.34, 12), skinMat); armR.position.set(0, -0.12, 0.14); armR.rotation.x = Math.PI*0.42; armR.castShadow = true; armRGroup.add(armR);
     charGroup.add(armLGroup, armRGroup);
-
     const headGroup = new THREE.Group(); headGroup.position.set(0, 0.92, 0.04);
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.44, 28, 24), skinMat);
-    head.scale.set(1.04, 1.0, 0.98); head.castShadow = true; headGroup.add(head);
-
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.44, 28, 24), skinMat); head.scale.set(1.04, 1.0, 0.98); head.castShadow = true; headGroup.add(head);
     const earGeo = new THREE.SphereGeometry(0.09, 12, 12);
     const earL = new THREE.Mesh(earGeo, skinMat); earL.position.set(-0.44, -0.02, 0);
     const earR = new THREE.Mesh(earGeo, skinMat); earR.position.set(0.44, -0.02, 0);
     headGroup.add(earL, earR);
-
-    const crown = new THREE.Mesh(new THREE.SphereGeometry(0.465, 28, 20), hairMat);
-    crown.scale.set(1.06, 1.02, 1.04); crown.position.set(0, 0.07, -0.04); crown.castShadow = true; headGroup.add(crown);
+    const crown = new THREE.Mesh(new THREE.SphereGeometry(0.465, 28, 20), hairMat); crown.scale.set(1.06, 1.02, 1.04); crown.position.set(0, 0.07, -0.04); crown.castShadow = true; headGroup.add(crown);
     const bangL = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.12, 0.14), hairMat); bangL.position.set(-0.22, 0.27, 0.36); bangL.rotation.z = -0.18;
     const bangR = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.11, 0.14), hairMat); bangR.position.set(0.18, 0.28, 0.37); bangR.rotation.z = 0.14;
     headGroup.add(bangL, bangR);
-
     if (p.pigtails) {
       const tieMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(p.hairtie || "#ec4899") });
       [-1, 1].forEach(side => {
-        const tie = new THREE.Mesh(new THREE.TorusGeometry(0.08, 0.032, 8, 16), tieMat);
-        tie.position.set(side*0.45, 0.18, -0.06); tie.rotation.y = side*0.6;
-        const tail = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.48, 14), hairMat);
-        tail.position.set(side*0.56, -0.06, -0.12); tail.rotation.z = side*0.36; tail.castShadow = true;
+        const tie = new THREE.Mesh(new THREE.TorusGeometry(0.08, 0.032, 8, 16), tieMat); tie.position.set(side*0.45, 0.18, -0.06); tie.rotation.y = side*0.6;
+        const tail = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.48, 14), hairMat); tail.position.set(side*0.56, -0.06, -0.12); tail.rotation.z = side*0.36; tail.castShadow = true;
         headGroup.add(tie, tail);
       });
     }
-
     const eyeWhiteMat = new THREE.MeshBasicMaterial({ color: 0xffffff }), irisMat = new THREE.MeshBasicMaterial({ color: 0x3b1d0e }), pupilMat = new THREE.MeshBasicMaterial({ color: 0x0f172a });
     [-0.155, 0.155].forEach(ex => {
       const ew = new THREE.Mesh(new THREE.SphereGeometry(0.072, 14, 14), eyeWhiteMat); ew.scale.set(1, 1.15, 0.45); ew.position.set(ex, 0.01, 0.41);
@@ -1921,30 +1896,18 @@
     charGroup.add(headGroup);
     return { charGroup, headGroup, armLGroup, armRGroup };
   }
-
   function buildWorkstation3D(p, idx) {
     const unitGroup = new THREE.Group(), pos = map2Dto3D(p.x, p.y);
     unitGroup.position.set(pos.x, 0, pos.z);
     const isChief = p.name.includes("Chief"), legMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.3, roughness: 0.5 });
-
-    const deskTop = new THREE.Mesh(
-      new THREE.BoxGeometry(1.78, 0.10, 0.88),
-      new THREE.MeshStandardMaterial({ color: isChief ? 0xf59e0b : 0xf8fafc, roughness: 0.35 })
-    );
-    deskTop.position.set(0, 0.70, 0.44); deskTop.castShadow = true; deskTop.receiveShadow = true;
-    unitGroup.add(deskTop);
-
-    // COLOR-CODED DESK STATUS GLOW BAR (front edge of desk)
+    const deskTop = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.10, 0.88), new THREE.MeshStandardMaterial({ color: isChief ? 0xf59e0b : 0xf8fafc, roughness: 0.35 }));
+    deskTop.position.set(0, 0.70, 0.44); deskTop.castShadow = true; deskTop.receiveShadow = true; unitGroup.add(deskTop);
     const deskGlowMat = new THREE.MeshStandardMaterial({ color: 0x334155, emissive: 0x334155, emissiveIntensity: 0.2 });
     const deskGlowBar = new THREE.Mesh(new THREE.BoxGeometry(1.68, 0.045, 0.04), deskGlowMat);
-    deskGlowBar.position.set(0, 0.69, 0.89);
-    unitGroup.add(deskGlowBar);
-
+    deskGlowBar.position.set(0, 0.69, 0.89); unitGroup.add(deskGlowBar);
     [[-0.78,0.35,0.08],[0.78,0.35,0.08],[-0.78,0.35,0.80],[0.78,0.35,0.80]].forEach(([lx,ly,lz]) => {
-      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.70, 0.075), legMat);
-      leg.position.set(lx, ly, lz); leg.castShadow = true; unitGroup.add(leg);
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.70, 0.075), legMat); leg.position.set(lx, ly, lz); leg.castShadow = true; unitGroup.add(leg);
     });
-
     const lapMat = new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.4, roughness: 0.4 });
     const lapScreenMat = new THREE.MeshStandardMaterial({ color: 0x7dd3fc, emissive: 0x0284c7, emissiveIntensity: 0.5 });
     const lapGroup = new THREE.Group(); lapGroup.position.set(0, 0.76, 0.36);
@@ -1952,53 +1915,22 @@
     const lapLid = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.36, 0.025), lapMat); lapLid.position.set(0, 0.19, 0.17); lapLid.rotation.x = -0.22; lapLid.castShadow = true;
     const lapScreen = new THREE.Mesh(new THREE.PlaneGeometry(0.48, 0.30), lapScreenMat); lapScreen.position.set(0, 0.19, 0.155); lapScreen.rotation.x = -0.22; lapScreen.rotation.y = Math.PI;
     lapGroup.add(lapBase, lapLid, lapScreen); unitGroup.add(lapGroup);
-
-    const mug = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.06, 0.11, 12), new THREE.MeshStandardMaterial({ color: 0xfbbf24 }));
-    mug.position.set(0.62, 0.81, 0.42); unitGroup.add(mug);
-
-    const seat = new THREE.Mesh(new THREE.CylinderGeometry(0.31, 0.27, 0.09, 16), new THREE.MeshStandardMaterial({ color: isChief ? 0xd97706 : 0x1e3a8a }));
-    seat.position.set(0, 0.44, -0.34); seat.castShadow = true;
-    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.18, 0.4, 12), legMat);
-    stem.position.set(0, 0.2, -0.34); unitGroup.add(seat, stem);
-
-    const parts = buildDetailedChibiCharacter3D(p);
-    parts.charGroup.position.set(0, 0.49, -0.34);
-    unitGroup.add(parts.charGroup);
-
-    const hitBox = new THREE.Mesh(new THREE.BoxGeometry(1.9, 2.0, 1.7), new THREE.MeshBasicMaterial({ visible: false }));
-    hitBox.position.set(0, 1.0, 0.05);
-    hitBox.userData = { personIdx: idx };
-    unitGroup.add(hitBox);
+    const mug = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.06, 0.11, 12), new THREE.MeshStandardMaterial({ color: 0xfbbf24 })); mug.position.set(0.62, 0.81, 0.42); unitGroup.add(mug);
+    const seat = new THREE.Mesh(new THREE.CylinderGeometry(0.31, 0.27, 0.09, 16), new THREE.MeshStandardMaterial({ color: isChief ? 0xd97706 : 0x1e3a8a })); seat.position.set(0, 0.44, -0.34); seat.castShadow = true;
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.18, 0.4, 12), legMat); stem.position.set(0, 0.2, -0.34); unitGroup.add(seat, stem);
+    const parts = buildDetailedChibiCharacter3D(p); parts.charGroup.position.set(0, 0.49, -0.34); unitGroup.add(parts.charGroup);
+    const hitBox = new THREE.Mesh(new THREE.BoxGeometry(1.9, 2.0, 1.7), new THREE.MeshBasicMaterial({ visible: false })); hitBox.position.set(0, 1.0, 0.05); hitBox.userData = { personIdx: idx }; unitGroup.add(hitBox);
     scene3D.add(unitGroup);
 
-    // MINIMALIST NAMEPLATE: Face Chip + Name + Small Status Dot (No clutter!)
-    const tagEl = document.createElement("div");
-    tagEl.className = "tag-3d-card";
-    tagEl.onclick = (ev) => { ev.stopPropagation(); selectPerson(idx); };
-
-    const tempBubbleEl = document.createElement("div");
-    tempBubbleEl.className = "temp-bubble-3d";
-
-    const nameRowEl = document.createElement("div");
-    nameRowEl.className = "name-row-3d";
-
-    const faceImg = document.createElement("img");
-    faceImg.className = "face-chip-3d";
-    faceImg.src = getAvatarForSender(p.name);
-    faceImg.alt = p.name;
+    const tagEl = document.createElement("div"); tagEl.className = "tag-3d-card"; tagEl.onclick = (ev) => { ev.stopPropagation(); selectPerson(idx); };
+    const tempBubbleEl = document.createElement("div"); tempBubbleEl.className = "temp-bubble-3d";
+    const nameRowEl = document.createElement("div"); nameRowEl.className = "name-row-3d";
+    const faceImg = document.createElement("img"); faceImg.className = "face-chip-3d"; faceImg.src = getAvatarForSender(p.name); faceImg.alt = p.name;
     faceImg.onerror = function() { this.onerror = null; this.src = DEFAULT_AVATAR; };
-
-    const nameText = document.createElement("span");
-    nameText.textContent = p.name;
-
-    const statusDotEl = document.createElement("span");
-    statusDotEl.className = "status-dot-3d dot-offline";
-
-    nameRowEl.appendChild(faceImg);
-    nameRowEl.appendChild(nameText);
-    nameRowEl.appendChild(statusDotEl);
-    tagEl.appendChild(tempBubbleEl);
-    tagEl.appendChild(nameRowEl);
+    const nameText = document.createElement("span"); nameText.textContent = p.name;
+    const statusDotEl = document.createElement("span"); statusDotEl.className = "status-dot-3d dot-offline";
+    nameRowEl.appendChild(faceImg); nameRowEl.appendChild(nameText); nameRowEl.appendChild(statusDotEl);
+    tagEl.appendChild(tempBubbleEl); tagEl.appendChild(nameRowEl);
     document.getElementById("labels3dOverlay").appendChild(tagEl);
 
     staff3DObjects.push({
@@ -2009,75 +1941,45 @@
       emoteType: null, emoteUntil: 0, tempBubbleTimer: null
     });
   }
-
   function createWoodFloorTexture() {
     const c = document.createElement("canvas"); c.width = 256; c.height = 256; const ctx = c.getContext("2d");
     ctx.fillStyle = "#e2b887"; ctx.fillRect(0, 0, 256, 256);
     const shades = ["#d8ab76","#e8c294","#d1a068","#edd0a6"];
     for (let y = 0; y < 256; y += 32) {
-      ctx.fillStyle = shades[(y / 32) % shades.length];
-      ctx.fillRect(0, y, 256, 30);
-      ctx.fillStyle = "rgba(120, 72, 32, 0.18)";
-      ctx.fillRect(0, y + 30, 256, 2);
+      ctx.fillStyle = shades[(y / 32) % shades.length]; ctx.fillRect(0, y, 256, 30);
+      ctx.fillStyle = "rgba(120, 72, 32, 0.18)"; ctx.fillRect(0, y + 30, 256, 2);
     }
-    const tex = new THREE.CanvasTexture(c);
-    tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(9, 7);
-    return tex;
+    const tex = new THREE.CanvasTexture(c); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(9, 7); return tex;
   }
-
   function init3DOffice() {
-    const host = document.getElementById("threeCanvasHost");
-    if (!host || typeof THREE === "undefined") return;
-    scene3D = new THREE.Scene();
-    camera3D = new THREE.PerspectiveCamera(36, host.clientWidth / Math.max(1, host.clientHeight), 0.1, 160);
-    renderer3D = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-    renderer3D.setSize(host.clientWidth, host.clientHeight);
-    renderer3D.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    renderer3D.shadowMap.enabled = true;
-    renderer3D.shadowMap.type = THREE.PCFSoftShadowMap;
+    const host = document.getElementById("threeCanvasHost"); if (!host || typeof THREE === "undefined") return;
+    scene3D = new THREE.Scene(); camera3D = new THREE.PerspectiveCamera(36, host.clientWidth / Math.max(1, host.clientHeight), 0.1, 160);
+    renderer3D = new THREE.WebGLRenderer({ antialias: true, alpha: true }); renderer3D.setSize(host.clientWidth, host.clientHeight);
+    renderer3D.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)); renderer3D.shadowMap.enabled = true; renderer3D.shadowMap.type = THREE.PCFSoftShadowMap;
     host.appendChild(renderer3D.domElement);
     raycaster3D = new THREE.Raycaster(); pointerNDC3D = new THREE.Vector2();
-
     scene3D.add(new THREE.HemisphereLight(0xfffbeb, 0xd97706, 0.95));
-    const dirLight = new THREE.DirectionalLight(0xffffff, 0.88);
-    dirLight.position.set(14, 26, 16); dirLight.castShadow = true;
+    const dirLight = new THREE.DirectionalLight(0xffffff, 0.88); dirLight.position.set(14, 26, 16); dirLight.castShadow = true;
     dirLight.shadow.mapSize.width = dirLight.shadow.mapSize.height = 1024;
-    const d = 20;
-    dirLight.shadow.camera.left = dirLight.shadow.camera.bottom = -d;
-    dirLight.shadow.camera.right = dirLight.shadow.camera.top = d;
-    scene3D.add(dirLight);
-
-    [0xf472b6, 0x38bdf8, 0xfacc15].forEach((col, i) => {
-      const pl = new THREE.PointLight(col, 0, 22);
-      pl.position.set((i - 1) * 9, 6, 0); scene3D.add(pl); discoLights3D.push(pl);
-    });
-
+    const d = 20; dirLight.shadow.camera.left = dirLight.shadow.camera.bottom = -d; dirLight.shadow.camera.right = dirLight.shadow.camera.top = d; scene3D.add(dirLight);
+    [0xf472b6, 0x38bdf8, 0xfacc15].forEach((col, i) => { const pl = new THREE.PointLight(col, 0, 22); pl.position.set((i - 1) * 9, 6, 0); scene3D.add(pl); discoLights3D.push(pl); });
     const floorMesh = new THREE.Mesh(new THREE.BoxGeometry(32, 0.4, 23.5), new THREE.MeshStandardMaterial({ map: createWoodFloorTexture(), roughness: 0.62 }));
     floorMesh.position.set(0, -0.2, 0); floorMesh.receiveShadow = true; scene3D.add(floorMesh);
-
-    const wallMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.65 });
-    const trimMat = new THREE.MeshStandardMaterial({ color: 0x030954, roughness: 0.5 });
+    const wallMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.65 }), trimMat = new THREE.MeshStandardMaterial({ color: 0x030954, roughness: 0.5 });
     const backWall = new THREE.Mesh(new THREE.BoxGeometry(32, 3.6, 0.35), wallMat); backWall.position.set(0, 1.6, -11.6); backWall.receiveShadow = true;
     const backTrim = new THREE.Mesh(new THREE.BoxGeometry(32, 0.24, 0.40), trimMat); backTrim.position.set(0, 0.12, -11.58);
     const leftWall = new THREE.Mesh(new THREE.BoxGeometry(0.35, 3.6, 23.5), wallMat); leftWall.position.set(-15.8, 1.6, 0); leftWall.receiveShadow = true;
     const leftTrim = new THREE.Mesh(new THREE.BoxGeometry(0.40, 0.24, 23.5), trimMat); leftTrim.position.set(-15.78, 0.12, 0);
     scene3D.add(backWall, backTrim, leftWall, leftTrim);
-
-    const ringGeo = new THREE.RingGeometry(1.15, 1.38, 36);
-    const ringMat = new THREE.MeshBasicMaterial({ color: 0xfbbf24, side: THREE.DoubleSide, transparent: true, opacity: 0.9 });
-    selectionRing3D = new THREE.Mesh(ringGeo, ringMat);
-    selectionRing3D.rotation.x = -Math.PI / 2; selectionRing3D.position.y = 0.04; selectionRing3D.visible = false;
-    scene3D.add(selectionRing3D);
-
+    selectionRing3D = new THREE.Mesh(new THREE.RingGeometry(1.15, 1.38, 36), new THREE.MeshBasicMaterial({ color: 0xfbbf24, side: THREE.DoubleSide, transparent: true, opacity: 0.9 }));
+    selectionRing3D.rotation.x = -Math.PI / 2; selectionRing3D.position.y = 0.04; selectionRing3D.visible = false; scene3D.add(selectionRing3D);
     const bulbColors = [0xef4444, 0x22c55e, 0xfacc15, 0x38bdf8];
     for (let bx = -14.5; bx <= 14.5; bx += 1.45) {
       const idx = fairyBulbs3D.length, col = bulbColors[idx % bulbColors.length];
       const mat = new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.8 });
-      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 10), mat);
-      bulb.position.set(bx, 3.22 + Math.sin(bx * 0.7) * 0.14, -11.35);
+      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 10), mat); bulb.position.set(bx, 3.22 + Math.sin(bx * 0.7) * 0.14, -11.35);
       scene3D.add(bulb); fairyBulbs3D.push({ mesh: bulb, mat, phase: idx * 0.8 });
     }
-
     regionalWallFramesGroup = new THREE.Group();
     const frameBorderMat = new THREE.MeshStandardMaterial({ color: 0x030954, roughness: 0.4 });
     const cardColors = ["#030954","#1e3a8a","#0f172a","#172554"], cardLabels = ["PHOTO 1","PHOTO 2","PHOTO 3","PHOTO 4"];
@@ -2088,75 +1990,40 @@
       tryLoadImageToMaterial(PORTAL_CONFIG.WALL_PHOTO_URLS[idx], PORTAL_CONFIG.WALL_PHOTO_FALLBACKS[idx], photoMat);
     });
     scene3D.add(regionalWallFramesGroup);
-
-    const boardFrame = new THREE.Mesh(new THREE.BoxGeometry(4.6, 2.0, 0.14), new THREE.MeshStandardMaterial({ color: 0x334155 }));
-    boardFrame.position.set(-11.2, 1.95, -11.38); scene3D.add(boardFrame);
-    [-3.0, 2.5, 8.0].forEach(bx => {
-      const shelf = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.95, 0.45), new THREE.MeshStandardMaterial({ color: 0xb45309 }));
-      shelf.position.set(bx, 0.48, -11.0); shelf.castShadow = true; scene3D.add(shelf);
-    });
-
-    const carpet = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.04, 4.8), new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.85 }));
-    carpet.position.set(CARPET_3D_CENTER.x, 0.02, CARPET_3D_CENTER.z); carpet.receiveShadow = true; scene3D.add(carpet);
-
+    const boardFrame = new THREE.Mesh(new THREE.BoxGeometry(4.6, 2.0, 0.14), new THREE.MeshStandardMaterial({ color: 0x334155 })); boardFrame.position.set(-11.2, 1.95, -11.38); scene3D.add(boardFrame);
+    [-3.0, 2.5, 8.0].forEach(bx => { const shelf = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.95, 0.45), new THREE.MeshStandardMaterial({ color: 0xb45309 })); shelf.position.set(bx, 0.48, -11.0); shelf.castShadow = true; scene3D.add(shelf); });
+    const carpet = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.04, 4.8), new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.85 })); carpet.position.set(CARPET_3D_CENTER.x, 0.02, CARPET_3D_CENTER.z); carpet.receiveShadow = true; scene3D.add(carpet);
     const sofaMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.7 });
     const sofaBase = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.45, 1.15), sofaMat); sofaBase.position.set(-11.5, 0.22, 9.4); sofaBase.castShadow = true;
     const sofaBack = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.6, 0.25), sofaMat); sofaBack.position.set(-11.5, 0.65, 9.85); scene3D.add(sofaBase, sofaBack);
-
-    const coffeeCounter = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.85, 1.0), new THREE.MeshStandardMaterial({ color: 0x451a03 }));
-    coffeeCounter.position.set(COFFEE_3D_SPOT.x, 0.42, COFFEE_3D_SPOT.z + 0.8); coffeeCounter.castShadow = true;
-    const coffeeMachine = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.55, 0.48), new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.3, roughness: 0.4 }));
-    coffeeMachine.position.set(COFFEE_3D_SPOT.x, 1.12, COFFEE_3D_SPOT.z + 0.8);
-    coffeeMachineHitBox = new THREE.Mesh(new THREE.BoxGeometry(2.0, 1.6, 1.3), new THREE.MeshBasicMaterial({ visible: false }));
-    coffeeMachineHitBox.position.set(COFFEE_3D_SPOT.x, 0.8, COFFEE_3D_SPOT.z + 0.8);
-    coffeeMachineHitBox.userData = { isCoffeeBar: true };
+    const coffeeCounter = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.85, 1.0), new THREE.MeshStandardMaterial({ color: 0x451a03 })); coffeeCounter.position.set(COFFEE_3D_SPOT.x, 0.42, COFFEE_3D_SPOT.z + 0.8); coffeeCounter.castShadow = true;
+    const coffeeMachine = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.55, 0.48), new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.3, roughness: 0.4 })); coffeeMachine.position.set(COFFEE_3D_SPOT.x, 1.12, COFFEE_3D_SPOT.z + 0.8);
+    coffeeMachineHitBox = new THREE.Mesh(new THREE.BoxGeometry(2.0, 1.6, 1.3), new THREE.MeshBasicMaterial({ visible: false })); coffeeMachineHitBox.position.set(COFFEE_3D_SPOT.x, 0.8, COFFEE_3D_SPOT.z + 0.8); coffeeMachineHitBox.userData = { isCoffeeBar: true };
     scene3D.add(coffeeCounter, coffeeMachine, coffeeMachineHitBox);
-
     buildChristmasTree3D(13.8, -9.6);
-
     const snowCount = 240, snowPositions = new Float32Array(snowCount * 3);
-    for (let i = 0; i < snowCount; i++) {
-      snowPositions[i*3] = (Math.random() - 0.5) * 31;
-      snowPositions[i*3 + 1] = Math.random() * 14;
-      snowPositions[i*3 + 2] = (Math.random() - 0.5) * 22;
-      snowVelocities.push(0.015 + Math.random() * 0.02);
-    }
-    const snowGeo = new THREE.BufferGeometry();
-    snowGeo.setAttribute("position", new THREE.BufferAttribute(snowPositions, 3));
-    snowPoints3D = new THREE.Points(snowGeo, new THREE.PointsMaterial({ color: 0xffffff, size: 0.18, transparent: true, opacity: 0.85 }));
-    scene3D.add(snowPoints3D);
-
+    for (let i = 0; i < snowCount; i++) { snowPositions[i*3] = (Math.random() - 0.5) * 31; snowPositions[i*3 + 1] = Math.random() * 14; snowPositions[i*3 + 2] = (Math.random() - 0.5) * 22; snowVelocities.push(0.015 + Math.random() * 0.02); }
+    const snowGeo = new THREE.BufferGeometry(); snowGeo.setAttribute("position", new THREE.BufferAttribute(snowPositions, 3));
+    snowPoints3D = new THREE.Points(snowGeo, new THREE.PointsMaterial({ color: 0xffffff, size: 0.18, transparent: true, opacity: 0.85 })); scene3D.add(snowPoints3D);
     [[-14.5,-10.3],[-14.5,10.3],[14.5,10.3]].forEach(([px, pz]) => {
       const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.28, 0.48, 12), new THREE.MeshStandardMaterial({ color: 0xd97706 })); pot.position.set(px, 0.24, pz);
-      const bush = new THREE.Mesh(new THREE.DodecahedronGeometry(0.55), new THREE.MeshStandardMaterial({ color: 0x16a34a })); bush.position.set(px, 0.82, pz); bush.castShadow = true;
-      scene3D.add(pot, bush);
+      const bush = new THREE.Mesh(new THREE.DodecahedronGeometry(0.55), new THREE.MeshStandardMaterial({ color: 0x16a34a })); bush.position.set(px, 0.82, pz); bush.castShadow = true; scene3D.add(pot, bush);
     });
-
     PEOPLE.forEach((p, idx) => buildWorkstation3D(p, idx));
     update3DCameraTransform(); bind3DInteractions(host); animate3DLoop();
   }
-
   function update3DCameraTransform() {
     if (!camera3D) return;
     const sp = Math.sin(camSpherical.phi);
-    camera3D.position.set(
-      camTarget.x + camSpherical.radius * sp * Math.sin(camSpherical.theta),
-      camTarget.y + camSpherical.radius * Math.cos(camSpherical.phi),
-      camTarget.z + camSpherical.radius * sp * Math.cos(camSpherical.theta)
-    );
+    camera3D.position.set(camTarget.x + camSpherical.radius * sp * Math.sin(camSpherical.theta), camTarget.y + camSpherical.radius * Math.cos(camSpherical.phi), camTarget.z + camSpherical.radius * sp * Math.cos(camSpherical.theta));
     camera3D.lookAt(camTarget.x, camTarget.y, camTarget.z);
   }
-  function reset3DCamera() {
-    camDesiredSpherical = { theta: 0.44, phi: 0.94, radius: defaultRadius() };
-    camDesiredTarget = { x: 0, y: 1.0, z: 0.4 };
-  }
+  function reset3DCamera() { camDesiredSpherical = { theta: 0.44, phi: 0.94, radius: defaultRadius() }; camDesiredTarget = { x: 0, y: 1.0, z: 0.4 }; }
   function getTouchDist(t1, t2) { return Math.hypot(t1.clientX - t2.clientX, t1.clientY - t2.clientY); }
-
   function handleStageClick(clientX, clientY) {
     const r = renderer3D.domElement.getBoundingClientRect();
     if (clientX < r.left || clientX > r.right || clientY < r.top || clientY > r.bottom) return;
-    pointerNDC3D.x = ((clientX - r.left) / r.width) * 2 - 1;
-    pointerNDC3D.y = -((clientY - r.top) / r.height) * 2 + 1;
+    pointerNDC3D.x = ((clientX - r.left) / r.width) * 2 - 1; pointerNDC3D.y = -((clientY - r.top) / r.height) * 2 + 1;
     raycaster3D.setFromCamera(pointerNDC3D, camera3D);
     const targets = staff3DObjects.filter(o => o.group.visible).map(o => o.hitBox);
     if (coffeeMachineHitBox) targets.push(coffeeMachineHitBox);
@@ -2166,66 +2033,39 @@
     if (ud && typeof ud.personIdx === "number") selectPerson(ud.personIdx);
     else if (ud && ud.isCoffeeBar && !coffeeBusy) { triggerCoffeeBreak(); showToast("☕ Coffee break triggered!"); }
   }
-
   function bind3DInteractions(host) {
-    host.addEventListener("pointerdown", e => {
-      if (e.pointerType === "touch") return;
-      isDragging3D = true; dragMoved3D = false; prevPointer3D = { x: e.clientX, y: e.clientY };
-    });
+    host.addEventListener("pointerdown", e => { if (e.pointerType === "touch") return; isDragging3D = true; dragMoved3D = false; prevPointer3D = { x: e.clientX, y: e.clientY }; });
     window.addEventListener("pointermove", e => {
       if (e.pointerType === "touch" || !isDragging3D) return;
       const dx = e.clientX - prevPointer3D.x, dy = e.clientY - prevPointer3D.y;
       if (Math.abs(dx) > 3 || Math.abs(dy) > 3) dragMoved3D = true;
       prevPointer3D = { x: e.clientX, y: e.clientY };
-      camDesiredSpherical.theta -= dx * 0.0075;
-      camDesiredSpherical.phi = Math.max(0.35, Math.min(1.32, camDesiredSpherical.phi - dy * 0.0065));
+      camDesiredSpherical.theta -= dx * 0.0075; camDesiredSpherical.phi = Math.max(0.35, Math.min(1.32, camDesiredSpherical.phi - dy * 0.0065));
     });
-    window.addEventListener("pointerup", e => {
-      if (e.pointerType === "touch") return;
-      if (isDragging3D && !dragMoved3D) handleStageClick(e.clientX, e.clientY);
-      isDragging3D = false;
-    });
+    window.addEventListener("pointerup", e => { if (e.pointerType === "touch") return; if (isDragging3D && !dragMoved3D) handleStageClick(e.clientX, e.clientY); isDragging3D = false; });
     host.addEventListener("touchstart", e => {
-      if (e.touches.length === 2) {
-        isDragging3D = false; dragMoved3D = true;
-        pinchStartDist = Math.max(10, getTouchDist(e.touches[0], e.touches[1]));
-        pinchStartRadius = camDesiredSpherical.radius;
-      } else if (e.touches.length === 1) {
-        pinchStartDist = 0; isDragging3D = true; dragMoved3D = false;
-        prevPointer3D = { x: e.touches[0].clientX, y: e.touches[0].clientY };
-      }
+      if (e.touches.length === 2) { isDragging3D = false; dragMoved3D = true; pinchStartDist = Math.max(10, getTouchDist(e.touches[0], e.touches[1])); pinchStartRadius = camDesiredSpherical.radius; }
+      else if (e.touches.length === 1) { pinchStartDist = 0; isDragging3D = true; dragMoved3D = false; prevPointer3D = { x: e.touches[0].clientX, y: e.touches[0].clientY }; }
     }, { passive: true });
     host.addEventListener("touchmove", e => {
-      if (e.touches.length === 2 && pinchStartDist > 0) {
-        e.preventDefault();
-        const curDist = Math.max(10, getTouchDist(e.touches[0], e.touches[1]));
-        camDesiredSpherical.radius = Math.max(10, Math.min(58, pinchStartRadius * (pinchStartDist / curDist)));
-      } else if (e.touches.length === 1 && isDragging3D) {
-        e.preventDefault();
-        const dx = e.touches[0].clientX - prevPointer3D.x, dy = e.touches[0].clientY - prevPointer3D.y;
+      if (e.touches.length === 2 && pinchStartDist > 0) { e.preventDefault(); camDesiredSpherical.radius = Math.max(10, Math.min(58, pinchStartRadius * (pinchStartDist / Math.max(10, getTouchDist(e.touches[0], e.touches[1]))))); }
+      else if (e.touches.length === 1 && isDragging3D) {
+        e.preventDefault(); const dx = e.touches[0].clientX - prevPointer3D.x, dy = e.touches[0].clientY - prevPointer3D.y;
         if (Math.abs(dx) > 4 || Math.abs(dy) > 4) dragMoved3D = true;
         prevPointer3D = { x: e.touches[0].clientX, y: e.touches[0].clientY };
-        camDesiredSpherical.theta -= dx * 0.008;
-        camDesiredSpherical.phi = Math.max(0.35, Math.min(1.32, camDesiredSpherical.phi - dy * 0.0065));
+        camDesiredSpherical.theta -= dx * 0.008; camDesiredSpherical.phi = Math.max(0.35, Math.min(1.32, camDesiredSpherical.phi - dy * 0.0065));
       }
     }, { passive: false });
     host.addEventListener("touchend", e => {
       if (e.touches.length < 2) pinchStartDist = 0;
-      if (isDragging3D && !dragMoved3D && e.changedTouches && e.changedTouches.length) {
-        handleStageClick(e.changedTouches[0].clientX, e.changedTouches[0].clientY);
-      }
+      if (isDragging3D && !dragMoved3D && e.changedTouches && e.changedTouches.length) handleStageClick(e.changedTouches[0].clientX, e.changedTouches[0].clientY);
       if (e.touches.length === 0) isDragging3D = false;
     }, { passive: true });
-    host.addEventListener("wheel", e => {
-      e.preventDefault();
-      camDesiredSpherical.radius = Math.max(10, Math.min(58, camDesiredSpherical.radius + e.deltaY * 0.016));
-    }, { passive: false });
+    host.addEventListener("wheel", e => { e.preventDefault(); camDesiredSpherical.radius = Math.max(10, Math.min(58, camDesiredSpherical.radius + e.deltaY * 0.016)); }, { passive: false });
     window.addEventListener("resize", onWindowResize3D);
   }
-
   function onWindowResize3D() {
-    const host = document.getElementById("threeCanvasHost");
-    if (!host || !renderer3D || !camera3D) return;
+    const host = document.getElementById("threeCanvasHost"); if (!host || !renderer3D || !camera3D) return;
     const w = host.clientWidth, h = host.clientHeight;
     if (w > 0 && h > 0) { camera3D.aspect = w / h; camera3D.updateProjectionMatrix(); renderer3D.setSize(w, h); }
   }
@@ -2233,13 +2073,9 @@
     const host = document.getElementById("threeCanvasHost"), v = wv.clone().project(camera3D);
     return { x: (v.x * 0.5 + 0.5) * host.clientWidth, y: (-(v.y * 0.5) + 0.5) * host.clientHeight, visible: v.z < 1 };
   }
-
   function animate3DLoop() {
-    requestAnimationFrame(animate3DLoop);
-    if (!renderer3D || !scene3D || !camera3D) return;
-    const nowMs = performance.now(), nowSec = nowMs * 0.001, dancing = isDancingNow();
-
-    const lerpF = 0.12;
+    requestAnimationFrame(animate3DLoop); if (!renderer3D || !scene3D || !camera3D) return;
+    const nowMs = performance.now(), nowSec = nowMs * 0.001, dancing = isDancingNow(), lerpF = 0.12;
     camSpherical.theta += (camDesiredSpherical.theta - camSpherical.theta) * lerpF;
     camSpherical.phi += (camDesiredSpherical.phi - camSpherical.phi) * lerpF;
     camSpherical.radius += (camDesiredSpherical.radius - camSpherical.radius) * lerpF;
@@ -2247,42 +2083,26 @@
     camTarget.y += (camDesiredTarget.y - camTarget.y) * lerpF;
     camTarget.z += (camDesiredTarget.z - camTarget.z) * lerpF;
     update3DCameraTransform();
-
     if (selectionRing3D && selectedIndex >= 0 && staff3DObjects[selectedIndex] && staff3DObjects[selectedIndex].group.visible) {
       const selObj = staff3DObjects[selectedIndex];
-      selectionRing3D.visible = true;
-      selectionRing3D.position.set(selObj.homePos.x, 0.04, selObj.homePos.z);
-      const pulse = 1 + Math.sin(nowSec * 5) * 0.06;
-      selectionRing3D.scale.set(pulse, pulse, 1);
-    } else if (selectionRing3D) {
-      selectionRing3D.visible = false;
-    }
-
+      selectionRing3D.visible = true; selectionRing3D.position.set(selObj.homePos.x, 0.04, selObj.homePos.z);
+      const pulse = 1 + Math.sin(nowSec * 5) * 0.06; selectionRing3D.scale.set(pulse, pulse, 1);
+    } else if (selectionRing3D) selectionRing3D.visible = false;
     fairyBulbs3D.forEach(b => { b.mat.emissiveIntensity = 0.45 + 0.55 * Math.abs(Math.sin(nowSec * 3.2 + b.phase)); });
-
     if (snowPoints3D && snowEnabled) {
       const posAttr = snowPoints3D.geometry.attributes.position;
-      for (let i = 0; i < snowVelocities.length; i++) {
-        let ny = posAttr.getY(i) - snowVelocities[i];
-        if (ny < 0.1) ny = 14;
-        posAttr.setY(i, ny);
-      }
+      for (let i = 0; i < snowVelocities.length; i++) { let ny = posAttr.getY(i) - snowVelocities[i]; if (ny < 0.1) ny = 14; posAttr.setY(i, ny); }
       posAttr.needsUpdate = true;
     }
-
     discoLights3D.forEach((pl, i) => { pl.intensity = dancing ? (1.6 + Math.sin(nowSec * 6 + i * 2) * 1.1) : 0; });
-
     staff3DObjects.forEach(obj => {
-      const p = obj.person, isOnline = p.status === "online";
-      const isCoffeeWalker = coffeeBusy && activeCoffeeName === p.name && isOnline;
+      const p = obj.person, isOnline = p.status === "online", isCoffeeWalker = coffeeBusy && activeCoffeeName === p.name && isOnline;
       const isEmoting = obj.emoteUntil && nowMs < obj.emoteUntil;
-
       if (!obj.group.visible) { obj.tagEl.classList.add("hidden-out"); return; }
-
       if (isCoffeeWalker) {
         const tx = COFFEE_3D_SPOT.x - obj.homePos.x, tz = COFFEE_3D_SPOT.z - obj.homePos.z;
         if (coffeePhase === "to") { coffeeProgress = Math.min(1, coffeeProgress + 0.025); if (coffeeProgress >= 1) coffeePhase = "drink"; }
-        else if (coffeePhase === "drink") { coffeeProgress = 1; }
+        else if (coffeePhase === "drink") coffeeProgress = 1;
         else if (coffeePhase === "back") { coffeeProgress = Math.max(0, coffeeProgress - 0.025); if (coffeeProgress <= 0) { stopCoffeeWalk(); renderFloor(); } }
         const bobAmp = (coffeePhase === "drink") ? 0.04 : 0.12, bobSpeed = (coffeePhase === "drink") ? 6 : 12;
         obj.avatarGroup.position.set(tx * coffeeProgress, 0.49 + Math.abs(Math.sin(nowSec * bobSpeed)) * bobAmp, -0.34 + (tz + 0.34) * coffeeProgress);
@@ -2291,85 +2111,47 @@
         let hopY = isOnline ? (dancing ? Math.abs(Math.sin(nowSec * 9 + obj.idx)) * 0.22 : Math.sin(nowSec * 4 + obj.idx) * 0.025) : 0;
         let rotY = dancing && isOnline ? Math.sin(nowSec * 7 + obj.idx) * 0.45 : 0;
         if (isEmoting && obj.emoteType === "kudos") { hopY = Math.abs(Math.sin(nowSec * 14)) * 0.28; rotY = Math.sin(nowSec * 10) * 0.35; }
-        obj.avatarGroup.position.set(0, 0.49 + hopY, -0.34);
-        obj.avatarGroup.rotation.y = rotY;
-
+        obj.avatarGroup.position.set(0, 0.49 + hopY, -0.34); obj.avatarGroup.rotation.y = rotY;
         if (obj.armLGroup && obj.armRGroup && obj.headGroup) {
           if (isEmoting && (obj.emoteType === "wave" || obj.emoteType === "update")) {
             obj.armRGroup.rotation.x = -2.2; obj.armRGroup.rotation.z = Math.sin(nowSec * 16) * 0.55;
             obj.armLGroup.rotation.x = 0.2; obj.headGroup.rotation.y = Math.sin(nowSec * 6) * 0.18;
           } else if (isOnline) {
-            obj.armRGroup.rotation.z = 0;
-            obj.armLGroup.rotation.x = Math.sin(nowSec * 11 + obj.idx) * 0.28;
+            obj.armRGroup.rotation.z = 0; obj.armLGroup.rotation.x = Math.sin(nowSec * 11 + obj.idx) * 0.28;
             obj.armRGroup.rotation.x = Math.cos(nowSec * 11 + obj.idx) * 0.28;
-            obj.headGroup.rotation.x = Math.sin(nowSec * 3.5 + obj.idx) * 0.06;
-            obj.headGroup.rotation.y = Math.cos(nowSec * 2.4 + obj.idx) * 0.12;
+            obj.headGroup.rotation.x = Math.sin(nowSec * 3.5 + obj.idx) * 0.06; obj.headGroup.rotation.y = Math.cos(nowSec * 2.4 + obj.idx) * 0.12;
           } else {
-            obj.armRGroup.rotation.z = 0;
-            obj.armLGroup.rotation.x = obj.armRGroup.rotation.x = obj.headGroup.rotation.y = 0;
-            obj.headGroup.rotation.x = 0.12;
+            obj.armRGroup.rotation.z = 0; obj.armLGroup.rotation.x = obj.armRGroup.rotation.x = obj.headGroup.rotation.y = 0; obj.headGroup.rotation.x = 0.12;
           }
         }
       }
-
       if (obj.lapScreenMat) obj.lapScreenMat.emissiveIntensity = isOnline ? (0.45 + Math.sin(nowSec * 5 + obj.idx) * 0.15) : 0.05;
-      const sc = isOnline ? 1.06 : 0.92;
-      obj.avatarGroup.scale.set(sc, sc, sc);
-
-      obj.avatarGroup.getWorldPosition(tempWorldVec3);
-      tempWorldVec3.y += 1.56;
+      const sc = isOnline ? 1.06 : 0.92; obj.avatarGroup.scale.set(sc, sc, sc);
+      obj.avatarGroup.getWorldPosition(tempWorldVec3); tempWorldVec3.y += 1.56;
       const sp = project3DToScreen(tempWorldVec3);
-      if (sp.visible) {
-        obj.tagEl.style.left = sp.x.toFixed(1) + "px";
-        obj.tagEl.style.top = sp.y.toFixed(1) + "px";
-      }
+      if (sp.visible) { obj.tagEl.style.left = sp.x.toFixed(1) + "px"; obj.tagEl.style.top = sp.y.toFixed(1) + "px"; }
     });
     renderer3D.render(scene3D, camera3D);
   }
 
   function renderFloor() {
-    if (coffeeBusy && activeCoffeeName) {
-      const wp = PEOPLE.find(p => p.name === activeCoffeeName);
-      if (!wp || wp.status !== "online") stopCoffeeWalk();
-    }
-    updateSummaryCounts();
-    updateLiveTicker();
-    syncViewOnlyUi();
+    if (coffeeBusy && activeCoffeeName) { const wp = PEOPLE.find(p => p.name === activeCoffeeName); if (!wp || wp.status !== "online") stopCoffeeWalk(); }
+    updateSummaryCounts(); updateLiveTicker(); syncViewOnlyUi();
     const prov = document.getElementById("provFilter").value, stFilter = document.getElementById("statusFilter").value, hideOut = document.getElementById("hideOutChk").checked;
     if (regionalWallFramesGroup) regionalWallFramesGroup.visible = (prov === "Regional");
-
     staff3DObjects.forEach(obj => {
       const p = obj.person, isOut = p.status !== "online", provMatch = (p.province || "Regional") === prov;
       const hidden = !provMatch || (stFilter !== "ALL" && p.status !== stFilter) || (hideOut && isOut);
       const walkingCoffee = coffeeBusy && activeCoffeeName === p.name && p.status === "online" && !PROVINCE_CODES.includes(prov);
-      obj.group.visible = !hidden;
-      obj.tagEl.classList.toggle("hidden-out", hidden);
-      obj.tagEl.classList.toggle("selected", obj.idx === selectedIndex);
-      if (p.name === "Jojo (Chief)" && prov === "Regional") {
-        obj.group.position.set(CARPET_3D_CENTER.x, 0, CARPET_3D_CENTER.z);
-        obj.homePos = { x: CARPET_3D_CENTER.x, z: CARPET_3D_CENTER.z };
-      } else {
-        const pos = map2Dto3D(p.x, p.y);
-        obj.group.position.set(pos.x, 0, pos.z);
-        obj.homePos = { x: pos.x, z: pos.z };
-      }
-
-      // Update minimalist status dot
+      obj.group.visible = !hidden; obj.tagEl.classList.toggle("hidden-out", hidden); obj.tagEl.classList.toggle("selected", obj.idx === selectedIndex);
+      if (p.name === "Jojo (Chief)" && prov === "Regional") { obj.group.position.set(CARPET_3D_CENTER.x, 0, CARPET_3D_CENTER.z); obj.homePos = { x: CARPET_3D_CENTER.x, z: CARPET_3D_CENTER.z }; }
+      else { const pos = map2Dto3D(p.x, p.y); obj.group.position.set(pos.x, 0, pos.z); obj.homePos = { x: pos.x, z: pos.z }; }
       obj.statusDotEl.className = "status-dot-3d dot-" + p.status;
-
-      // Update Color-Coded Desk Glow
       const glowHex = STATUS_COLORS_HEX[p.status] || 0x334155;
-      obj.deskGlowMat.color.setHex(glowHex);
-      obj.deskGlowMat.emissive.setHex(glowHex);
+      obj.deskGlowMat.color.setHex(glowHex); obj.deskGlowMat.emissive.setHex(glowHex);
       obj.deskGlowMat.emissiveIntensity = (p.status === "offline" || p.status === "absent") ? 0.08 : 0.85;
-
-      // Only show temporary bubble if walking for coffee
-      if (walkingCoffee) {
-        obj.tempBubbleEl.textContent = getCoffeeChatterLine(p);
-        obj.tempBubbleEl.classList.add("active");
-      } else if (!obj.emoteUntil || performance.now() >= obj.emoteUntil) {
-        obj.tempBubbleEl.classList.remove("active");
-      }
+      if (walkingCoffee) { obj.tempBubbleEl.textContent = getCoffeeChatterLine(p); obj.tempBubbleEl.classList.add("active"); }
+      else if (!obj.emoteUntil || performance.now() >= obj.emoteUntil) obj.tempBubbleEl.classList.remove("active");
     });
     updateSelectedFooter();
   }
@@ -2383,44 +2165,25 @@
   }
 
   function openInspectorCard(p) {
-    const card = document.getElementById("inspectorCard");
-    if (!card || !p) return;
-    const av = document.getElementById("inspAvatar");
-    av.src = getAvatarForSender(p.name);
+    const card = document.getElementById("inspectorCard"); if (!card || !p) return;
+    const av = document.getElementById("inspAvatar"); av.src = getAvatarForSender(p.name);
     av.onerror = function() { this.onerror = null; this.src = DEFAULT_AVATAR; };
     document.getElementById("inspName").textContent = p.name;
     document.getElementById("inspProv").textContent = p.province || "Regional";
-
     const pill = document.getElementById("inspStatusPill");
-    pill.textContent = statusLabel(p.status);
-    pill.style.background = STATUS_BG_CSS[p.status] || "#cbd5e1";
-
-    document.getElementById("inspTask").textContent = (p.status === "offline")
-      ? "Currently offline (Uli na)."
-      : (p.note || statusLabel(p.status));
-
+    pill.textContent = statusLabel(p.status); pill.style.background = STATUS_BG_CSS[p.status] || "#cbd5e1";
+    document.getElementById("inspTask").textContent = (p.status === "offline") ? "Currently offline (Uli na)." : (p.note || statusLabel(p.status));
     const locWrap = document.getElementById("inspLocWrap");
-    if (p.location && p.status !== "offline") {
-      document.getElementById("inspLoc").textContent = p.location;
-      locWrap.style.display = "block";
-    } else locWrap.style.display = "none";
-
+    if (p.location && p.status !== "offline") { document.getElementById("inspLoc").textContent = p.location; locWrap.style.display = "block"; } else locWrap.style.display = "none";
     const projWrap = document.getElementById("inspProjWrap");
-    if (p.projectId && p.status === "activity") {
-      document.getElementById("inspProj").textContent = p.projectId;
-      projWrap.style.display = "block";
-    } else projWrap.style.display = "none";
-
+    if (p.projectId && p.status === "activity") { document.getElementById("inspProj").textContent = p.projectId; projWrap.style.display = "block"; } else projWrap.style.display = "none";
     document.getElementById("inspIn").textContent = formatTimeOnly(p.checkInAt) || "--";
     document.getElementById("inspOut").textContent = formatTimeOnly(p.checkOutAt) || "--";
     document.getElementById("inspTiming").textContent = getTimingBadgeText(p);
-
+    document.getElementById("inspAdminBar").classList.toggle("visible", adminModeUnlocked);
     card.classList.add("open");
   }
-
-  function closeInspectorCard() {
-    document.getElementById("inspectorCard").classList.remove("open");
-  }
+  function closeInspectorCard() { document.getElementById("inspectorCard").classList.remove("open"); }
 
   function updateSelectedFooter() {
     updateActionPinStatus();
@@ -2433,29 +2196,20 @@
       return;
     }
     const p = PEOPLE[selectedIndex], prov = document.getElementById("provFilter").value;
-    if (faceThumb) {
-      faceThumb.src = getAvatarForSender(p.name);
-      faceThumb.onerror = function() { this.onerror = null; this.src = DEFAULT_AVATAR; };
-      faceThumb.classList.add("visible");
-    }
+    if (faceThumb) { faceThumb.src = getAvatarForSender(p.name); faceThumb.onerror = function() { this.onerror = null; this.src = DEFAULT_AVATAR; }; faceThumb.classList.add("visible"); }
     document.getElementById("selectedInfo").innerHTML =
       "Selected: <strong>" + esc(p.name) + "</strong> (" + esc(prov) + ") — " + esc(statusLabel(p.status)) +
-      (isViewingProvinceOffice() ? " • [View Only]" : "");
+      (isViewingProvinceOffice() && !adminModeUnlocked ? " • [View Only]" : "");
     document.getElementById("timingBadge").textContent = getTimingBadgeText(p);
-    document.getElementById("checkTimesInfo").textContent =
-      "In: " + (formatTimeOnly(p.checkInAt) || "--") + " | Out: " + (formatTimeOnly(p.checkOutAt) || "--");
-
-    if (document.getElementById("inspectorCard").classList.contains("open")) {
-      openInspectorCard(p);
-    }
+    document.getElementById("checkTimesInfo").textContent = "In: " + (formatTimeOnly(p.checkInAt) || "--") + " | Out: " + (formatTimeOnly(p.checkOutAt) || "--");
+    if (document.getElementById("inspectorCard").classList.contains("open")) openInspectorCard(p);
   }
 
   async function postStatusPayload(p, action, logEntry) {
     if (!APPS_SCRIPT_URL) return;
     try {
       await fetch(APPS_SCRIPT_URL, {
-        method: "POST", mode: "no-cors",
-        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain;charset=utf-8" },
         body: JSON.stringify({
           type: "status", name: p.name, status: p.status,
           note: p.status === "offline" ? "" : p.note,
@@ -2472,7 +2226,7 @@
   }
 
   function startDanceBreak(mins) {
-    if (isAfterHours) return;
+    if (isAfterHours && !adminModeUnlocked) return;
     danceEndTime = Date.now() + (mins || DANCE_BREAK_MINUTES) * 60000;
     document.getElementById("danceBanner").classList.add("active");
     clearInterval(danceCountdownInterval);
@@ -2495,9 +2249,7 @@
      ========================================================================= */
   function openTodayLogModal() {
     const sel = document.getElementById("logMemberFilter");
-    if (sel && sel.options.length <= 1) {
-      PEOPLE.forEach(p => { const opt = document.createElement("option"); opt.value = p.name; opt.textContent = p.name; sel.appendChild(opt); });
-    }
+    if (sel && sel.options.length <= 1) { PEOPLE.forEach(p => { const opt = document.createElement("option"); opt.value = p.name; opt.textContent = p.name; sel.appendChild(opt); }); }
     if (sel && selectedIndex >= 0 && PEOPLE[selectedIndex]) sel.value = PEOPLE[selectedIndex].name;
     const todayIso = new Date().toLocaleDateString("en-CA");
     const df = document.getElementById("logDateFrom"), dt = document.getElementById("logDateTo");
@@ -2578,6 +2330,7 @@
         }
         renderTodayLogTable();
         renderFloor();
+        if (adminModeUnlocked && document.getElementById("adminPanelBackdrop").classList.contains("open")) renderAdminPanelTable();
         document.getElementById("syncPill").textContent = "Live Synced";
         if (showAlert) showToast("🔄 Sheet Synced!");
       }
