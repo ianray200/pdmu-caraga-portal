@@ -2231,10 +2231,50 @@ DILG ${getProvinceName(selectedProvince)}`;
                                         <div className="text-[10px] font-bold uppercase text-[#98a2b3]">
                                           Procurement &amp; Schedule
                                         </div>
-                                        <div>Contractor: <strong>{p.contractor || '—'}</strong></div>
-                                        <div>ITB: {p.itbDate || '—'} • Bids: {p.bidsDate || '—'}</div>
-                                        <div>NOA: {p.noaDate || '—'} • NTP: {p.ntpDate || '—'}</div>
-                                        <div>Started: {p.startedDate || '—'} • Target: {p.targetDate || '—'}</div>
+                                        <div>
+                                          Contractor:{' '}
+                                          <strong className="font-semibold text-[#111827]">
+                                            {p.contractor || '—'}
+                                          </strong>
+                                        </div>
+                                        <div className="grid grid-cols-2 gap-x-3 gap-y-1">
+                                          <div>
+                                            ITB:{' '}
+                                            <strong className="font-semibold text-[#111827]">
+                                              {p.itbDate || '—'}
+                                            </strong>
+                                          </div>
+                                          <div>
+                                            Bids:{' '}
+                                            <strong className="font-semibold text-[#111827]">
+                                              {p.bidsDate || '—'}
+                                            </strong>
+                                          </div>
+                                          <div>
+                                            NOA:{' '}
+                                            <strong className="font-semibold text-[#111827]">
+                                              {p.noaDate || '—'}
+                                            </strong>
+                                          </div>
+                                          <div>
+                                            NTP:{' '}
+                                            <strong className="font-semibold text-[#111827]">
+                                              {p.ntpDate || '—'}
+                                            </strong>
+                                          </div>
+                                          <div>
+                                            Started:{' '}
+                                            <strong className="font-semibold text-[#111827]">
+                                              {p.startedDate || '—'}
+                                            </strong>
+                                          </div>
+                                          <div>
+                                            Target:{' '}
+                                            <strong className="font-semibold text-[#111827]">
+                                              {p.targetDate || '—'}
+                                            </strong>
+                                          </div>
+                                        </div>
                                       </div>
                                       <div className="rounded-lg border border-[#eaecf0] bg-white p-3 space-y-1">
                                         <div className="text-[10px] font-bold uppercase text-[#98a2b3]">
