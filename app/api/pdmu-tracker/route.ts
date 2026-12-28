@@ -65,9 +65,14 @@ export async function GET(req: NextRequest) {
 
   try {
     const requestedSheet = req.nextUrl.searchParams.get('sheet')?.trim() || '';
+    const requestedMode = req.nextUrl.searchParams.get('mode')?.trim() || 'workspace';
+
     const url = new URL(scriptUrl);
     if (DEFAULT_TOKEN) {
       url.searchParams.set('token', DEFAULT_TOKEN);
+    }
+    if (requestedMode) {
+      url.searchParams.set('mode', requestedMode);
     }
     if (requestedSheet) {
       url.searchParams.set('sheet', requestedSheet);
@@ -122,6 +127,14 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const action = String(body?.action || '').trim().toLowerCase();
     const allowedActions = [
+      // Unified Provincial Workspace actions
+      'add_project',
+      'update_project',
+      'delete_project',
+      'log_site_visit',
+      'update_aor',
+      'add_program',
+      // Legacy backward-compatible actions
       'add',
       'update',
       'delete',
@@ -130,6 +143,7 @@ export async function POST(req: NextRequest) {
       'renamecolumn',
       'deletecolumn',
     ];
+
     if (!allowedActions.includes(action)) {
       return NextResponse.json(
         { ok: false, error: `Unsupported tracker action: ${action || '(empty)'}` },
