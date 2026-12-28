@@ -427,7 +427,6 @@ export default function PdmuTrackerDashboard({
           throw new Error(data.error || `Failed to load tracker (${res.status})`);
         }
 
-        // Ignore stale response if user switched province mid-flight
         if (activeProvinceRef.current !== provCode) return;
 
         const signature = JSON.stringify({
@@ -1284,7 +1283,7 @@ DILG ${getProvinceName(selectedProvince)}`;
   );
 
   return (
-    <div className="min-h-[82vh] rounded-2xl border border-[#eaecf0] bg-[#f5f7fb] text-[#111827] shadow-sm overflow-hidden flex flex-col">
+    <div className="min-h-[82vh] rounded-2xl border border-[#eaecf0] bg-[#f5f7fb] font-sans text-[#111827] shadow-sm overflow-hidden flex flex-col">
       {/* Clean Minimalist Top Bar */}
       <div className="bg-white border-b border-[#eaecf0] px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
@@ -1294,12 +1293,12 @@ DILG ${getProvinceName(selectedProvince)}`;
           <div>
             <div className="flex items-center gap-2">
               <span className="text-sm font-bold text-[#111827]">PDMU Monitor</span>
-              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
+              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 tabular-nums">
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
                 Live • 2s Sync
               </span>
             </div>
-            <div className="text-[11px] text-[#667085]">
+            <div className="text-[11px] text-[#667085] tabular-nums">
               {getProvinceName(selectedProvince)} • LGSF Tracker
               {lastSyncedAt ? ` • Synced ${lastSyncedAt}` : ''}
             </div>
@@ -1364,7 +1363,7 @@ DILG ${getProvinceName(selectedProvince)}`;
                   <span>{item.label}</span>
                   {item.count !== undefined && (
                     <span
-                      className={`ml-2 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                      className={`ml-2 rounded-full px-2 py-0.5 text-[10px] font-bold tabular-nums ${
                         item.id === 'lacking' && item.count > 0
                           ? 'bg-rose-50 text-rose-700'
                           : active
@@ -1398,7 +1397,7 @@ DILG ${getProvinceName(selectedProvince)}`;
 
           {legacyWarning && (
             <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-900">
-              <strong>Heads-up:</strong> This province&apos;s Google Sheet is still running the old Apps Script. Deploy the new unified <code className="font-mono font-bold">Code.gs</code> as a <strong>New version</strong> on its Google Sheet.
+              <strong>Heads-up:</strong> This province&apos;s Google Sheet is still running the old Apps Script. Deploy the new unified <strong className="font-semibold">Code.gs</strong> as a <strong>New version</strong> on its Google Sheet.
             </div>
           )}
 
@@ -1426,7 +1425,7 @@ DILG ${getProvinceName(selectedProvince)}`;
               <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
                 <div className="rounded-xl border border-[#eaecf0] bg-white p-5">
                   <div className="text-xs font-medium text-[#667085]">Total Projects</div>
-                  <div className="mt-1 text-2xl font-bold text-[#111827]">
+                  <div className="mt-1 text-2xl font-bold text-[#111827] tabular-nums">
                     {isLoading ? '—' : kpis.total.toLocaleString()}
                   </div>
                   <div className="mt-2 flex h-1.5 overflow-hidden rounded-full bg-[#f2f4f7]">
@@ -1439,7 +1438,7 @@ DILG ${getProvinceName(selectedProvince)}`;
                       </>
                     )}
                   </div>
-                  <div className="mt-2 flex flex-wrap gap-x-3 text-[11px] text-[#667085]">
+                  <div className="mt-2 flex flex-wrap gap-x-3 text-[11px] text-[#667085] tabular-nums">
                     <span className="text-emerald-700 font-semibold">{kpis.completed} Done</span>
                     <span className="text-[#566cf5] font-semibold">{kpis.ongoing} On-going</span>
                     <span>{kpis.nys} NYS</span>
@@ -1448,16 +1447,16 @@ DILG ${getProvinceName(selectedProvince)}`;
 
                 <div className="rounded-xl border border-[#eaecf0] bg-white p-5">
                   <div className="text-xs font-medium text-[#667085]">Total Allocation</div>
-                  <div className="mt-1 text-2xl font-bold text-[#111827]">
+                  <div className="mt-1 text-2xl font-bold text-[#111827] tabular-nums">
                     {isLoading ? '—' : formatPhpCompact(kpis.alloc)}
                   </div>
-                  <div className="mt-2 text-xs text-[#667085]">
+                  <div className="mt-2 text-xs text-[#667085] tabular-nums">
                     Disbursed:{' '}
-                    <strong className="text-emerald-700">
+                    <strong className="text-emerald-700 font-semibold">
                       {formatPhpCompact(kpis.disb)} ({kpis.disbPct}%)
                     </strong>
                   </div>
-                  <div className="mt-1 text-[11px] text-[#98a2b3]">
+                  <div className="mt-1 text-[11px] text-[#98a2b3] tabular-nums">
                     Balance: {formatPhpCompact(kpis.bal)}
                   </div>
                 </div>
@@ -1468,7 +1467,7 @@ DILG ${getProvinceName(selectedProvince)}`;
                   className="rounded-xl border border-[#eaecf0] bg-white p-5 text-left hover:border-[#566cf5] transition cursor-pointer"
                 >
                   <div className="text-xs font-medium text-[#667085]">Engineer Site Visits</div>
-                  <div className="mt-1 text-2xl font-bold text-[#111827]">
+                  <div className="mt-1 text-2xl font-bold text-[#111827] tabular-nums">
                     {isLoading ? '—' : `${kpis.visited} / ${kpis.total}`}
                   </div>
                   <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[#f2f4f7]">
@@ -1477,7 +1476,7 @@ DILG ${getProvinceName(selectedProvince)}`;
                       className="h-full bg-[#566cf5] rounded-full"
                     />
                   </div>
-                  <div className="mt-1.5 text-[11px] font-semibold text-[#566cf5]">
+                  <div className="mt-1.5 text-[11px] font-semibold text-[#566cf5] tabular-nums">
                     {kpis.visitPct}% inspected • View Site Visits &rarr;
                   </div>
                 </button>
@@ -1488,12 +1487,12 @@ DILG ${getProvinceName(selectedProvince)}`;
                   className="rounded-xl border border-[#eaecf0] bg-white p-5 text-left hover:border-rose-300 transition cursor-pointer"
                 >
                   <div className="text-xs font-medium text-[#667085]">Projects w/ Lacking Docs</div>
-                  <div className="mt-1 text-2xl font-bold text-rose-600">
+                  <div className="mt-1 text-2xl font-bold text-rose-600 tabular-nums">
                     {isLoading ? '—' : kpis.lacking}
                   </div>
-                  <div className="mt-2 text-xs text-[#667085]">
+                  <div className="mt-2 text-xs text-[#667085] tabular-nums">
                     Avg Physical Progress:{' '}
-                    <strong className="text-[#111827]">{kpis.avgPhysical}%</strong>
+                    <strong className="text-[#111827] font-semibold">{kpis.avgPhysical}%</strong>
                   </div>
                   <div className="mt-1 text-[11px] font-semibold text-rose-600">
                     Open Action Queue &rarr;
@@ -1539,13 +1538,15 @@ DILG ${getProvinceName(selectedProvince)}`;
                             <div className="flex items-center justify-between text-xs mb-1">
                               <span className="font-bold text-[#111827] group-hover:text-[#566cf5]">
                                 {g.program}{' '}
-                                <span className="font-normal text-[#98a2b3]">
+                                <span className="font-normal text-[#98a2b3] tabular-nums">
                                   ({g.subtotal.total})
                                 </span>
                               </span>
-                              <span className="font-mono text-[11px] text-[#475467]">
+                              <span className="text-xs font-medium text-[#475467] tabular-nums">
                                 {formatPhpCompact(g.subtotal.disb)} /{' '}
-                                <strong>{formatPhpCompact(g.subtotal.alloc)}</strong>
+                                <strong className="font-semibold text-[#111827]">
+                                  {formatPhpCompact(g.subtotal.alloc)}
+                                </strong>
                               </span>
                             </div>
                             <div className="space-y-1">
@@ -1593,12 +1594,12 @@ DILG ${getProvinceName(selectedProvince)}`;
                           <div className="text-xs font-bold text-[#111827] truncate">
                             {eng.engineer}
                           </div>
-                          <div className="text-[11px] text-[#667085] truncate">
+                          <div className="text-[11px] text-[#667085] truncate tabular-nums">
                             {eng.lgus.length} LGU(s): {eng.lgus.slice(0, 3).join(', ')}
                             {eng.lgus.length > 3 ? ` +${eng.lgus.length - 3}` : ''}
                           </div>
                         </div>
-                        <div className="flex items-center gap-2 shrink-0 text-[11px]">
+                        <div className="flex items-center gap-2 shrink-0 text-[11px] tabular-nums">
                           <span className="rounded-full bg-[#f2f4f7] px-2 py-0.5 font-bold text-[#344054]">
                             {eng.total} proj
                           </span>
@@ -1633,7 +1634,7 @@ DILG ${getProvinceName(selectedProvince)}`;
                     LGSF Summary Matrix (Dynamic)
                   </h1>
                   <p className="text-xs text-[#667085]">
-                    Auto-calculated live from <code className="font-mono">ALL PROJECTS</code>. Click any Program-Year row to view its projects.
+                    Auto-calculated live from <strong className="font-semibold text-[#344054]">ALL PROJECTS</strong>. Click any Program-Year row to view its projects.
                   </p>
                 </div>
                 <button
@@ -1645,7 +1646,7 @@ DILG ${getProvinceName(selectedProvince)}`;
                 </button>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2 tabular-nums">
                 <button
                   type="button"
                   onClick={() => setSummaryProgFilter('ALL')}
@@ -1675,7 +1676,7 @@ DILG ${getProvinceName(selectedProvince)}`;
 
               <div className="rounded-xl border border-[#eaecf0] bg-white overflow-hidden">
                 <div className="overflow-x-auto">
-                  <table className="min-w-full text-left text-xs">
+                  <table className="min-w-full text-left text-xs tabular-nums">
                     <thead className="border-b border-[#eaecf0] bg-[#f9fafb] text-[10px] font-bold uppercase tracking-wider text-[#667085]">
                       <tr>
                         <th className="px-4 py-3">Program / Year</th>
@@ -1726,10 +1727,10 @@ DILG ${getProvinceName(selectedProvince)}`;
                                 <td className="px-3 py-2.5 text-center text-[#566cf5]">{g.subtotal.ongoing}</td>
                                 <td className="px-3 py-2.5 text-center text-emerald-700">{g.subtotal.completed}</td>
                                 <td className="px-3 py-2.5 text-center">{g.subtotal.avgPct}%</td>
-                                <td className="px-3 py-2.5 text-right font-mono">{formatPhp(g.subtotal.alloc)}</td>
-                                <td className="px-3 py-2.5 text-right font-mono text-emerald-700">{formatPhp(g.subtotal.disb)}</td>
-                                <td className="px-3 py-2.5 text-right font-mono text-[#667085]">{formatPhp(g.subtotal.btr)}</td>
-                                <td className="px-3 py-2.5 text-right font-mono">{formatPhp(g.subtotal.bal)}</td>
+                                <td className="px-3 py-2.5 text-right">{formatPhp(g.subtotal.alloc)}</td>
+                                <td className="px-3 py-2.5 text-right text-emerald-700">{formatPhp(g.subtotal.disb)}</td>
+                                <td className="px-3 py-2.5 text-right text-[#667085]">{formatPhp(g.subtotal.btr)}</td>
+                                <td className="px-3 py-2.5 text-right">{formatPhp(g.subtotal.bal)}</td>
                                 <td className="px-3 py-2.5 text-center">{g.subtotal.visited}</td>
                               </tr>
                               {!collapsed &&
@@ -1750,10 +1751,10 @@ DILG ${getProvinceName(selectedProvince)}`;
                                     <td className="px-3 py-2.5 text-center text-[#566cf5]">{y.ongoing}</td>
                                     <td className="px-3 py-2.5 text-center text-emerald-700">{y.completed}</td>
                                     <td className="px-3 py-2.5 text-center">{y.avgPct}%</td>
-                                    <td className="px-3 py-2.5 text-right font-mono">{formatPhp(y.alloc)}</td>
-                                    <td className="px-3 py-2.5 text-right font-mono text-emerald-700">{formatPhp(y.disb)}</td>
-                                    <td className="px-3 py-2.5 text-right font-mono text-[#667085]">{formatPhp(y.btr)}</td>
-                                    <td className="px-3 py-2.5 text-right font-mono">{formatPhp(y.bal)}</td>
+                                    <td className="px-3 py-2.5 text-right font-medium text-[#111827]">{formatPhp(y.alloc)}</td>
+                                    <td className="px-3 py-2.5 text-right font-medium text-emerald-700">{formatPhp(y.disb)}</td>
+                                    <td className="px-3 py-2.5 text-right text-[#667085]">{formatPhp(y.btr)}</td>
+                                    <td className="px-3 py-2.5 text-right font-medium text-[#111827]">{formatPhp(y.bal)}</td>
                                     <td className="px-3 py-2.5 text-center">{y.visited}</td>
                                   </tr>
                                 ))}
@@ -1771,10 +1772,10 @@ DILG ${getProvinceName(selectedProvince)}`;
                           <td className="px-3 py-3 text-center text-indigo-300">{kpis.ongoing}</td>
                           <td className="px-3 py-3 text-center text-emerald-300">{kpis.completed}</td>
                           <td className="px-3 py-3 text-center">{kpis.avgPhysical}%</td>
-                          <td className="px-3 py-3 text-right font-mono">{formatPhp(kpis.alloc)}</td>
-                          <td className="px-3 py-3 text-right font-mono text-emerald-300">{formatPhp(kpis.disb)}</td>
-                          <td className="px-3 py-3 text-right font-mono text-slate-300">{formatPhp(kpis.btr)}</td>
-                          <td className="px-3 py-3 text-right font-mono">{formatPhp(kpis.bal)}</td>
+                          <td className="px-3 py-3 text-right">{formatPhp(kpis.alloc)}</td>
+                          <td className="px-3 py-3 text-right text-emerald-300">{formatPhp(kpis.disb)}</td>
+                          <td className="px-3 py-3 text-right text-slate-300">{formatPhp(kpis.btr)}</td>
+                          <td className="px-3 py-3 text-right">{formatPhp(kpis.bal)}</td>
                           <td className="px-3 py-3 text-center">{kpis.visited}</td>
                         </tr>
                       )}
@@ -1791,7 +1792,7 @@ DILG ${getProvinceName(selectedProvince)}`;
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <h1 className="text-xl font-bold text-[#111827]">All Projects</h1>
-                  <p className="text-xs text-[#667085]">
+                  <p className="text-xs text-[#667085] tabular-nums">
                     {filteredProjects.length} matching of {projects.length} total projects in {getProvinceName(selectedProvince)}.
                   </p>
                 </div>
@@ -1842,7 +1843,7 @@ DILG ${getProvinceName(selectedProvince)}`;
                   <select
                     value={yearFilter}
                     onChange={(e) => setYearFilter(e.target.value)}
-                    className="rounded-lg border border-[#d0d5dd] bg-white px-2.5 py-2 text-xs font-medium text-[#344054]"
+                    className="rounded-lg border border-[#d0d5dd] bg-white px-2.5 py-2 text-xs font-medium text-[#344054] tabular-nums"
                   >
                     <option value="ALL">All Years</option>
                     {allYears.map((y) => (
@@ -1949,7 +1950,7 @@ DILG ${getProvinceName(selectedProvince)}`;
 
               <div className="rounded-xl border border-[#eaecf0] bg-white overflow-hidden">
                 <div className="overflow-x-auto">
-                  <table className="min-w-full text-left text-xs">
+                  <table className="min-w-full text-left text-xs tabular-nums">
                     <thead className="border-b border-[#eaecf0] bg-white text-[10px] font-bold uppercase tracking-wider text-[#98a2b3]">
                       <tr>
                         {viewMode === 'smart' && <th className="w-8 px-2 py-3" />}
@@ -2049,10 +2050,10 @@ DILG ${getProvinceName(selectedProvince)}`;
                                   </td>
                                 )}
                                 <td className="px-3 py-3 whitespace-nowrap">
-                                  <div className="font-mono text-[11px] font-semibold text-[#111827]">
+                                  <div className="text-xs font-semibold text-[#111827] tabular-nums">
                                     {p.code || `Row #${p.rowNumber}`}
                                   </div>
-                                  <div className="mt-0.5 text-[10px] font-semibold text-[#566cf5]">
+                                  <div className="mt-0.5 text-[10px] font-semibold text-[#566cf5] tabular-nums">
                                     {p.program} • {p.year}
                                   </div>
                                 </td>
@@ -2068,7 +2069,7 @@ DILG ${getProvinceName(selectedProvince)}`;
                                     {p.lgu}
                                     {p.barangay ? ` • ${p.barangay}` : ''}
                                     {p.lackingDocs && (
-                                      <span className="ml-1.5 inline-block rounded bg-rose-50 px-1.5 py-0.2 text-[10px] font-bold text-rose-600">
+                                      <span className="ml-1.5 inline-block rounded bg-rose-50 px-1.5 py-0.5 text-[10px] font-bold text-rose-600">
                                         Lacking Docs
                                       </span>
                                     )}
@@ -2092,16 +2093,16 @@ DILG ${getProvinceName(selectedProvince)}`;
                                             className="h-full bg-[#566cf5]"
                                           />
                                         </div>
-                                        <span className="text-[10px] font-semibold text-[#475467]">
+                                        <span className="text-[11px] font-semibold text-[#475467] tabular-nums">
                                           {p.physicalPct}%
                                         </span>
                                       </div>
                                     </td>
-                                    <td className="px-3 py-3 whitespace-nowrap font-mono">
+                                    <td className="px-3 py-3 whitespace-nowrap tabular-nums">
                                       <div className="font-semibold text-[#111827]">
                                         {formatPhpCompact(p.allocation)}
                                       </div>
-                                      <div className="text-[10px] text-emerald-700">
+                                      <div className="text-[11px] text-emerald-700 font-medium">
                                         Disb: {formatPhpCompact(p.disbursement)}
                                       </div>
                                     </td>
@@ -2116,7 +2117,7 @@ DILG ${getProvinceName(selectedProvince)}`;
                                           />
                                         ))}
                                       </div>
-                                      <div className="mt-0.5 text-[10px] text-[#667085]">
+                                      <div className="mt-0.5 text-[11px] text-[#667085] tabular-nums">
                                         {procCount}/6 dates
                                       </div>
                                     </td>
@@ -2133,7 +2134,7 @@ DILG ${getProvinceName(selectedProvince)}`;
                                         {p.siteVisited ? '✓ Visited' : '○ Check In'}
                                       </button>
                                       {p.lastVisitDate && (
-                                        <div className="mt-0.5 text-[10px] text-[#98a2b3]">
+                                        <div className="mt-0.5 text-[10px] text-[#98a2b3] tabular-nums">
                                           {p.lastVisitDate}
                                         </div>
                                       )}
@@ -2158,11 +2159,11 @@ DILG ${getProvinceName(selectedProvince)}`;
 
                                 {viewMode === 'financials' && (
                                   <>
-                                    <td className="px-3 py-3 text-right font-mono">{formatPhp(p.allocation)}</td>
-                                    <td className="px-3 py-3 text-right font-mono">{formatPhp(p.contractAmount)}</td>
-                                    <td className="px-3 py-3 text-right font-mono text-emerald-700">{formatPhp(p.disbursement)}</td>
-                                    <td className="px-3 py-3 text-right font-mono text-[#667085]">{formatPhp(p.returnedBtr)}</td>
-                                    <td className="px-3 py-3 text-right font-mono font-semibold">{formatPhp(p.balance)}</td>
+                                    <td className="px-3 py-3 text-right font-medium text-[#111827]">{formatPhp(p.allocation)}</td>
+                                    <td className="px-3 py-3 text-right text-[#344054]">{formatPhp(p.contractAmount)}</td>
+                                    <td className="px-3 py-3 text-right font-medium text-emerald-700">{formatPhp(p.disbursement)}</td>
+                                    <td className="px-3 py-3 text-right text-[#667085]">{formatPhp(p.returnedBtr)}</td>
+                                    <td className="px-3 py-3 text-right font-semibold text-[#111827]">{formatPhp(p.balance)}</td>
                                     <td className="px-3 py-3 whitespace-nowrap">
                                       <span className={`inline-block rounded-full border px-2 py-0.5 text-[10px] font-bold ${getStatusPillClass(p.status)}`}>
                                         {p.status}
@@ -2174,8 +2175,8 @@ DILG ${getProvinceName(selectedProvince)}`;
                                 {viewMode === 'full' && (
                                   <>
                                     <td className="px-3 py-3 whitespace-nowrap">{p.projectType || '—'}</td>
-                                    <td className="px-3 py-3 text-right font-mono">{formatPhp(p.allocation)}</td>
-                                    <td className="px-3 py-3 text-right font-mono">{formatPhp(p.contractAmount)}</td>
+                                    <td className="px-3 py-3 text-right font-medium text-[#111827]">{formatPhp(p.allocation)}</td>
+                                    <td className="px-3 py-3 text-right text-[#344054]">{formatPhp(p.contractAmount)}</td>
                                     <td className="px-3 py-3 whitespace-nowrap">{p.contractor || '—'}</td>
                                     <td className="px-3 py-3 whitespace-nowrap text-[11px]">
                                       NOA: {p.noaDate || '—'}<br />NTP: {p.ntpDate || '—'}
@@ -2185,8 +2186,8 @@ DILG ${getProvinceName(selectedProvince)}`;
                                         {p.status} ({p.physicalPct}%)
                                       </span>
                                     </td>
-                                    <td className="px-3 py-3 text-right font-mono text-emerald-700">{formatPhp(p.disbursement)}</td>
-                                    <td className="px-3 py-3 text-right font-mono">{formatPhp(p.balance)}</td>
+                                    <td className="px-3 py-3 text-right font-medium text-emerald-700">{formatPhp(p.disbursement)}</td>
+                                    <td className="px-3 py-3 text-right font-semibold text-[#111827]">{formatPhp(p.balance)}</td>
                                     <td className="px-3 py-3 whitespace-nowrap">
                                       {p.siteVisited ? `Yes (${p.lastVisitDate || 'Logged'})` : 'No'}
                                     </td>
@@ -2225,7 +2226,7 @@ DILG ${getProvinceName(selectedProvince)}`;
                               {viewMode === 'smart' && isExpanded && (
                                 <tr className="bg-[#f9fafb]">
                                   <td colSpan={8} className="px-6 py-4">
-                                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+                                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs tabular-nums">
                                       <div className="rounded-lg border border-[#eaecf0] bg-white p-3 space-y-1">
                                         <div className="text-[10px] font-bold uppercase text-[#98a2b3]">
                                           Procurement &amp; Schedule
@@ -2239,10 +2240,10 @@ DILG ${getProvinceName(selectedProvince)}`;
                                         <div className="text-[10px] font-bold uppercase text-[#98a2b3]">
                                           Financial Breakdown
                                         </div>
-                                        <div>Allocation: <strong className="font-mono">{formatPhp(p.allocation)}</strong></div>
-                                        <div>Contract: <strong className="font-mono">{formatPhp(p.contractAmount)}</strong></div>
-                                        <div>Disbursed: <strong className="font-mono text-emerald-700">{formatPhp(p.disbursement)}</strong></div>
-                                        <div>Returned BTr: {formatPhp(p.returnedBtr)} • Balance: <strong>{formatPhp(p.balance)}</strong></div>
+                                        <div>Allocation: <strong className="font-semibold text-[#111827]">{formatPhp(p.allocation)}</strong></div>
+                                        <div>Contract: <strong className="font-semibold text-[#111827]">{formatPhp(p.contractAmount)}</strong></div>
+                                        <div>Disbursed: <strong className="font-semibold text-emerald-700">{formatPhp(p.disbursement)}</strong></div>
+                                        <div>Returned BTr: {formatPhp(p.returnedBtr)} • Balance: <strong className="font-semibold text-[#111827]">{formatPhp(p.balance)}</strong></div>
                                       </div>
                                       <div className="rounded-lg border border-[#eaecf0] bg-white p-3 space-y-1">
                                         <div className="text-[10px] font-bold uppercase text-[#98a2b3]">
@@ -2266,7 +2267,7 @@ DILG ${getProvinceName(selectedProvince)}`;
                 </div>
 
                 {filteredProjects.length > 0 && (
-                  <div className="border-t border-[#eaecf0] bg-white px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs text-[#667085]">
+                  <div className="border-t border-[#eaecf0] bg-white px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs text-[#667085] tabular-nums">
                     <div className="flex items-center gap-2">
                       <span>Rows:</span>
                       <select
@@ -2321,7 +2322,7 @@ DILG ${getProvinceName(selectedProvince)}`;
                           }
                         }}
                         placeholder="Page"
-                        className="ml-2 w-14 rounded-md border border-[#d0d5dd] px-2 py-1 text-xs text-center"
+                        className="ml-2 w-14 rounded-md border border-[#d0d5dd] px-2 py-1 text-xs text-center tabular-nums"
                       />
                     </div>
                   </div>
@@ -2337,7 +2338,7 @@ DILG ${getProvinceName(selectedProvince)}`;
                 <div>
                   <h1 className="text-xl font-bold text-[#111827]">AOR Assignments</h1>
                   <p className="text-xs text-[#667085]">
-                    Assigned PDMU Engineers/Focals per Municipality/City — synced with <code className="font-mono">AOR ASSIGNMENTS</code> tab.
+                    Assigned PDMU Engineers/Focals per Municipality/City — synced with <strong className="font-semibold text-[#344054]">AOR ASSIGNMENTS</strong> tab.
                   </p>
                 </div>
                 <button
@@ -2369,7 +2370,7 @@ DILG ${getProvinceName(selectedProvince)}`;
                   return (
                     <div
                       key={eng.engineer}
-                      className="rounded-xl border border-[#eaecf0] bg-white p-5 flex flex-col justify-between space-y-4"
+                      className="rounded-xl border border-[#eaecf0] bg-white p-5 flex flex-col justify-between space-y-4 tabular-nums"
                     >
                       <div>
                         <div className="flex items-start justify-between gap-2">
@@ -2428,7 +2429,7 @@ DILG ${getProvinceName(selectedProvince)}`;
             <div className="space-y-5">
               <div>
                 <h1 className="text-xl font-bold text-[#111827]">Engineer Site Visits</h1>
-                <p className="text-xs text-[#667085]">
+                <p className="text-xs text-[#667085] tabular-nums">
                   Track which projects have been physically inspected by PDMU Engineers ({kpis.visited} visited of {kpis.total} projects).
                 </p>
               </div>
@@ -2443,7 +2444,7 @@ DILG ${getProvinceName(selectedProvince)}`;
                   </span>
                 </div>
                 <div className="overflow-x-auto">
-                  <table className="min-w-full text-left text-xs">
+                  <table className="min-w-full text-left text-xs tabular-nums">
                     <thead className="border-b border-[#eaecf0] bg-[#f9fafb] text-[10px] font-bold uppercase text-[#667085]">
                       <tr>
                         <th className="px-4 py-2.5">Visit Status</th>
@@ -2471,7 +2472,7 @@ DILG ${getProvinceName(selectedProvince)}`;
                           </td>
                           <td className="px-3 py-2.5 font-semibold text-[#111827] max-w-[260px]">
                             <div className="truncate">{p.title}</div>
-                            <div className="text-[10px] font-mono text-[#667085]">
+                            <div className="text-[10px] font-medium text-[#667085]">
                               {p.code} • {p.program} {p.year}
                             </div>
                           </td>
@@ -2501,11 +2502,11 @@ DILG ${getProvinceName(selectedProvince)}`;
 
               {siteVisits.length > 0 && (
                 <div className="rounded-xl border border-[#eaecf0] bg-white overflow-hidden">
-                  <div className="px-4 py-3 border-b border-[#eaecf0] text-xs font-bold text-[#111827]">
+                  <div className="px-4 py-3 border-b border-[#eaecf0] text-xs font-bold text-[#111827] tabular-nums">
                     Recent Site Visit Log History ({siteVisits.length})
                   </div>
                   <div className="overflow-x-auto">
-                    <table className="min-w-full text-left text-xs">
+                    <table className="min-w-full text-left text-xs tabular-nums">
                       <thead className="border-b border-[#eaecf0] bg-[#f9fafb] text-[10px] font-bold uppercase text-[#667085]">
                         <tr>
                           <th className="px-4 py-2.5">Date</th>
@@ -2539,7 +2540,7 @@ DILG ${getProvinceName(selectedProvince)}`;
           {activeNav === 'lacking' && (
             <div className="space-y-4">
               <div>
-                <h1 className="text-xl font-bold text-[#111827]">
+                <h1 className="text-xl font-bold text-[#111827] tabular-nums">
                   Lacking Documents Queue ({lackingProjects.length})
                 </h1>
                 <p className="text-xs text-[#667085]">
@@ -2549,7 +2550,7 @@ DILG ${getProvinceName(selectedProvince)}`;
 
               <div className="rounded-xl border border-[#eaecf0] bg-white overflow-hidden">
                 <div className="overflow-x-auto">
-                  <table className="min-w-full text-left text-xs">
+                  <table className="min-w-full text-left text-xs tabular-nums">
                     <thead className="border-b border-[#eaecf0] bg-[#f9fafb] text-[10px] font-bold uppercase text-[#667085]">
                       <tr>
                         <th className="px-4 py-3">LGU / Assigned Engineer</th>
@@ -2632,7 +2633,7 @@ DILG ${getProvinceName(selectedProvince)}`;
           <aside className="w-full max-w-lg bg-white h-full shadow-2xl flex flex-col">
             <div className="border-b border-[#eaecf0] px-5 py-4 flex items-start justify-between gap-3">
               <div>
-                <div className="text-[11px] font-bold text-[#566cf5]">
+                <div className="text-[11px] font-bold text-[#566cf5] tabular-nums">
                   {inspectProject.program} • FY {inspectProject.year} • {inspectProject.code || `Row #${inspectProject.rowNumber}`}
                 </div>
                 <h3 className="mt-1 text-base font-bold text-[#111827] leading-snug">
@@ -2652,7 +2653,7 @@ DILG ${getProvinceName(selectedProvince)}`;
               </button>
             </div>
 
-            <div className="flex-1 overflow-y-auto p-5 space-y-4 text-xs">
+            <div className="flex-1 overflow-y-auto p-5 space-y-4 text-xs tabular-nums">
               <div className="rounded-xl border border-[#eaecf0] bg-[#f9fafb] p-4 grid grid-cols-4 gap-2 text-center">
                 {[
                   { label: 'Logged', done: true },
@@ -2741,7 +2742,7 @@ DILG ${getProvinceName(selectedProvince)}`;
           <div className="w-full max-w-3xl max-h-[92vh] flex flex-col rounded-2xl bg-white shadow-2xl overflow-hidden">
             <div className="border-b border-[#eaecf0] px-5 py-4 flex items-center justify-between">
               <div>
-                <h3 className="text-base font-bold text-[#111827]">
+                <h3 className="text-base font-bold text-[#111827] tabular-nums">
                   {editingRowNumber ? `Edit Project (Row #${editingRowNumber})` : 'Log New LGSF Project'}
                 </h3>
                 <p className="text-xs text-[#667085]">
@@ -2758,7 +2759,7 @@ DILG ${getProvinceName(selectedProvince)}`;
             </div>
 
             <form onSubmit={handleSaveProject} className="flex-1 flex flex-col overflow-hidden">
-              <div className="flex-1 overflow-y-auto p-5 space-y-4 text-xs">
+              <div className="flex-1 overflow-y-auto p-5 space-y-4 text-xs tabular-nums">
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
                     <label className="mb-1 block font-semibold text-[#344054]">Program *</label>
@@ -2799,7 +2800,7 @@ DILG ${getProvinceName(selectedProvince)}`;
                       value={formState.year}
                       onChange={(e) => setFormState((s) => ({ ...s, year: e.target.value }))}
                       placeholder="e.g. 2026 or 2027"
-                      className="w-full rounded-lg border border-[#d0d5dd] px-3 py-2"
+                      className="w-full rounded-lg border border-[#d0d5dd] px-3 py-2 tabular-nums"
                     />
                   </div>
                   <div>
@@ -2809,7 +2810,7 @@ DILG ${getProvinceName(selectedProvince)}`;
                       value={formState.code}
                       onChange={(e) => setFormState((s) => ({ ...s, code: e.target.value }))}
                       placeholder="e.g. SBDP-26-16-001"
-                      className="w-full rounded-lg border border-[#d0d5dd] px-3 py-2"
+                      className="w-full rounded-lg border border-[#d0d5dd] px-3 py-2 tabular-nums"
                     />
                   </div>
 
@@ -2869,7 +2870,7 @@ DILG ${getProvinceName(selectedProvince)}`;
                       step="0.01"
                       value={formState.allocation}
                       onChange={(e) => setFormState((s) => ({ ...s, allocation: Number(e.target.value) }))}
-                      className="w-full rounded-lg border border-[#d0d5dd] px-3 py-2"
+                      className="w-full rounded-lg border border-[#d0d5dd] px-3 py-2 tabular-nums"
                     />
                   </div>
                   <div>
@@ -2879,7 +2880,7 @@ DILG ${getProvinceName(selectedProvince)}`;
                       step="0.01"
                       value={formState.contractAmount}
                       onChange={(e) => setFormState((s) => ({ ...s, contractAmount: Number(e.target.value) }))}
-                      className="w-full rounded-lg border border-[#d0d5dd] px-3 py-2"
+                      className="w-full rounded-lg border border-[#d0d5dd] px-3 py-2 tabular-nums"
                     />
                   </div>
                   <div>
@@ -2889,7 +2890,7 @@ DILG ${getProvinceName(selectedProvince)}`;
                       step="0.01"
                       value={formState.disbursement}
                       onChange={(e) => setFormState((s) => ({ ...s, disbursement: Number(e.target.value) }))}
-                      className="w-full rounded-lg border border-[#d0d5dd] px-3 py-2"
+                      className="w-full rounded-lg border border-[#d0d5dd] px-3 py-2 tabular-nums"
                     />
                   </div>
                   <div>
@@ -2899,7 +2900,7 @@ DILG ${getProvinceName(selectedProvince)}`;
                       step="0.01"
                       value={formState.returnedBtr}
                       onChange={(e) => setFormState((s) => ({ ...s, returnedBtr: Number(e.target.value) }))}
-                      className="w-full rounded-lg border border-[#d0d5dd] px-3 py-2"
+                      className="w-full rounded-lg border border-[#d0d5dd] px-3 py-2 tabular-nums"
                     />
                   </div>
 
@@ -2926,7 +2927,7 @@ DILG ${getProvinceName(selectedProvince)}`;
                       max={100}
                       value={formState.physicalPct}
                       onChange={(e) => setFormState((s) => ({ ...s, physicalPct: Number(e.target.value) }))}
-                      className="w-full rounded-lg border border-[#d0d5dd] px-3 py-2"
+                      className="w-full rounded-lg border border-[#d0d5dd] px-3 py-2 tabular-nums"
                     />
                   </div>
                   <div className="col-span-2">
@@ -2959,7 +2960,7 @@ DILG ${getProvinceName(selectedProvince)}`;
                         type="date"
                         value={String(formState[key] || '')}
                         onChange={(e) => setFormState((s) => ({ ...s, [key]: e.target.value }))}
-                        className="w-full rounded-lg border border-[#d0d5dd] px-2.5 py-1.5"
+                        className="w-full rounded-lg border border-[#d0d5dd] px-2.5 py-1.5 tabular-nums"
                       />
                     </div>
                   ))}
@@ -3018,7 +3019,7 @@ DILG ${getProvinceName(selectedProvince)}`;
             <p className="mt-1 text-xs text-[#667085] line-clamp-2">
               {visitTarget.title} ({visitTarget.lgu})
             </p>
-            <form onSubmit={handleSaveSiteVisit} className="mt-4 space-y-3 text-xs">
+            <form onSubmit={handleSaveSiteVisit} className="mt-4 space-y-3 text-xs tabular-nums">
               <label className="flex items-center gap-2 font-semibold text-[#111827] cursor-pointer">
                 <input
                   type="checkbox"
@@ -3036,7 +3037,7 @@ DILG ${getProvinceName(selectedProvince)}`;
                     type="date"
                     value={visitForm.visitDate}
                     onChange={(e) => setVisitForm((f) => ({ ...f, visitDate: e.target.value }))}
-                    className="w-full rounded-lg border border-[#d0d5dd] px-3 py-2"
+                    className="w-full rounded-lg border border-[#d0d5dd] px-3 py-2 tabular-nums"
                   />
                 </div>
                 <div>
@@ -3048,7 +3049,7 @@ DILG ${getProvinceName(selectedProvince)}`;
                     step="0.1"
                     value={visitForm.physicalPct}
                     onChange={(e) => setVisitForm((f) => ({ ...f, physicalPct: e.target.value }))}
-                    className="w-full rounded-lg border border-[#d0d5dd] px-3 py-2"
+                    className="w-full rounded-lg border border-[#d0d5dd] px-3 py-2 tabular-nums"
                   />
                 </div>
               </div>
@@ -3107,7 +3108,7 @@ DILG ${getProvinceName(selectedProvince)}`;
                   Manage AOR Assignments — {getProvinceName(selectedProvince)}
                 </h3>
                 <p className="text-xs text-[#667085]">
-                  Assign Engineers/Focals per LGU. Syncs directly to <code className="font-mono">AOR ASSIGNMENTS</code> tab.
+                  Assign Engineers/Focals per LGU. Syncs directly to <strong className="font-semibold text-[#344054]">AOR ASSIGNMENTS</strong> tab.
                 </p>
               </div>
               <button
@@ -3120,7 +3121,7 @@ DILG ${getProvinceName(selectedProvince)}`;
             </div>
             <form onSubmit={handleSaveAor} className="flex-1 flex flex-col overflow-hidden">
               <div className="flex-1 overflow-y-auto p-5">
-                <table className="min-w-full text-left text-xs">
+                <table className="min-w-full text-left text-xs tabular-nums">
                   <thead className="border-b border-[#eaecf0] text-[10px] font-bold uppercase text-[#667085]">
                     <tr>
                       <th className="py-2 pr-2">City / Municipality</th>
@@ -3170,7 +3171,7 @@ DILG ${getProvinceName(selectedProvince)}`;
                               setAorDraft(next);
                             }}
                             placeholder="09XX-XXX-XXXX"
-                            className="w-full rounded-md border border-[#d0d5dd] px-2 py-1"
+                            className="w-full rounded-md border border-[#d0d5dd] px-2 py-1 tabular-nums"
                           />
                         </td>
                         <td className="py-1.5 pl-2">
@@ -3215,14 +3216,14 @@ DILG ${getProvinceName(selectedProvince)}`;
       {/* ==================== DELETE CONFIRMATION MODAL ==================== */}
       {deleteTarget && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/50 p-4">
-          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
+          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl tabular-nums">
             <h3 className="text-base font-bold text-[#111827]">Delete Project Record?</h3>
             <p className="mt-1 text-xs text-[#667085]">
               This permanently removes <strong>Row #{deleteTarget.rowNumber}</strong> from the{' '}
               <strong>{getProvinceName(selectedProvince)}</strong> Google Sheet.
             </p>
             <div className="mt-3 rounded-lg border border-[#eaecf0] bg-[#f9fafb] p-3 text-xs">
-              <div className="font-mono font-bold text-[#566cf5]">{deleteTarget.code}</div>
+              <div className="font-bold text-[#566cf5]">{deleteTarget.code}</div>
               <div className="font-semibold text-[#111827] mt-0.5">{deleteTarget.title}</div>
             </div>
             <div className="mt-5 flex justify-end gap-2">
@@ -3266,7 +3267,7 @@ DILG ${getProvinceName(selectedProvince)}`;
               readOnly
               rows={16}
               value={buildLetterText(letterProject)}
-              className="w-full rounded-xl border border-[#eaecf0] bg-[#f9fafb] p-4 font-mono text-xs text-[#111827]"
+              className="w-full rounded-xl border border-[#eaecf0] bg-[#f9fafb] p-4 font-sans text-xs leading-relaxed text-[#111827] tabular-nums"
             />
             <div className="flex justify-end gap-2">
               <button
