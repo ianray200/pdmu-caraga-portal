@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 type ProvinceCode = 'ADN' | 'ADS' | 'SDN' | 'SDS' | 'PDI';
 type NavSection =
@@ -89,6 +89,8 @@ interface ProgramItem {
   fundingSource: string;
   status: string;
 }
+
+const POLL_INTERVAL_MS = 2000;
 
 const PROVINCE_OPTIONS: { code: ProvinceCode; name: string }[] = [
   { code: 'ADN', name: 'Agusan del Norte' },
@@ -352,6 +354,11 @@ export default function PdmuTrackerDashboard({
   const [lastSyncedAt, setLastSyncedAt] = useState<string>('');
   const [toast, setToast] = useState<{ type: 'success' | 'error'; msg: string } | null>(null);
 
+  // Sync refs to prevent overlapping requests & unnecessary re-renders
+  const inFlightRef = useRef<boolean>(false);
+  const lastSignatureRef = useRef<string>('');
+  const activeProvinceRef = useRef<ProvinceCode>(selectedProvince);
+
   // Master Filters
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [yearFilter, setYearFilter] = useState<string>('ALL');
@@ -404,10 +411,12 @@ export default function PdmuTrackerDashboard({
   }, []);
 
   const fetchWorkspace = useCallback(
-    async (silent = false, provCode: ProvinceCode = selectedProvince) => {
+    async (silent = false, provCode: ProvinceCode = selectedProvince, forceApply = false) => {
+      if (silent && inFlightRef.current) return;
+      inFlightRef.current = true;
       if (!silent) setIsLoading(true);
-      setErrorMsg('');
-      setLegacyWarning(false);
+      if (!silent) setErrorMsg('');
+
       try {
         const res = await fetch(
           `/api/pdmu-tracker?province=${encodeURIComponent(provCode)}&mode=workspace&_t=${Date.now()}`,
@@ -418,10 +427,34 @@ export default function PdmuTrackerDashboard({
           throw new Error(data.error || `Failed to load tracker (${res.status})`);
         }
 
+        // Ignore stale response if user switched province mid-flight
+        if (activeProvinceRef.current !== provCode) return;
+
+        const signature = JSON.stringify({
+          p: data.projects ?? data.rows ?? [],
+          a: data.assignments ?? [],
+          v: data.siteVisits ?? [],
+          g: data.programs ?? [],
+        });
+
+        setLastSyncedAt(
+          new Date().toLocaleTimeString([], {
+            hour: 'numeric',
+            minute: '2-digit',
+            second: '2-digit',
+          })
+        );
+
+        if (!forceApply && silent && signature === lastSignatureRef.current) {
+          return;
+        }
+        lastSignatureRef.current = signature;
+
+        setLegacyWarning(!Array.isArray(data.projects) && Array.isArray(data.rows));
+
         if (Array.isArray(data.projects)) {
           setProjects((data.projects as RawRow[]).map(mapRawProject));
         } else if (Array.isArray(data.rows)) {
-          setLegacyWarning(true);
           setProjects((data.rows as RawRow[]).map(mapRawProject));
         } else {
           setProjects([]);
@@ -476,14 +509,6 @@ export default function PdmuTrackerDashboard({
         } else {
           setPrograms([]);
         }
-
-        setLastSyncedAt(
-          new Date().toLocaleTimeString([], {
-            hour: 'numeric',
-            minute: '2-digit',
-            second: '2-digit',
-          })
-        );
       } catch (err) {
         if (!silent) {
           setErrorMsg(
@@ -491,14 +516,17 @@ export default function PdmuTrackerDashboard({
           );
         }
       } finally {
+        inFlightRef.current = false;
         if (!silent) setIsLoading(false);
       }
     },
     [selectedProvince]
   );
 
-  // Instant Tab-Switch Refresh + Fast 8-Second Live Polling
+  // Fast 2-Second Non-Overlapping Live Sync + Instant Tab-Focus Refresh
   useEffect(() => {
+    activeProvinceRef.current = selectedProvince;
+    lastSignatureRef.current = '';
     setLguFilter('ALL');
     setBarangayFilter('ALL');
     setProgramFilter('ALL');
@@ -507,25 +535,40 @@ export default function PdmuTrackerDashboard({
     setVisitFilter('ALL');
     setCurrentPage(1);
     setInspectProject(null);
-    fetchWorkspace(false, selectedProvince);
 
-    let lastTrigger = Date.now();
-    const triggerSync = () => {
-      if (document.visibilityState !== 'visible') return;
-      const now = Date.now();
-      if (now - lastTrigger < 2000) return;
-      lastTrigger = now;
+    let cancelled = false;
+    let timeoutId: ReturnType<typeof setTimeout> | null = null;
+
+    const scheduleNext = () => {
+      if (cancelled) return;
+      if (timeoutId) clearTimeout(timeoutId);
+      timeoutId = setTimeout(async () => {
+        if (cancelled) return;
+        if (document.visibilityState === 'visible') {
+          await fetchWorkspace(true, selectedProvince);
+        }
+        scheduleNext();
+      }, POLL_INTERVAL_MS);
+    };
+
+    (async () => {
+      await fetchWorkspace(false, selectedProvince, true);
+      scheduleNext();
+    })();
+
+    const handleInstantFocus = () => {
+      if (cancelled || document.visibilityState !== 'visible') return;
       fetchWorkspace(true, selectedProvince);
     };
 
-    const timer = setInterval(triggerSync, 8000);
-    window.addEventListener('focus', triggerSync);
-    document.addEventListener('visibilitychange', triggerSync);
+    window.addEventListener('focus', handleInstantFocus);
+    document.addEventListener('visibilitychange', handleInstantFocus);
 
     return () => {
-      clearInterval(timer);
-      window.removeEventListener('focus', triggerSync);
-      document.removeEventListener('visibilitychange', triggerSync);
+      cancelled = true;
+      if (timeoutId) clearTimeout(timeoutId);
+      window.removeEventListener('focus', handleInstantFocus);
+      document.removeEventListener('visibilitychange', handleInstantFocus);
     };
   }, [selectedProvince, fetchWorkspace]);
 
@@ -906,8 +949,40 @@ export default function PdmuTrackerDashboard({
     setEditingRowNumber(p.rowNumber);
     setCustomProgMode(false);
     setCustomProgName('');
-    const { rowNumber: _rn, balance: _bal, ...rest } = p;
-    setFormState(rest);
+    setFormState({
+      code: p.code,
+      program: p.program,
+      year: p.year,
+      lgu: p.lgu,
+      barangay: p.barangay,
+      title: p.title,
+      projectType: p.projectType,
+      allocation: p.allocation,
+      contractAmount: p.contractAmount,
+      contractor: p.contractor,
+      itbDate: p.itbDate,
+      bidsDate: p.bidsDate,
+      noaDate: p.noaDate,
+      contractDate: p.contractDate,
+      ntpDate: p.ntpDate,
+      startedDate: p.startedDate,
+      duration: p.duration,
+      targetDate: p.targetDate,
+      physicalPct: p.physicalPct,
+      status: p.status,
+      disbursement: p.disbursement,
+      returnedBtr: p.returnedBtr,
+      completionDate: p.completionDate,
+      siteVisited: p.siteVisited,
+      lastVisitDate: p.lastVisitDate,
+      inspectingEngineer: p.inspectingEngineer,
+      siteVisitFindings: p.siteVisitFindings,
+      lackingDocs: p.lackingDocs,
+      aiifStatus: p.aiifStatus,
+      subaybayanStatus: p.subaybayanStatus,
+      counterpart: p.counterpart,
+      remarks: p.remarks,
+    });
     setIsProjectModalOpen(true);
   }
 
@@ -952,7 +1027,7 @@ export default function PdmuTrackerDashboard({
       );
       setIsProjectModalOpen(false);
       setInspectProject(null);
-      await fetchWorkspace(true, selectedProvince);
+      await fetchWorkspace(true, selectedProvince, true);
     } catch (err) {
       showToast('error', err instanceof Error ? err.message : 'Save failed.');
     } finally {
@@ -981,7 +1056,7 @@ export default function PdmuTrackerDashboard({
       showToast('success', `Deleted Row #${deleteTarget.rowNumber} from Google Sheet.`);
       setDeleteTarget(null);
       setInspectProject(null);
-      await fetchWorkspace(true, selectedProvince);
+      await fetchWorkspace(true, selectedProvince, true);
     } catch (err) {
       showToast('error', err instanceof Error ? err.message : 'Delete failed.');
     } finally {
@@ -1032,7 +1107,7 @@ export default function PdmuTrackerDashboard({
       showToast('success', 'Site visit status synced to ALL PROJECTS & SITE VISIT LOG.');
       setVisitTarget(null);
       setInspectProject(null);
-      await fetchWorkspace(true, selectedProvince);
+      await fetchWorkspace(true, selectedProvince, true);
     } catch (err) {
       showToast('error', err instanceof Error ? err.message : 'Site visit save failed.');
     } finally {
@@ -1066,7 +1141,7 @@ export default function PdmuTrackerDashboard({
       }
       showToast('success', 'AOR Assignments saved to Google Sheet.');
       setIsAorModalOpen(false);
-      await fetchWorkspace(true, selectedProvince);
+      await fetchWorkspace(true, selectedProvince, true);
     } catch (err) {
       showToast('error', err instanceof Error ? err.message : 'AOR update failed.');
     } finally {
@@ -1221,7 +1296,7 @@ DILG ${getProvinceName(selectedProvince)}`;
               <span className="text-sm font-bold text-[#111827]">PDMU Monitor</span>
               <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                Live Sheet Sync
+                Live • 2s Sync
               </span>
             </div>
             <div className="text-[11px] text-[#667085]">
@@ -1250,7 +1325,7 @@ DILG ${getProvinceName(selectedProvince)}`;
           <button
             type="button"
             disabled={isLoading}
-            onClick={() => fetchWorkspace(false, selectedProvince)}
+            onClick={() => fetchWorkspace(false, selectedProvince, true)}
             className="rounded-lg border border-[#d0d5dd] bg-white px-3 py-1.5 text-xs font-semibold text-[#344054] hover:bg-[#f9fafb] disabled:opacity-50 cursor-pointer"
           >
             {isLoading ? 'Syncing...' : 'Sync Now'}
@@ -1268,7 +1343,6 @@ DILG ${getProvinceName(selectedProvince)}`;
 
       {/* Main Split: White Monitoring Flow Sidebar + Light Canvas */}
       <div className="flex-1 flex flex-col lg:flex-row min-h-0">
-        {/* Left Monitoring Flow Sidebar */}
         <aside className="lg:w-56 shrink-0 bg-white border-b lg:border-b-0 lg:border-r border-[#eaecf0] py-3">
           <div className="px-4 pb-2 text-[10px] font-bold uppercase tracking-wider text-[#98a2b3]">
             Monitoring Flow
@@ -1314,7 +1388,7 @@ DILG ${getProvinceName(selectedProvince)}`;
               <span>{errorMsg}</span>
               <button
                 type="button"
-                onClick={() => fetchWorkspace(false, selectedProvince)}
+                onClick={() => fetchWorkspace(false, selectedProvince, true)}
                 className="rounded-lg bg-rose-600 px-3 py-1 text-white cursor-pointer"
               >
                 Retry
@@ -1324,7 +1398,7 @@ DILG ${getProvinceName(selectedProvince)}`;
 
           {legacyWarning && (
             <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-900">
-              <strong>Heads-up:</strong> This province&apos;s Google Sheet is still running the old Apps Script. Deploy the new unified <code className="font-mono font-bold">Code.gs</code> on its Google Sheet to enable AOR Assignments, Site Visits Log, and full 34-column sync.
+              <strong>Heads-up:</strong> This province&apos;s Google Sheet is still running the old Apps Script. Deploy the new unified <code className="font-mono font-bold">Code.gs</code> as a <strong>New version</strong> on its Google Sheet.
             </div>
           )}
 
@@ -1349,7 +1423,6 @@ DILG ${getProvinceName(selectedProvince)}`;
                 </button>
               </div>
 
-              {/* 4 Clean White KPI Cards */}
               <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
                 <div className="rounded-xl border border-[#eaecf0] bg-white p-5">
                   <div className="text-xs font-medium text-[#667085]">Total Projects</div>
@@ -1428,7 +1501,6 @@ DILG ${getProvinceName(selectedProvince)}`;
                 </button>
               </div>
 
-              {/* 2-Column Visual Summary */}
               <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
                 <div className="rounded-xl border border-[#eaecf0] bg-white p-5">
                   <div className="flex items-center justify-between mb-4">
