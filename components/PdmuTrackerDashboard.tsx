@@ -109,7 +109,7 @@ const DEFAULT_PROGRAMS = [
   'SGLGIF',
 ];
 
-const DEFAULT_YEARS = ['2026', '2025-UA', '2025', '2024-UA', '2024', '2023', '2022', '2021'];
+const DEFAULT_YEARS = ['2027', '2026', '2025-UA', '2025', '2024-UA', '2024', '2023', '2022', '2021'];
 
 const STATUS_OPTIONS = [
   'NOT YET STARTED',
@@ -248,7 +248,9 @@ function mapRawProject(r: RawRow): ProjectRecord {
   };
 }
 
-function projectToSheetRecord(p: Omit<ProjectRecord, 'rowNumber' | 'balance'>): Record<string, string | number> {
+function projectToSheetRecord(
+  p: Omit<ProjectRecord, 'rowNumber' | 'balance'>
+): Record<string, string | number> {
   return {
     'PROJECT CODE': p.code,
     PROGRAM: p.program,
@@ -408,7 +410,7 @@ export default function PdmuTrackerDashboard({
       setLegacyWarning(false);
       try {
         const res = await fetch(
-          `/api/pdmu-tracker?province=${encodeURIComponent(provCode)}&mode=workspace`,
+          `/api/pdmu-tracker?province=${encodeURIComponent(provCode)}&mode=workspace&_t=${Date.now()}`,
           { method: 'GET', cache: 'no-store', credentials: 'include' }
         );
         const data = await res.json();
@@ -419,7 +421,6 @@ export default function PdmuTrackerDashboard({
         if (Array.isArray(data.projects)) {
           setProjects((data.projects as RawRow[]).map(mapRawProject));
         } else if (Array.isArray(data.rows)) {
-          // Old Code.gs fallback
           setLegacyWarning(true);
           setProjects((data.rows as RawRow[]).map(mapRawProject));
         } else {
@@ -484,9 +485,11 @@ export default function PdmuTrackerDashboard({
           })
         );
       } catch (err) {
-        setErrorMsg(
-          err instanceof Error ? err.message : 'Unable to sync Provincial Tracker.'
-        );
+        if (!silent) {
+          setErrorMsg(
+            err instanceof Error ? err.message : 'Unable to sync Provincial Tracker.'
+          );
+        }
       } finally {
         if (!silent) setIsLoading(false);
       }
@@ -494,6 +497,7 @@ export default function PdmuTrackerDashboard({
     [selectedProvince]
   );
 
+  // Instant Tab-Switch Refresh + Fast 8-Second Live Polling
   useEffect(() => {
     setLguFilter('ALL');
     setBarangayFilter('ALL');
@@ -504,8 +508,25 @@ export default function PdmuTrackerDashboard({
     setCurrentPage(1);
     setInspectProject(null);
     fetchWorkspace(false, selectedProvince);
-    const timer = setInterval(() => fetchWorkspace(true, selectedProvince), 45000);
-    return () => clearInterval(timer);
+
+    let lastTrigger = Date.now();
+    const triggerSync = () => {
+      if (document.visibilityState !== 'visible') return;
+      const now = Date.now();
+      if (now - lastTrigger < 2000) return;
+      lastTrigger = now;
+      fetchWorkspace(true, selectedProvince);
+    };
+
+    const timer = setInterval(triggerSync, 8000);
+    window.addEventListener('focus', triggerSync);
+    document.addEventListener('visibilitychange', triggerSync);
+
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('focus', triggerSync);
+      document.removeEventListener('visibilitychange', triggerSync);
+    };
   }, [selectedProvince, fetchWorkspace]);
 
   // Derived lists
@@ -1409,7 +1430,6 @@ DILG ${getProvinceName(selectedProvince)}`;
 
               {/* 2-Column Visual Summary */}
               <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
-                {/* Program Allocation & Disbursed Bar Chart */}
                 <div className="rounded-xl border border-[#eaecf0] bg-white p-5">
                   <div className="flex items-center justify-between mb-4">
                     <div>
@@ -1477,7 +1497,6 @@ DILG ${getProvinceName(selectedProvince)}`;
                   )}
                 </div>
 
-                {/* Top AOR / Engineer Workload */}
                 <div className="rounded-xl border border-[#eaecf0] bg-white p-5">
                   <div className="flex items-center justify-between mb-4">
                     <div>
@@ -1539,7 +1558,7 @@ DILG ${getProvinceName(selectedProvince)}`;
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <h1 className="text-xl font-bold text-[#111827]">
-                    LGSF Summary Matrix (FY 2021–2026)
+                    LGSF Summary Matrix (Dynamic)
                   </h1>
                   <p className="text-xs text-[#667085]">
                     Auto-calculated live from <code className="font-mono">ALL PROJECTS</code>. Click any Program-Year row to view its projects.
@@ -1554,7 +1573,6 @@ DILG ${getProvinceName(selectedProvince)}`;
                 </button>
               </div>
 
-              {/* Program Filter Pills */}
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
@@ -1583,7 +1601,6 @@ DILG ${getProvinceName(selectedProvince)}`;
                 ))}
               </div>
 
-              {/* Clean Collapsible Matrix Table */}
               <div className="rounded-xl border border-[#eaecf0] bg-white overflow-hidden">
                 <div className="overflow-x-auto">
                   <table className="min-w-full text-left text-xs">
@@ -1741,7 +1758,6 @@ DILG ${getProvinceName(selectedProvince)}`;
                 </div>
               </div>
 
-              {/* Unified Search & Cascading Filters Card */}
               <div className="rounded-xl border border-[#eaecf0] bg-white p-4 space-y-3">
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7 gap-2.5">
                   <input
@@ -1859,7 +1875,6 @@ DILG ${getProvinceName(selectedProvince)}`;
                 </div>
               </div>
 
-              {/* Clean Airy Table */}
               <div className="rounded-xl border border-[#eaecf0] bg-white overflow-hidden">
                 <div className="overflow-x-auto">
                   <table className="min-w-full text-left text-xs">
@@ -2135,7 +2150,6 @@ DILG ${getProvinceName(selectedProvince)}`;
                                 </td>
                               </tr>
 
-                              {/* Inline Expand Row (Smart View) */}
                               {viewMode === 'smart' && isExpanded && (
                                 <tr className="bg-[#f9fafb]">
                                   <td colSpan={8} className="px-6 py-4">
@@ -2179,7 +2193,6 @@ DILG ${getProvinceName(selectedProvince)}`;
                   </table>
                 </div>
 
-                {/* Minimalist Centered Pagination */}
                 {filteredProjects.length > 0 && (
                   <div className="border-t border-[#eaecf0] bg-white px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs text-[#667085]">
                     <div className="flex items-center gap-2">
@@ -2568,7 +2581,6 @@ DILG ${getProvinceName(selectedProvince)}`;
             </div>
 
             <div className="flex-1 overflow-y-auto p-5 space-y-4 text-xs">
-              {/* 4-Step Lifecycle Stepper */}
               <div className="rounded-xl border border-[#eaecf0] bg-[#f9fafb] p-4 grid grid-cols-4 gap-2 text-center">
                 {[
                   { label: 'Logged', done: true },
@@ -2651,7 +2663,7 @@ DILG ${getProvinceName(selectedProvince)}`;
         </div>
       )}
 
-      {/* ==================== ADD / EDIT PROJECT MODAL (WITH CUSTOM PROGRAM) ==================== */}
+      {/* ==================== ADD / EDIT PROJECT MODAL ==================== */}
       {isProjectModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4">
           <div className="w-full max-w-3xl max-h-[92vh] flex flex-col rounded-2xl bg-white shadow-2xl overflow-hidden">
@@ -2714,7 +2726,7 @@ DILG ${getProvinceName(selectedProvince)}`;
                       type="text"
                       value={formState.year}
                       onChange={(e) => setFormState((s) => ({ ...s, year: e.target.value }))}
-                      placeholder="e.g. 2026 or 2025-UA"
+                      placeholder="e.g. 2026 or 2027"
                       className="w-full rounded-lg border border-[#d0d5dd] px-3 py-2"
                     />
                   </div>
@@ -2777,7 +2789,6 @@ DILG ${getProvinceName(selectedProvince)}`;
                   </div>
                 </div>
 
-                {/* Financials & Status */}
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-3 border-t border-[#f2f4f7]">
                   <div>
                     <label className="mb-1 block font-semibold text-[#344054]">Allocation (PHP)</label>
@@ -2857,7 +2868,6 @@ DILG ${getProvinceName(selectedProvince)}`;
                   </div>
                 </div>
 
-                {/* Procurement Dates */}
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-3 border-t border-[#f2f4f7]">
                   {(
                     [
@@ -2883,7 +2893,6 @@ DILG ${getProvinceName(selectedProvince)}`;
                   ))}
                 </div>
 
-                {/* Site Visit & Lacking Docs */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-3 border-t border-[#f2f4f7]">
                   <div>
                     <label className="mb-1 block font-semibold text-[#344054]">Lacking Documents</label>
