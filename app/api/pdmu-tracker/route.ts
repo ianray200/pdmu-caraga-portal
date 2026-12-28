@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireRole } from '@/lib/auth';
 
+export const dynamic = 'force-dynamic';
+
 const DEFAULT_TOKEN =
   (process.env.PDMU_TRACKER_SCRIPT_TOKEN || 'PDMU_CARAGA_TRACKER_2026').trim();
 
@@ -39,12 +41,16 @@ function resolveTargetProvince(
   return toProvinceCode(userProvince) || 'ADN';
 }
 
+const NO_STORE_HEADERS = {
+  'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0',
+};
+
 export async function GET(req: NextRequest) {
   const auth = requireRole(req, ['admin', 'focal']);
   if (!auth.ok) {
     return NextResponse.json(
       { ok: false, error: auth.error },
-      { status: auth.status }
+      { status: auth.status, headers: NO_STORE_HEADERS }
     );
   }
 
@@ -59,7 +65,7 @@ export async function GET(req: NextRequest) {
         province: targetProvince,
         error: `No Google Sheet tracker configured yet for ${targetProvince} (missing PDMU_TRACKER_URL_${targetProvince}).`,
       },
-      { status: 500 }
+      { status: 500, headers: NO_STORE_HEADERS }
     );
   }
 
@@ -77,6 +83,7 @@ export async function GET(req: NextRequest) {
     if (requestedSheet) {
       url.searchParams.set('sheet', requestedSheet);
     }
+    url.searchParams.set('_t', String(Date.now()));
 
     const res = await fetch(url.toString(), {
       method: 'GET',
@@ -95,13 +102,13 @@ export async function GET(req: NextRequest) {
           error: 'Apps Script returned non-JSON response. Check Web App access (Anyone).',
           preview: rawText.slice(0, 200),
         },
-        { status: 502 }
+        { status: 502, headers: NO_STORE_HEADERS }
       );
     }
 
     return NextResponse.json(
       { ...parsed, province: targetProvince },
-      { status: res.ok ? 200 : res.status }
+      { status: res.ok ? 200 : res.status, headers: NO_STORE_HEADERS }
     );
   } catch (err) {
     return NextResponse.json(
@@ -109,7 +116,7 @@ export async function GET(req: NextRequest) {
         ok: false,
         error: err instanceof Error ? err.message : 'Failed to fetch tracker data',
       },
-      { status: 500 }
+      { status: 500, headers: NO_STORE_HEADERS }
     );
   }
 }
@@ -119,7 +126,7 @@ export async function POST(req: NextRequest) {
   if (!auth.ok) {
     return NextResponse.json(
       { ok: false, error: auth.error },
-      { status: auth.status }
+      { status: auth.status, headers: NO_STORE_HEADERS }
     );
   }
 
@@ -127,14 +134,12 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const action = String(body?.action || '').trim().toLowerCase();
     const allowedActions = [
-      // Unified Provincial Workspace actions
       'add_project',
       'update_project',
       'delete_project',
       'log_site_visit',
       'update_aor',
       'add_program',
-      // Legacy backward-compatible actions
       'add',
       'update',
       'delete',
@@ -147,7 +152,7 @@ export async function POST(req: NextRequest) {
     if (!allowedActions.includes(action)) {
       return NextResponse.json(
         { ok: false, error: `Unsupported tracker action: ${action || '(empty)'}` },
-        { status: 400 }
+        { status: 400, headers: NO_STORE_HEADERS }
       );
     }
 
@@ -164,7 +169,7 @@ export async function POST(req: NextRequest) {
           province: targetProvince,
           error: `No Google Sheet tracker configured yet for ${targetProvince} (missing PDMU_TRACKER_URL_${targetProvince}).`,
         },
-        { status: 500 }
+        { status: 500, headers: NO_STORE_HEADERS }
       );
     }
 
@@ -192,13 +197,13 @@ export async function POST(req: NextRequest) {
           error: 'Apps Script returned non-JSON response on POST.',
           preview: rawText.slice(0, 200),
         },
-        { status: 502 }
+        { status: 502, headers: NO_STORE_HEADERS }
       );
     }
 
     return NextResponse.json(
       { ...parsed, province: targetProvince },
-      { status: res.ok ? 200 : res.status }
+      { status: res.ok ? 200 : res.status, headers: NO_STORE_HEADERS }
     );
   } catch (err) {
     return NextResponse.json(
@@ -206,7 +211,7 @@ export async function POST(req: NextRequest) {
         ok: false,
         error: err instanceof Error ? err.message : 'Failed to save tracker entry',
       },
-      { status: 500 }
+      { status: 500, headers: NO_STORE_HEADERS }
     );
   }
 }
