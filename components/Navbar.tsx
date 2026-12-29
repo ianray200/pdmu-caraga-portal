@@ -10,6 +10,7 @@ const programLinks = [
   { label: 'LPMC', href: '/programs/lmpc' },
   { label: 'INFRASTRUCTURE AUDIT', href: '/programs/infrastructure-audit' },
   { label: 'RSSA EXTRACTION', href: '/programs/rssa-extraction' },
+  { label: 'DATA EXTRACTION', href: '/programs/data-extraction' },
 ];
 
 const fundingLinks = [
