@@ -707,10 +707,11 @@ function drawPortalBannerHeader(
 
   const bannerH = 196;
 
-  ctx.fillStyle = '#061534';
+  // Light Red / Soft Rose Banner Theme (distinct from Navy Infrastructure Audit)
+  ctx.fillStyle = '#ffe4e6';
   ctx.fillRect(0, 0, width, bannerH);
 
-  ctx.fillStyle = '#f59e0b';
+  ctx.fillStyle = '#be123c';
   ctx.fillRect(0, bannerH - 6, width, 6);
 
   const logoSize = 84;
@@ -719,10 +720,13 @@ function drawPortalBannerHeader(
   ctx.fillStyle = '#ffffff';
   drawRoundedRect(ctx, 48, logoY, logoSize, logoSize, 16);
   ctx.fill();
+  ctx.strokeStyle = '#fda4af';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
   if (dilgImg) {
     ctx.drawImage(dilgImg, 54, logoY + 6, logoSize - 12, logoSize - 12);
   } else {
-    ctx.fillStyle = '#061534';
+    ctx.fillStyle = '#881337';
     ctx.font = '900 18px sans-serif';
     ctx.fillText('DILG', 66, logoY + 48);
   }
@@ -730,26 +734,29 @@ function drawPortalBannerHeader(
   ctx.fillStyle = '#ffffff';
   drawRoundedRect(ctx, 146, logoY, logoSize, logoSize, 16);
   ctx.fill();
+  ctx.strokeStyle = '#fda4af';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
   if (pdmuImg) {
     ctx.drawImage(pdmuImg, 152, logoY + 6, logoSize - 12, logoSize - 12);
   } else {
-    ctx.fillStyle = '#061534';
+    ctx.fillStyle = '#881337';
     ctx.font = '900 18px sans-serif';
     ctx.fillText('PDMU', 162, logoY + 48);
   }
 
-  ctx.fillStyle = '#f59e0b';
+  ctx.fillStyle = '#be123c';
   drawRoundedRect(ctx, 254, 42, 340, 30, 15);
   ctx.fill();
-  ctx.fillStyle = '#061534';
+  ctx.fillStyle = '#ffffff';
   ctx.font = '800 13px sans-serif';
   ctx.fillText(badgeText.toUpperCase(), 270, 62);
 
-  ctx.fillStyle = '#ffffff';
+  ctx.fillStyle = '#881337';
   ctx.font = '900 40px sans-serif';
   ctx.fillText(mainTitle, 254, 118);
 
-  ctx.fillStyle = '#cbd5e1';
+  ctx.fillStyle = '#9f1239';
   ctx.font = '600 19px sans-serif';
   ctx.fillText(subtitleText, 254, 152);
 
@@ -758,22 +765,22 @@ function drawPortalBannerHeader(
   const statX = width - statW - 48;
   const statY = 38;
 
-  ctx.fillStyle = '#0f2554';
+  ctx.fillStyle = '#ffffff';
   drawRoundedRect(ctx, statX, statY, statW, statH, 16);
   ctx.fill();
-  ctx.strokeStyle = '#334155';
+  ctx.strokeStyle = '#fda4af';
   ctx.lineWidth = 2;
   ctx.stroke();
 
-  ctx.fillStyle = '#fbbf24';
+  ctx.fillStyle = '#be123c';
   ctx.font = '800 13px sans-serif';
   ctx.fillText('COMPLIANCE RATING', statX + 22, statY + 30);
 
-  ctx.fillStyle = '#ffffff';
+  ctx.fillStyle = '#881337';
   ctx.font = '900 38px sans-serif';
   ctx.fillText(`${ratingPercent.toFixed(2)}%`, statX + 22, statY + 72);
 
-  ctx.fillStyle = '#cbd5e1';
+  ctx.fillStyle = '#9f1239';
   ctx.font = '600 15px sans-serif';
   ctx.fillText(metricSummary, statX + 22, statY + 100);
 }
@@ -815,7 +822,7 @@ async function exportSingleLguPng(record: LpmcRecord) {
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
 
-  ctx.fillStyle = '#f1f5f9';
+  ctx.fillStyle = '#fff8f8';
   ctx.fillRect(0, 0, width, height);
 
   drawPortalBannerHeader(ctx, {
@@ -837,11 +844,11 @@ async function exportSingleLguPng(record: LpmcRecord) {
   ctx.fillStyle = '#ffffff';
   drawRoundedRect(ctx, cardX, cardY, cardW, cardH, 20);
   ctx.fill();
-  ctx.strokeStyle = '#e2e8f0';
+  ctx.strokeStyle = '#fecdd3';
   ctx.lineWidth = 2;
   ctx.stroke();
 
-  ctx.fillStyle = '#061534';
+  ctx.fillStyle = '#881337';
   ctx.font = '800 22px sans-serif';
   ctx.fillText('LPMC Compliance Checklist Breakdown', cardX + 28, cardY + 42);
 
@@ -927,7 +934,7 @@ async function exportProvinceSummaryPng(
     0
   );
 
-  ctx.fillStyle = '#f1f5f9';
+  ctx.fillStyle = '#fff8f8';
   ctx.fillRect(0, 0, width, height);
 
   drawPortalBannerHeader(ctx, {
@@ -962,7 +969,7 @@ async function exportProvinceSummaryPng(
     'Min Q4',
   ];
 
-  ctx.fillStyle = '#061534';
+  ctx.fillStyle = '#be123c';
   drawRoundedRect(ctx, tableX, tableTop, tableW, headerRowH, 12);
   ctx.fill();
 
@@ -986,11 +993,11 @@ async function exportProvinceSummaryPng(
     const ry = tableTop + headerRowH + 8 + idx * rowH;
     const innerH = rowH - 6;
 
-    ctx.fillStyle = idx % 2 === 0 ? '#ffffff' : '#f8fafc';
+    ctx.fillStyle = idx % 2 === 0 ? '#ffffff' : '#fff5f5';
     drawRoundedRect(ctx, tableX, ry, tableW, innerH, 8);
     ctx.fill();
 
-    ctx.strokeStyle = '#e2e8f0';
+    ctx.strokeStyle = '#fecdd3';
     ctx.lineWidth = 1;
     ctx.stroke();
 
@@ -1008,7 +1015,7 @@ async function exportProvinceSummaryPng(
       drawCheckBadge(ctx, Boolean(doc?.checked), cellX, cellY, cellW, cellH);
     }
 
-    ctx.fillStyle = '#061534';
+    ctx.fillStyle = '#881337';
     ctx.font = '800 16px sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText(
