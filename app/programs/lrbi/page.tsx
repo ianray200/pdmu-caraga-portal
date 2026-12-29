@@ -188,7 +188,6 @@ function drawBridgeWatermark(
   ctx.fillStyle = '#0b5d7f';
   ctx.strokeStyle = '#0b5d7f';
 
-  // Bridge pylon tower on right side (matching sample slides)
   const towerX = width * 0.635;
   const towerW = 36;
   ctx.fillRect(towerX, 0, towerW, height * 0.94);
@@ -196,7 +195,6 @@ function drawBridgeWatermark(
   ctx.fillRect(towerX - 6, height * 0.14, towerW * 2 + 86, 22);
   ctx.fillRect(towerX - 6, height * 0.62, towerW * 2 + 86, 20);
 
-  // Cable-stayed lines radiating right & left
   ctx.lineWidth = 4;
   for (let i = 0; i < 10; i++) {
     const startY = 38 + i * 28;
@@ -211,7 +209,6 @@ function drawBridgeWatermark(
     ctx.stroke();
   }
 
-  // Subtle bridge deck silhouette along bottom
   ctx.beginPath();
   ctx.moveTo(width * 0.22, height * 0.95);
   ctx.lineTo(width, height * 0.91);
@@ -241,17 +238,14 @@ function renderLrbiSlideToDataUrl(params: {
   const ctx = canvas.getContext('2d');
   if (!ctx) return '';
 
-  // Warm off-white background matching sample slides
   ctx.fillStyle = '#fdfaf5';
   ctx.fillRect(0, 0, width, height);
 
-  // Subtle bridge watermark
   drawBridgeWatermark(ctx, width, height);
 
   const marginX = 108;
   const tableW = width - marginX * 2;
 
-  // Top-left Title Block
   ctx.fillStyle = '#0b5d7f';
   ctx.font = '900 58px sans-serif';
   ctx.textAlign = 'left';
@@ -273,7 +267,6 @@ function renderLrbiSlideToDataUrl(params: {
   ctx.font = '800 22px sans-serif';
   ctx.fillText(asOfDate, marginX + prefixW, 198);
 
-  // Top-right Logos (DILG, Bagong Pilipinas, PDMU)
   const logoSize = 54;
   const logoGap = 10;
   const logoY = 74;
@@ -305,7 +298,6 @@ function renderLrbiSlideToDataUrl(params: {
     }
   });
 
-  // Table Geometry
   const tableTop = 230;
   const legendY = 1036;
   const maxTableBottom = 972;
@@ -316,13 +308,13 @@ function renderLrbiSlideToDataUrl(params: {
   const totalTableH = headerH + rowCount * rowH;
 
   const colWidths = [
-    Math.round(tableW * 0.238), // Road Classification
-    Math.round(tableW * 0.274), // City/Municipality
-    Math.round(tableW * 0.286), // Actual Accomplished Overall Length (km) Enrolled
+    Math.round(tableW * 0.238),
+    Math.round(tableW * 0.274),
+    Math.round(tableW * 0.286),
     tableW -
       Math.round(tableW * 0.238) -
       Math.round(tableW * 0.274) -
-      Math.round(tableW * 0.286), // Compliance Rating
+      Math.round(tableW * 0.286),
   ];
 
   const colX = [
@@ -332,11 +324,9 @@ function renderLrbiSlideToDataUrl(params: {
     marginX + colWidths[0] + colWidths[1] + colWidths[2],
   ];
 
-  // Header Background
   ctx.fillStyle = '#0b5d7f';
   ctx.fillRect(marginX, tableTop, tableW, headerH);
 
-  // Header Dividers
   ctx.strokeStyle = 'rgba(255,255,255,0.45)';
   ctx.lineWidth = 1.5;
   for (let c = 1; c < 4; c++) {
@@ -346,13 +336,20 @@ function renderLrbiSlideToDataUrl(params: {
     ctx.stroke();
   }
 
-  // Header Labels
   ctx.fillStyle = '#ffffff';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.font = '500 27px sans-serif';
-  ctx.fillText('Road Classification', colX[0] + colWidths[0] / 2, tableTop + headerH / 2);
-  ctx.fillText('City/Municipality', colX[1] + colWidths[1] / 2, tableTop + headerH / 2);
+  ctx.fillText(
+    'Road Classification',
+    colX[0] + colWidths[0] / 2,
+    tableTop + headerH / 2
+  );
+  ctx.fillText(
+    'City/Municipality',
+    colX[1] + colWidths[1] / 2,
+    tableTop + headerH / 2
+  );
 
   ctx.font = '500 24px sans-serif';
   ctx.fillText(
@@ -367,9 +364,12 @@ function renderLrbiSlideToDataUrl(params: {
   );
 
   ctx.font = '500 27px sans-serif';
-  ctx.fillText('Compliance Rating', colX[3] + colWidths[3] / 2, tableTop + headerH / 2);
+  ctx.fillText(
+    'Compliance Rating',
+    colX[3] + colWidths[3] / 2,
+    tableTop + headerH / 2
+  );
 
-  // Build contiguous classification groups for vertical merging
   const groups: Array<{
     classification: RoadClassification;
     startIdx: number;
@@ -389,7 +389,6 @@ function renderLrbiSlideToDataUrl(params: {
     }
   });
 
-  // Draw Rows (Columns 1..3)
   const cellFontSize = rowH <= 46 ? 21 : rowH <= 54 ? 23 : 25;
   rows.forEach((row, idx) => {
     const ry = tableTop + headerH + idx * rowH;
@@ -398,7 +397,6 @@ function renderLrbiSlideToDataUrl(params: {
     ctx.fillStyle = fill;
     ctx.fillRect(colX[1], ry, tableW - colWidths[0], rowH);
 
-    // Horizontal line across cols 1..3
     ctx.strokeStyle = '#0b5d7f';
     ctx.lineWidth = 1.25;
     ctx.beginPath();
@@ -406,7 +404,6 @@ function renderLrbiSlideToDataUrl(params: {
     ctx.lineTo(marginX + tableW, ry + rowH);
     ctx.stroke();
 
-    // Vertical dividers inside cols 1..3
     for (let c = 2; c < 4; c++) {
       ctx.beginPath();
       ctx.moveTo(colX[c], ry);
@@ -425,11 +422,18 @@ function renderLrbiSlideToDataUrl(params: {
         : row.municipality;
 
     ctx.fillText(displayLgu, colX[1] + colWidths[1] / 2, ry + rowH / 2);
-    ctx.fillText(row.enrolledDisplay, colX[2] + colWidths[2] / 2, ry + rowH / 2);
-    ctx.fillText(row.complianceDisplay, colX[3] + colWidths[3] / 2, ry + rowH / 2);
+    ctx.fillText(
+      row.enrolledDisplay,
+      colX[2] + colWidths[2] / 2,
+      ry + rowH / 2
+    );
+    ctx.fillText(
+      row.complianceDisplay,
+      colX[3] + colWidths[3] / 2,
+      ry + rowH / 2
+    );
   });
 
-  // Draw Vertically Merged Road Classification Column (Col 0)
   groups.forEach((g) => {
     const gy = tableTop + headerH + g.startIdx * rowH;
     const gh = g.count * rowH;
@@ -449,12 +453,10 @@ function renderLrbiSlideToDataUrl(params: {
     ctx.fillText(g.classification, colX[0] + colWidths[0] / 2, gy + gh / 2);
   });
 
-  // Crisp Outer Border
   ctx.strokeStyle = '#0b5d7f';
   ctx.lineWidth = 1.5;
   ctx.strokeRect(marginX, tableTop, tableW, totalTableH);
 
-  // Legend Row at Bottom
   ctx.textBaseline = 'middle';
   ctx.textAlign = 'left';
   ctx.fillStyle = '#0f172a';
@@ -504,7 +506,10 @@ function triggerPngDownload(dataUrl: string, filename: string) {
   document.body.removeChild(link);
 }
 
-async function exportProvinceLrbiPngs(provinceData: LrbiProvincePayload) {
+async function exportProvinceLrbiPngs(
+  provinceData: LrbiProvincePayload,
+  dateLabel?: string
+) {
   if (!provinceData || provinceData.rows.length === 0) return;
 
   const [dilgImg, bpImg, pdmuImg] = await Promise.all([
@@ -513,10 +518,9 @@ async function exportProvinceLrbiPngs(provinceData: LrbiProvincePayload) {
     loadFirstAvailableImage(PDMU_LOGO_PATHS),
   ]);
 
-  const asOfDate = formatAsOfDate();
+  const asOfDate = dateLabel || formatAsOfDate();
   const baseSlug = slugify(provinceData.province);
 
-  // Split long provinces (Surigao del Norte / Surigao del Sur) into Part 1 & Part 2 slides
   const chunks: LrbiApiRow[][] =
     provinceData.rows.length > MAX_ROWS_SINGLE_SLIDE
       ? [
@@ -550,6 +554,7 @@ export default function Page() {
   const [isExportingPng, setIsExportingPng] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
+  const [asOfDate, setAsOfDate] = useState<string>('');
 
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedProvince, setSelectedProvince] = useState('All');
@@ -559,6 +564,11 @@ export default function Page() {
   const [currentPage, setCurrentPage] = useState(1);
   const [showAllDetailFields, setShowAllDetailFields] = useState(false);
   const [copiedSummary, setCopiedSummary] = useState(false);
+
+  // Set client-side date inside useEffect for Next.js 16 Cache Components compatibility
+  useEffect(() => {
+    setAsOfDate(formatAsOfDate());
+  }, []);
 
   const loadLrbiData = useCallback(async (silent = false) => {
     if (!silent) setIsLoading(true);
@@ -584,6 +594,7 @@ export default function Page() {
       setProvincesData(data.provinces);
       setDataSource(data.source || 'google_drive_xlsx');
       setLastSyncedAt(new Date().toLocaleTimeString());
+      setAsOfDate(formatAsOfDate());
     } catch (err) {
       setProvincesData([]);
       setError(
@@ -628,35 +639,8 @@ export default function Page() {
     );
   }, [provincesData, selectedProvince, reportProvince]);
 
-  const activeTableProvinceMeta = useMemo(() => {
-    if (selectedProvince !== 'All') {
-      return (
-        provincesData.find(
-          (p) => p.province.toLowerCase() === selectedProvince.toLowerCase()
-        ) ||
-        provincesData[0] ||
-        null
-      );
-    }
-    return provincesData[0] || null;
-  }, [provincesData, selectedProvince]);
-
-  const headers = useMemo(
-    () => activeTableProvinceMeta?.headers || [],
-    [activeTableProvinceMeta]
-  );
-
-  const keyColIndices = useMemo(
-    () =>
-      activeTableProvinceMeta?.keyColIndices || {
-        classification: 0,
-        municipality: 1,
-        enrolled: -1,
-        target: -1,
-        compliance: -1,
-      },
-    [activeTableProvinceMeta]
-  );
+  const displayDateLabel =
+    asOfDate || activeReportProvinceData?.latestDateLabel || 'Latest Update';
 
   const provinces = useMemo(() => {
     const fromData = provincesData.map((p) => p.province);
@@ -744,12 +728,12 @@ export default function Page() {
     filteredRecords[selectedRowIndex] || paginatedRecords[0] || null;
 
   const activeRecordHeaders = useMemo(() => {
-    if (!activeRecord) return headers;
+    if (!activeRecord) return provincesData[0]?.headers || [];
     const ownerProv = provincesData.find(
       (p) => p.province.toLowerCase() === activeRecord.province.toLowerCase()
     );
-    return ownerProv?.headers || headers;
-  }, [activeRecord, provincesData, headers]);
+    return ownerProv?.headers || provincesData[0]?.headers || [];
+  }, [activeRecord, provincesData]);
 
   const detailItems = useMemo(() => {
     if (!activeRecord) return [];
@@ -764,7 +748,6 @@ export default function Page() {
       });
   }, [activeRecord, activeRecordHeaders, showAllDetailFields]);
 
-  // Group rows for merged Road Classification rendering in the Consolidated Report table
   const reportClassificationSpans = useMemo(() => {
     const rows = activeReportProvinceData?.rows || [];
     const spans = new Map<number, number>();
@@ -800,7 +783,7 @@ export default function Page() {
     const activeProvName = activeReportProvinceData?.province || 'Caraga Region';
 
     return [
-      `LRBI & RBIS Executive Summary (${scopeLabel}) — As of ${formatAsOfDate()}`,
+      `LRBI & RBIS Executive Summary (${scopeLabel}) — As of ${displayDateLabel}`,
       `• RBIS Action Plan Submission: 77 out of 78 trained LGUs (98.72%) across Caraga submitted Action Plans; only Placer (Surigao del Norte) remains pending.`,
       `• Filtered Sheet Scope: ${filteredRecords.length} record(s) with ${formatKm(
         totals.enrolledSum
@@ -822,6 +805,7 @@ export default function Page() {
     filteredRecords.length,
     totals,
     activeReportProvinceData,
+    displayDateLabel,
   ]);
 
   const handleCopySummary = async () => {
@@ -838,17 +822,21 @@ export default function Page() {
     if (!activeReportProvinceData) return;
     setIsExportingPng(true);
     try {
-      await exportProvinceLrbiPngs(activeReportProvinceData);
+      await exportProvinceLrbiPngs(
+        activeReportProvinceData,
+        asOfDate || formatAsOfDate()
+      );
     } finally {
       setIsExportingPng(false);
     }
   };
 
   const handleExportCsv = () => {
+    const exportDateStr = asOfDate || formatAsOfDate();
     const lines: string[] = [];
 
     lines.push(
-      `SUMMARY OF RBIS ACTION PLAN SUBMISSION (AS OF ${formatAsOfDate().toUpperCase()})`
+      `SUMMARY OF RBIS ACTION PLAN SUBMISSION (AS OF ${exportDateStr.toUpperCase()})`
     );
     lines.push(
       'Province / City,Total No. of LGUs,Action Plan Submitted,Submission Rate'
@@ -947,7 +935,7 @@ export default function Page() {
                 : 'Connecting...'}
             </span>
             <span className="text-xs text-slate-500">
-              Update as of {formatAsOfDate()}
+              Update as of {displayDateLabel}
               {selectedProvince !== 'All' ? ` • ${selectedProvince}` : ''}
               {selectedMunicipality !== 'All'
                 ? ` • ${selectedMunicipality}`
@@ -1009,7 +997,7 @@ export default function Page() {
             <div className="border-b border-slate-200 bg-[#061534] px-6 py-4 text-white">
               <p className="text-[11px] font-bold uppercase tracking-wider text-amber-300">
                 Local Roads &amp; Bridges Inventory • Update as of{' '}
-                {formatAsOfDate()}
+                {displayDateLabel}
               </p>
               <h2 className="mt-0.5 text-lg font-black">
                 Summary of RBIS Action Plan Submission
@@ -1110,7 +1098,7 @@ export default function Page() {
                 {activeReportProvinceData?.exportTitle ||
                   'AGUSAN DEL NORTE & BUTUAN CITY'}{' '}
                 <span className="text-sm font-semibold text-slate-500">
-                  (Update as of {formatAsOfDate()})
+                  (Update as of {displayDateLabel})
                 </span>
               </h2>
             </div>
@@ -1606,9 +1594,6 @@ export default function Page() {
             )}
           </div>
         </section>
-
-        {/* Keep keyColIndices referenced cleanly for diagnostics */}
-        {keyColIndices.municipality < -99 && null}
       </div>
     </PortalPageShell>
   );
