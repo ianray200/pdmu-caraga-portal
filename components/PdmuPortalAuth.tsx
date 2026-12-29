@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import PdmuTrackerDashboard from './PdmuTrackerDashboard';
-import AdminOfficeDocTracker from './AdminOfficeDocTracker';
+import DocumentTracker from './DocumentTracker';
 
 type LoginMode = 'ADMIN' | 'USER';
 type WorkspaceTab = 'lgsf' | 'office_docs';
@@ -187,7 +187,6 @@ export default function PdmuPortalAuth() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {/* Admin Workspace Switcher (Replaces old duplicate sidebar) */}
             {isAdmin && (
               <div className="inline-flex rounded-lg border border-[#eaecf0] bg-[#f5f7fb] p-0.5 text-xs font-semibold">
                 <button
@@ -232,7 +231,7 @@ export default function PdmuPortalAuth() {
         {/* Full-Width Single-Sidebar Workspace */}
         <div className="flex-1 p-3 sm:p-5">
           {showOfficeDocs ? (
-            <AdminOfficeDocTracker adminUsername={session.username} />
+            <DocumentTracker />
           ) : (
             <PdmuTrackerDashboard
               assignedProvince={session.assignedProvince}
