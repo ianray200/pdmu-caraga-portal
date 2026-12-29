@@ -30,15 +30,6 @@ const PDMU_LOGO_PATHS = [
   '/pdmu-logo.png',
 ];
 
-const RBIS_ACTION_PLAN_ROWS = [
-  { area: 'Butuan City', totalLgus: 1, submitted: 1, rate: '100.00%' },
-  { area: 'Agusan del Norte', totalLgus: 12, submitted: 12, rate: '100.00%' },
-  { area: 'Agusan del Sur', totalLgus: 15, submitted: 15, rate: '100.00%' },
-  { area: 'Surigao del Norte', totalLgus: 22, submitted: 21, rate: '95.45%' },
-  { area: 'Surigao del Sur', totalLgus: 20, submitted: 20, rate: '100.00%' },
-  { area: 'Dinagat Islands', totalLgus: 8, submitted: 8, rate: '100.00%' },
-];
-
 const PAGE_SIZE = 15;
 const MAX_ROWS_SINGLE_SLIDE = 15;
 const SPLIT_FIRST_SLIDE_ROWS = 12;
@@ -80,13 +71,147 @@ interface LrbiProvincePayload {
   rows: LrbiApiRow[];
 }
 
+interface RbisSummaryRow {
+  area: string;
+  totalLgus: number;
+  regSubmissions: number;
+  regRate: number;
+  trainedLgus: number;
+  actionPlanSubmitted: number;
+  actionPlanRate: number;
+  updatingLgus: number;
+  updatingRate: number;
+  annexACompliant: number;
+  annexARate: number;
+  enrollmentCompliant: number;
+  enrollmentRate: number;
+}
+
+interface RbisRegionalSummaryPayload {
+  source: string;
+  rows: RbisSummaryRow[];
+  totals: RbisSummaryRow;
+}
+
 interface LrbiApiResponse {
   ok: boolean;
   source?: string;
   syncedAt?: string;
   error?: string;
   provinces?: LrbiProvincePayload[];
+  regionalSummary?: RbisRegionalSummaryPayload | null;
 }
+
+const FALLBACK_REGIONAL_SUMMARY: RbisRegionalSummaryPayload = {
+  source: 'fallback_snapshot',
+  rows: [
+    {
+      area: 'Butuan City (HUC)',
+      totalLgus: 1,
+      regSubmissions: 1,
+      regRate: 100,
+      trainedLgus: 1,
+      actionPlanSubmitted: 1,
+      actionPlanRate: 100,
+      updatingLgus: 1,
+      updatingRate: 100,
+      annexACompliant: 0,
+      annexARate: 0,
+      enrollmentCompliant: 1,
+      enrollmentRate: 100,
+    },
+    {
+      area: 'Agusan del Norte',
+      totalLgus: 12,
+      regSubmissions: 12,
+      regRate: 100,
+      trainedLgus: 12,
+      actionPlanSubmitted: 12,
+      actionPlanRate: 100,
+      updatingLgus: 3,
+      updatingRate: 25,
+      annexACompliant: 5,
+      annexARate: 41.67,
+      enrollmentCompliant: 12,
+      enrollmentRate: 100,
+    },
+    {
+      area: 'Agusan del Sur',
+      totalLgus: 15,
+      regSubmissions: 1,
+      regRate: 6.67,
+      trainedLgus: 15,
+      actionPlanSubmitted: 15,
+      actionPlanRate: 100,
+      updatingLgus: 7,
+      updatingRate: 46.67,
+      annexACompliant: 2,
+      annexARate: 13.33,
+      enrollmentCompliant: 13,
+      enrollmentRate: 86.67,
+    },
+    {
+      area: 'Surigao del Norte',
+      totalLgus: 22,
+      regSubmissions: 19,
+      regRate: 86.36,
+      trainedLgus: 22,
+      actionPlanSubmitted: 22,
+      actionPlanRate: 100,
+      updatingLgus: 5,
+      updatingRate: 22.73,
+      annexACompliant: 14,
+      annexARate: 63.64,
+      enrollmentCompliant: 22,
+      enrollmentRate: 100,
+    },
+    {
+      area: 'Surigao del Sur',
+      totalLgus: 20,
+      regSubmissions: 20,
+      regRate: 100,
+      trainedLgus: 20,
+      actionPlanSubmitted: 20,
+      actionPlanRate: 100,
+      updatingLgus: 6,
+      updatingRate: 30,
+      annexACompliant: 19,
+      annexARate: 95,
+      enrollmentCompliant: 20,
+      enrollmentRate: 100,
+    },
+    {
+      area: 'Dinagat Islands',
+      totalLgus: 8,
+      regSubmissions: 4,
+      regRate: 50,
+      trainedLgus: 8,
+      actionPlanSubmitted: 8,
+      actionPlanRate: 100,
+      updatingLgus: 1,
+      updatingRate: 12.5,
+      annexACompliant: 0,
+      annexARate: 0,
+      enrollmentCompliant: 7,
+      enrollmentRate: 87.5,
+    },
+  ],
+  totals: {
+    area: 'TOTAL',
+    totalLgus: 78,
+    regSubmissions: 57,
+    regRate: 73.08,
+    trainedLgus: 78,
+    actionPlanSubmitted: 78,
+    actionPlanRate: 100,
+    updatingLgus: 23,
+    updatingRate: 29.49,
+    annexACompliant: 40,
+    annexARate: 51.28,
+    enrollmentCompliant: 75,
+    enrollmentRate: 96.15,
+  },
+};
 
 function formatKm(num: number): string {
   return num.toLocaleString('en-US', {
@@ -150,6 +275,20 @@ function drawRoundedRect(
   ctx.arcTo(x, y + h, x, y, radius);
   ctx.arcTo(x, y, x + w, y, radius);
   ctx.closePath();
+}
+
+function drawCenteredLines(
+  ctx: CanvasRenderingContext2D,
+  lines: string[],
+  cx: number,
+  cy: number,
+  lineHeight: number
+) {
+  const totalH = (lines.length - 1) * lineHeight;
+  const startY = cy - totalH / 2;
+  lines.forEach((line, idx) => {
+    ctx.fillText(line, cx, startY + idx * lineHeight);
+  });
 }
 
 function getSlideRowFill(classification: RoadClassification): string {
@@ -220,6 +359,416 @@ function drawBridgeWatermark(
   ctx.restore();
 }
 
+function drawSlideLogos(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  marginX: number,
+  dilgImg: HTMLImageElement | null,
+  bpImg: HTMLImageElement | null,
+  pdmuImg: HTMLImageElement | null
+) {
+  const logoSize = 54;
+  const logoGap = 10;
+  const logoY = 74;
+  const activeLogos = [
+    { img: dilgImg, fallback: 'DILG' },
+    ...(bpImg ? [{ img: bpImg, fallback: 'BP' }] : []),
+    { img: pdmuImg, fallback: 'PDMU' },
+  ];
+  const totalLogosW =
+    activeLogos.length * logoSize + (activeLogos.length - 1) * logoGap;
+  const logosStartX = width - marginX - totalLogosW;
+
+  activeLogos.forEach((logo, idx) => {
+    const lx = logosStartX + idx * (logoSize + logoGap);
+    if (logo.img) {
+      ctx.drawImage(logo.img, lx, logoY, logoSize, logoSize);
+    } else {
+      ctx.fillStyle = '#ffffff';
+      drawRoundedRect(ctx, lx, logoY, logoSize, logoSize, 8);
+      ctx.fill();
+      ctx.strokeStyle = '#0b5d7f';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.fillStyle = '#0b5d7f';
+      ctx.font = '900 13px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(logo.fallback, lx + logoSize / 2, logoY + logoSize / 2 + 5);
+      ctx.textAlign = 'left';
+    }
+  });
+}
+
+function renderRegionalSummarySlideToDataUrl(params: {
+  summary: RbisRegionalSummaryPayload;
+  asOfDate: string;
+  includeExtraCols: boolean;
+  dilgImg: HTMLImageElement | null;
+  bpImg: HTMLImageElement | null;
+  pdmuImg: HTMLImageElement | null;
+}): string {
+  const { summary, asOfDate, includeExtraCols, dilgImg, bpImg, pdmuImg } =
+    params;
+
+  const width = 1920;
+  const height = 1080;
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return '';
+
+  // Warm off-white background + watermark (matching LRBI slide deck)
+  ctx.fillStyle = '#fdfaf5';
+  ctx.fillRect(0, 0, width, height);
+  drawBridgeWatermark(ctx, width, height);
+
+  const marginX = 76;
+  const tableW = width - marginX * 2;
+
+  // Title Block
+  ctx.fillStyle = '#0b5d7f';
+  ctx.font = '900 54px sans-serif';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillText('CARAGA REGION (REGION XIII)', marginX, 118);
+
+  ctx.fillStyle = '#0b5d7f';
+  ctx.font = '800 25px sans-serif';
+  ctx.fillText('RBIS REGIONAL COMPLIANCE SUMMARY', marginX, 158);
+
+  ctx.fillStyle = '#1e293b';
+  ctx.font = '500 21px sans-serif';
+  const prefix = 'Update as of ';
+  ctx.fillText(prefix, marginX, 192);
+  const prefixW = ctx.measureText(prefix).width;
+  ctx.font = '800 21px sans-serif';
+  ctx.fillText(asOfDate, marginX + prefixW, 192);
+
+  drawSlideLogos(ctx, width, marginX, dilgImg, bpImg, pdmuImg);
+
+  interface SummaryColDef {
+    lines: string[];
+    weight: number;
+    headerBg: string;
+    cellBg: string;
+    textColor: string;
+    align: 'left' | 'center';
+    getValue: (row: RbisSummaryRow) => string;
+    bold?: boolean;
+  }
+
+  const baseCols: SummaryColDef[] = [
+    {
+      lines: ['Province / HUC'],
+      weight: 2.0,
+      headerBg: '#06204d',
+      cellBg: '#eef3fa',
+      textColor: '#061534',
+      align: 'left',
+      getValue: (r) => r.area,
+      bold: true,
+    },
+    {
+      lines: ['Total', 'LGUs'],
+      weight: 0.95,
+      headerBg: '#06204d',
+      cellBg: '#eef3fa',
+      textColor: '#061534',
+      align: 'center',
+      getValue: (r) => String(r.totalLgus),
+      bold: true,
+    },
+    {
+      lines: ['LGU RBIS', 'Registration', 'Submissions'],
+      weight: 1.35,
+      headerBg: '#4a7ebb',
+      cellBg: '#e8f3fd',
+      textColor: '#0f172a',
+      align: 'center',
+      getValue: (r) => String(r.regSubmissions),
+      bold: true,
+    },
+    {
+      lines: ['Registration', 'Template', '(%)'],
+      weight: 1.25,
+      headerBg: '#4a7ebb',
+      cellBg: '#e8f3fd',
+      textColor: '#1e40af',
+      align: 'center',
+      getValue: (r) => `${r.regRate.toFixed(2)}%`,
+      bold: true,
+    },
+    {
+      lines: ['No. of Trained', 'LGUs', '(Batch 1–5)'],
+      weight: 1.35,
+      headerBg: '#1d4ed8',
+      cellBg: '#ebefff',
+      textColor: '#0f172a',
+      align: 'center',
+      getValue: (r) => String(r.trainedLgus),
+      bold: true,
+    },
+    {
+      lines: ['RBIS Action Plan', 'Submission', '(Batch 1–4)'],
+      weight: 1.45,
+      headerBg: '#1d4ed8',
+      cellBg: '#ebefff',
+      textColor: '#0f172a',
+      align: 'center',
+      getValue: (r) => String(r.actionPlanSubmitted),
+      bold: true,
+    },
+    {
+      lines: ['Action Plan', 'Submission', '(%)'],
+      weight: 1.25,
+      headerBg: '#1d4ed8',
+      cellBg: '#ebefff',
+      textColor: '#065f46',
+      align: 'center',
+      getValue: (r) => `${r.actionPlanRate.toFixed(2)}%`,
+      bold: true,
+    },
+    {
+      lines: ['RBIS Updating', 'LGUs', 'FY 2026'],
+      weight: 1.35,
+      headerBg: '#8b0000',
+      cellBg: '#fdecec',
+      textColor: '#0f172a',
+      align: 'center',
+      getValue: (r) => String(r.updatingLgus),
+      bold: true,
+    },
+    {
+      lines: ['RBIS Updating', 'FY 2026', '(%)'],
+      weight: 1.3,
+      headerBg: '#8b0000',
+      cellBg: '#fdecec',
+      textColor: '#8b0000',
+      align: 'center',
+      getValue: (r) => `${r.updatingRate.toFixed(2)}%`,
+      bold: true,
+    },
+  ];
+
+  const extraCols: SummaryColDef[] = [
+    {
+      lines: ['Annex A', 'Compliant', 'FY 2025'],
+      weight: 1.2,
+      headerBg: '#0f766e',
+      cellBg: '#e6f7f5',
+      textColor: '#0f172a',
+      align: 'center',
+      getValue: (r) => String(r.annexACompliant),
+      bold: true,
+    },
+    {
+      lines: ['Annex A', 'Rate', '(%)'],
+      weight: 1.15,
+      headerBg: '#0f766e',
+      cellBg: '#e6f7f5',
+      textColor: '#115e59',
+      align: 'center',
+      getValue: (r) => `${r.annexARate.toFixed(2)}%`,
+      bold: true,
+    },
+    {
+      lines: ['RBIS', 'Enrollment', 'Compliant'],
+      weight: 1.2,
+      headerBg: '#334155',
+      cellBg: '#f1f5f9',
+      textColor: '#0f172a',
+      align: 'center',
+      getValue: (r) => String(r.enrollmentCompliant),
+      bold: true,
+    },
+    {
+      lines: ['User', 'Enrollment', '(%)'],
+      weight: 1.15,
+      headerBg: '#334155',
+      cellBg: '#f1f5f9',
+      textColor: '#0f172a',
+      align: 'center',
+      getValue: (r) => `${r.enrollmentRate.toFixed(2)}%`,
+      bold: true,
+    },
+  ];
+
+  const cols = includeExtraCols ? [...baseCols, ...extraCols] : baseCols;
+  const totalWeight = cols.reduce((acc, c) => acc + c.weight, 0);
+  const colWidths = cols.map((c) => Math.floor((tableW * c.weight) / totalWeight));
+  const usedW = colWidths.reduce((a, b) => a + b, 0);
+  colWidths[colWidths.length - 1] += tableW - usedW;
+
+  const colX: number[] = [];
+  let runX = marginX;
+  for (const w of colWidths) {
+    colX.push(runX);
+    runX += w;
+  }
+
+  const tableTop = 224;
+  const headerH = 136;
+  const rowCount = Math.max(1, summary.rows.length);
+  const rowH = Math.min(66, Math.max(48, Math.floor(410 / rowCount)));
+  const totalRowH = 70;
+  const totalTableH = headerH + rowCount * rowH + totalRowH;
+
+  // Draw Column Headers
+  const headerFontSize = includeExtraCols ? 15 : 18;
+  const headerLineH = includeExtraCols ? 20 : 24;
+  ctx.textBaseline = 'middle';
+
+  cols.forEach((col, cIdx) => {
+    ctx.fillStyle = col.headerBg;
+    ctx.fillRect(colX[cIdx], tableTop, colWidths[cIdx], headerH);
+
+    if (cIdx > 0) {
+      ctx.strokeStyle = 'rgba(255,255,255,0.4)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(colX[cIdx], tableTop);
+      ctx.lineTo(colX[cIdx], tableTop + headerH);
+      ctx.stroke();
+    }
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = `800 ${headerFontSize}px sans-serif`;
+    ctx.textAlign = 'center';
+    drawCenteredLines(
+      ctx,
+      col.lines,
+      colX[cIdx] + colWidths[cIdx] / 2,
+      tableTop + headerH / 2,
+      headerLineH
+    );
+  });
+
+  // Draw Data Rows
+  const bodyFontSize = includeExtraCols ? 18 : 22;
+  summary.rows.forEach((row, rIdx) => {
+    const ry = tableTop + headerH + rIdx * rowH;
+
+    cols.forEach((col, cIdx) => {
+      ctx.fillStyle = col.cellBg;
+      ctx.fillRect(colX[cIdx], ry, colWidths[cIdx], rowH);
+
+      ctx.strokeStyle = '#94a3b8';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(colX[cIdx], ry, colWidths[cIdx], rowH);
+
+      ctx.fillStyle = col.textColor;
+      ctx.font = `${col.bold ? '700' : '500'} ${bodyFontSize}px sans-serif`;
+      const val = col.getValue(row);
+      if (col.align === 'left') {
+        ctx.textAlign = 'left';
+        ctx.fillText(val, colX[cIdx] + 18, ry + rowH / 2);
+      } else {
+        ctx.textAlign = 'center';
+        ctx.fillText(val, colX[cIdx] + colWidths[cIdx] / 2, ry + rowH / 2);
+      }
+    });
+  });
+
+  // Draw TOTAL Row
+  const totalY = tableTop + headerH + rowCount * rowH;
+  const totalFontSize = includeExtraCols ? 19 : 24;
+  cols.forEach((col, cIdx) => {
+    ctx.fillStyle = '#fde047';
+    ctx.fillRect(colX[cIdx], totalY, colWidths[cIdx], totalRowH);
+
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(colX[cIdx], totalY, colWidths[cIdx], totalRowH);
+
+    ctx.fillStyle = cIdx === 8 ? '#8b0000' : cIdx === 6 ? '#065f46' : '#061534';
+    ctx.font = `900 ${totalFontSize}px sans-serif`;
+    const val = col.getValue(summary.totals);
+    if (col.align === 'left') {
+      ctx.textAlign = 'left';
+      ctx.fillText(val, colX[cIdx] + 18, totalY + totalRowH / 2);
+    } else {
+      ctx.textAlign = 'center';
+      ctx.fillText(val, colX[cIdx] + colWidths[cIdx] / 2, totalY + totalRowH / 2);
+    }
+  });
+
+  // Outer Border
+  ctx.strokeStyle = '#06204d';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(marginX, tableTop, tableW, totalTableH);
+
+  // Bottom 3 Highlight KPI Cards
+  const cardTop = totalY + totalRowH + 34;
+  const cardH = 128;
+  const cardGap = 24;
+  const cardW = (tableW - cardGap * 2) / 3;
+  const t = summary.totals;
+
+  const kpiCards = [
+    {
+      label: 'LGU RBIS REGISTRATION TEMPLATE',
+      value: `${t.regRate.toFixed(2)}%`,
+      sub: `${t.regSubmissions} of ${t.totalLgus} LGUs Submitted`,
+      bg: '#e8f3fd',
+      border: '#4a7ebb',
+      accent: '#1e40af',
+    },
+    {
+      label: 'RBIS ACTION PLAN COMPLIANCE',
+      value: `${t.actionPlanRate.toFixed(2)}%`,
+      sub: `${t.actionPlanSubmitted} of ${t.trainedLgus} Trained LGUs Submitted`,
+      bg: '#ecfdf5',
+      border: '#10b981',
+      accent: '#065f46',
+    },
+    {
+      label: 'RBIS UPDATING LGUs (FY 2026)',
+      value: `${t.updatingRate.toFixed(2)}%`,
+      sub: `${t.updatingLgus} of ${t.totalLgus} LGUs Actively Updating`,
+      bg: '#fdecec',
+      border: '#b91c1c',
+      accent: '#8b0000',
+    },
+  ];
+
+  kpiCards.forEach((card, idx) => {
+    const cx = marginX + idx * (cardW + cardGap);
+    ctx.fillStyle = card.bg;
+    drawRoundedRect(ctx, cx, cardTop, cardW, cardH, 16);
+    ctx.fill();
+    ctx.strokeStyle = card.border;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = card.accent;
+    ctx.font = '800 15px sans-serif';
+    ctx.fillText(card.label, cx + 26, cardTop + 34);
+
+    ctx.fillStyle = '#061534';
+    ctx.font = '900 40px sans-serif';
+    ctx.fillText(card.value, cx + 26, cardTop + 82);
+
+    ctx.fillStyle = '#334155';
+    ctx.font = '700 17px sans-serif';
+    ctx.fillText(card.sub, cx + 26, cardTop + 110);
+  });
+
+  // Footer
+  ctx.fillStyle = '#475569';
+  ctx.font = '600 17px sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillText(
+    'DILG Caraga • Project Development and Management Unit (PDMU) • LRBIS Regional Compliance Tracker',
+    marginX,
+    1042
+  );
+
+  return canvas.toDataURL('image/png');
+}
+
 function renderLrbiSlideToDataUrl(params: {
   title: string;
   asOfDate: string;
@@ -267,36 +816,7 @@ function renderLrbiSlideToDataUrl(params: {
   ctx.font = '800 22px sans-serif';
   ctx.fillText(asOfDate, marginX + prefixW, 198);
 
-  const logoSize = 54;
-  const logoGap = 10;
-  const logoY = 74;
-  const activeLogos = [
-    { img: dilgImg, fallback: 'DILG' },
-    ...(bpImg ? [{ img: bpImg, fallback: 'BP' }] : []),
-    { img: pdmuImg, fallback: 'PDMU' },
-  ];
-  const totalLogosW =
-    activeLogos.length * logoSize + (activeLogos.length - 1) * logoGap;
-  const logosStartX = width - marginX - totalLogosW;
-
-  activeLogos.forEach((logo, idx) => {
-    const lx = logosStartX + idx * (logoSize + logoGap);
-    if (logo.img) {
-      ctx.drawImage(logo.img, lx, logoY, logoSize, logoSize);
-    } else {
-      ctx.fillStyle = '#ffffff';
-      drawRoundedRect(ctx, lx, logoY, logoSize, logoSize, 8);
-      ctx.fill();
-      ctx.strokeStyle = '#0b5d7f';
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
-      ctx.fillStyle = '#0b5d7f';
-      ctx.font = '900 13px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText(logo.fallback, lx + logoSize / 2, logoY + logoSize / 2 + 5);
-      ctx.textAlign = 'left';
-    }
-  });
+  drawSlideLogos(ctx, width, marginX, dilgImg, bpImg, pdmuImg);
 
   const tableTop = 230;
   const legendY = 1036;
@@ -506,6 +1026,33 @@ function triggerPngDownload(dataUrl: string, filename: string) {
   document.body.removeChild(link);
 }
 
+async function exportRegionalSummaryPng(
+  summary: RbisRegionalSummaryPayload,
+  includeExtraCols: boolean,
+  dateLabel?: string
+) {
+  if (!summary || summary.rows.length === 0) return;
+
+  const [dilgImg, bpImg, pdmuImg] = await Promise.all([
+    loadFirstAvailableImage(DILG_LOGO_PATHS),
+    loadFirstAvailableImage(BAGONG_PILIPINAS_LOGO_PATHS),
+    loadFirstAvailableImage(PDMU_LOGO_PATHS),
+  ]);
+
+  const asOfDate = dateLabel || formatAsOfDate();
+  const dataUrl = renderRegionalSummarySlideToDataUrl({
+    summary,
+    asOfDate,
+    includeExtraCols,
+    dilgImg,
+    bpImg,
+    pdmuImg,
+  });
+
+  const suffix = includeExtraCols ? '-full' : '';
+  triggerPngDownload(dataUrl, `caraga-rbis-regional-summary${suffix}.png`);
+}
+
 async function exportProvinceLrbiPngs(
   provinceData: LrbiProvincePayload,
   dateLabel?: string
@@ -549,9 +1096,14 @@ async function exportProvinceLrbiPngs(
 
 export default function Page() {
   const [provincesData, setProvincesData] = useState<LrbiProvincePayload[]>([]);
+  const [regionalSummary, setRegionalSummary] =
+    useState<RbisRegionalSummaryPayload | null>(null);
+  const [showExtraSummaryCols, setShowExtraSummaryCols] = useState(false);
+
   const [dataSource, setDataSource] = useState<string>('');
   const [isLoading, setIsLoading] = useState(true);
   const [isExportingPng, setIsExportingPng] = useState(false);
+  const [isExportingSummaryPng, setIsExportingSummaryPng] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
   const [asOfDate, setAsOfDate] = useState<string>('');
@@ -584,13 +1136,14 @@ export default function Page() {
       });
       const data = (await res.json()) as LrbiApiResponse;
 
-      if (!res.ok || !data.ok || !Array.isArray(data.provinces)) {
+      if (!res.ok || !data.ok) {
         throw new Error(
           data.error || `Unable to load LRBI tracker (${res.status})`
         );
       }
 
-      setProvincesData(data.provinces);
+      setProvincesData(Array.isArray(data.provinces) ? data.provinces : []);
+      setRegionalSummary(data.regionalSummary || null);
       setDataSource(data.source || 'google_drive_xlsx');
       setLastSyncedAt(new Date().toLocaleTimeString());
       setAsOfDate(formatAsOfDate());
@@ -620,6 +1173,17 @@ export default function Page() {
       document.removeEventListener('visibilitychange', onVisibilityChange);
     };
   }, [loadLrbiData]);
+
+  const activeRegionalSummary = regionalSummary || FALLBACK_REGIONAL_SUMMARY;
+  const isLiveSummary = Boolean(regionalSummary);
+
+  const pendingActionPlanProvinces = useMemo(
+    () =>
+      activeRegionalSummary.rows.filter(
+        (row) => row.actionPlanSubmitted < row.trainedLgus
+      ),
+    [activeRegionalSummary]
+  );
 
   const allRecords = useMemo(
     () => provincesData.flatMap((p) => p.rows),
@@ -775,6 +1339,7 @@ export default function Page() {
         ? selectedProvince
         : 'Caraga Region (All LGUs)';
 
+    const reg = activeRegionalSummary.totals;
     const reportRows = activeReportProvinceData?.rows || [];
     const noInventoryLgus = reportRows
       .filter((r) => r.enrolledKm <= 0)
@@ -783,8 +1348,16 @@ export default function Page() {
 
     return [
       `LRBI & RBIS Executive Summary (${scopeLabel}) — As of ${displayDateLabel}`,
-      `• RBIS Action Plan Submission: 77 out of 78 trained LGUs (98.72%) across Caraga submitted Action Plans; only Placer (Surigao del Norte) remains pending.`,
-      `• Filtered Sheet Scope: ${filteredRecords.length} record(s) with ${formatKm(
+      `• LGU RBIS Registration Template: ${reg.regSubmissions} of ${reg.totalLgus} LGUs (${reg.regRate.toFixed(
+        2
+      )}%) submitted across Caraga Region.`,
+      `• Trained LGUs & Action Plan Submission: ${reg.trainedLgus}/${reg.totalLgus} trained LGUs; ${reg.actionPlanSubmitted}/${reg.trainedLgus} (${reg.actionPlanRate.toFixed(
+        2
+      )}%) submitted RBIS Action Plans.`,
+      `• RBIS Updating LGUs (FY 2026): ${reg.updatingLgus} of ${reg.totalLgus} LGUs (${reg.updatingRate.toFixed(
+        2
+      )}%) actively updating.`,
+      `• Filtered Road Inventory Scope: ${filteredRecords.length} record(s) with ${formatKm(
         totals.enrolledSum
       )} Km total enrolled length vs. ${formatKm(totals.targetSum)} Km target road length.`,
       `• ${activeProvName} Highlights: ${
@@ -805,6 +1378,7 @@ export default function Page() {
     totals,
     activeReportProvinceData,
     displayDateLabel,
+    activeRegionalSummary,
   ]);
 
   const handleCopySummary = async () => {
@@ -814,6 +1388,19 @@ export default function Page() {
       setTimeout(() => setCopiedSummary(false), 2000);
     } catch {
       setCopiedSummary(false);
+    }
+  };
+
+  const handleExportSummaryPng = async () => {
+    setIsExportingSummaryPng(true);
+    try {
+      await exportRegionalSummaryPng(
+        activeRegionalSummary,
+        showExtraSummaryCols,
+        asOfDate || formatAsOfDate()
+      );
+    } finally {
+      setIsExportingSummaryPng(false);
     }
   };
 
@@ -835,22 +1422,33 @@ export default function Page() {
     const lines: string[] = [];
 
     lines.push(
-      `SUMMARY OF RBIS ACTION PLAN SUBMISSION (AS OF ${exportDateStr.toUpperCase()})`
+      `RBIS CARAGA REGIONAL COMPLIANCE SUMMARY (AS OF ${exportDateStr.toUpperCase()})`
     );
     lines.push(
-      'Province / City,Total No. of LGUs,Action Plan Submitted,Submission Rate'
+      'Province/HUC,Total LGUs,LGU RBIS Registration Template Submissions,Registration Template Rate (%),No. of Trained LGUs (Batch 1-5),RBIS Action Plan Submission (Batch 1-4),Action Plan Rate (%),RBIS Updating LGUs FY 2026,RBIS Updating FY 2026 (%),Annex A Compliant FY 2025,Annex A Rate (%),RBIS Enrollment Compliant LGUs,RBIS Enrollment Rate (%)'
     );
-    for (const row of RBIS_ACTION_PLAN_ROWS) {
+    for (const row of [
+      ...activeRegionalSummary.rows,
+      activeRegionalSummary.totals,
+    ]) {
       lines.push(
         [
           escapeCsvCell(row.area),
           escapeCsvCell(String(row.totalLgus)),
-          escapeCsvCell(String(row.submitted)),
-          escapeCsvCell(row.rate),
+          escapeCsvCell(String(row.regSubmissions)),
+          escapeCsvCell(`${row.regRate.toFixed(2)}%`),
+          escapeCsvCell(String(row.trainedLgus)),
+          escapeCsvCell(String(row.actionPlanSubmitted)),
+          escapeCsvCell(`${row.actionPlanRate.toFixed(2)}%`),
+          escapeCsvCell(String(row.updatingLgus)),
+          escapeCsvCell(`${row.updatingRate.toFixed(2)}%`),
+          escapeCsvCell(String(row.annexACompliant)),
+          escapeCsvCell(`${row.annexARate.toFixed(2)}%`),
+          escapeCsvCell(String(row.enrollmentCompliant)),
+          escapeCsvCell(`${row.enrollmentRate.toFixed(2)}%`),
         ].join(',')
       );
     }
-    lines.push('Total,78,77,98.72%');
     lines.push('');
 
     if (activeReportProvinceData) {
@@ -913,9 +1511,10 @@ export default function Page() {
     <PortalPageShell
       badge="DILG Programs & Initiatives"
       title="LRBI"
-      subtitle="Local Roads & Bridges Inventory (LRBI) — RBIS Action Plan submission, road inventory accomplishment, executive summary, and export."
+      subtitle="Local Roads & Bridges Inventory (LRBI) — RBIS Regional Compliance Summary, Road Inventory Accomplishment, Executive Summary, and Export."
     >
       <div className="mx-auto w-full max-w-[1600px] space-y-6">
+        {/* Top Utility Bar */}
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-3.5 shadow-sm">
           <div className="flex flex-wrap items-center gap-2.5">
             <span
@@ -932,6 +1531,11 @@ export default function Page() {
                   : 'Live LRBIS Tracker (5 Provinces)'
                 : 'Connecting...'}
             </span>
+            {isLiveSummary && (
+              <span className="inline-flex items-center rounded-full border border-sky-200 bg-sky-50 px-3 py-1 text-xs font-bold text-sky-900">
+                Live RBIS Regional Summary
+              </span>
+            )}
             <span className="text-xs text-slate-500">
               Update as of {displayDateLabel}
               {selectedProvince !== 'All' ? ` • ${selectedProvince}` : ''}
@@ -952,6 +1556,16 @@ export default function Page() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={isExportingSummaryPng}
+              onClick={handleExportSummaryPng}
+              className="cursor-pointer rounded-xl border border-indigo-200 bg-indigo-50 px-3.5 py-2 text-xs font-bold text-indigo-900 transition hover:bg-indigo-100 disabled:opacity-60"
+            >
+              {isExportingSummaryPng
+                ? 'Exporting Summary...'
+                : 'Export Summary PNG'}
+            </button>
             {activeReportProvinceData && (
               <button
                 type="button"
@@ -989,81 +1603,296 @@ export default function Page() {
           </div>
         </div>
 
-        <section className="grid grid-cols-1 gap-6 xl:grid-cols-12">
-          <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm xl:col-span-7">
-            <div className="border-b border-slate-200 bg-[#061534] px-6 py-4 text-white">
+        {/* Live RBIS Caraga Regional Compliance Summary (Full Width matching Tracker Sheet) */}
+        <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-[#061534] px-6 py-4 text-white">
+            <div>
               <p className="text-[11px] font-bold uppercase tracking-wider text-amber-300">
-                Local Roads &amp; Bridges Inventory • Update as of{' '}
+                Local Roads &amp; Bridges Information System • Update as of{' '}
                 {displayDateLabel}
               </p>
               <h2 className="mt-0.5 text-lg font-black">
-                Summary of RBIS Action Plan Submission
+                RBIS Caraga Regional Compliance Summary
               </h2>
             </div>
 
-            <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-left font-sans tabular-nums">
-                <thead>
-                  <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-600">
-                    <th className="px-4 py-3">Province / City</th>
-                    <th className="px-4 py-3 text-center">Total No. of LGUs</th>
-                    <th className="px-4 py-3 text-center">
-                      Action Plan Submitted of Trained LGUs
-                    </th>
-                    <th className="px-4 py-3 text-right">Submission %</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 text-xs">
-                  {RBIS_ACTION_PLAN_ROWS.map((item) => (
-                    <tr key={item.area} className="hover:bg-slate-50">
-                      <td className="px-4 py-2.5 font-bold text-[#061534]">
-                        {item.area}
-                      </td>
-                      <td className="px-4 py-2.5 text-center font-semibold text-slate-800">
-                        {item.totalLgus}
-                      </td>
-                      <td className="px-4 py-2.5 text-center font-semibold text-slate-800">
-                        {item.submitted}
-                      </td>
-                      <td className="px-4 py-2.5 text-right font-black text-emerald-800">
-                        {item.rate}
-                      </td>
-                    </tr>
-                  ))}
-                  <tr className="border-t-2 border-slate-300 bg-amber-50/70 font-black text-[#061534]">
-                    <td className="px-4 py-3">Total</td>
-                    <td className="px-4 py-3 text-center">78</td>
-                    <td className="px-4 py-3 text-center">77</td>
-                    <td className="px-4 py-3 text-right text-emerald-900">
-                      98.72%
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={isExportingSummaryPng}
+                onClick={handleExportSummaryPng}
+                className="cursor-pointer rounded-lg bg-amber-400 px-3.5 py-1.5 text-[11px] font-extrabold text-[#061534] transition hover:bg-amber-300 disabled:opacity-60"
+              >
+                {isExportingSummaryPng
+                  ? 'Generating Summary PNG...'
+                  : 'Export Summary PNG'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowExtraSummaryCols((prev) => !prev)}
+                className="cursor-pointer rounded-lg border border-white/25 bg-white/10 px-3 py-1.5 text-[11px] font-bold text-white transition hover:bg-white/20"
+              >
+                {showExtraSummaryCols
+                  ? 'Compact View (9 Columns)'
+                  : 'Show Annex A & Enrollment (+4 Cols)'}
+              </button>
             </div>
           </div>
 
-          <div className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-6 shadow-sm xl:col-span-5">
-            <div className="space-y-4">
-              <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-4">
+          <div className="overflow-x-auto">
+            <table className="w-full border-collapse text-center font-sans tabular-nums">
+              <thead>
+                <tr className="text-[11px] font-extrabold uppercase tracking-wide text-white">
+                  <th className="border-r border-white/20 bg-[#06204d] px-4 py-3 text-left">
+                    Province / HUC
+                  </th>
+                  <th className="border-r border-white/20 bg-[#06204d] px-3 py-3">
+                    Total LGUs
+                  </th>
+                  <th className="border-r border-white/20 bg-[#4a7ebb] px-3 py-3">
+                    LGU RBIS Registration Template Submissions
+                  </th>
+                  <th className="border-r border-white/20 bg-[#4a7ebb] px-3 py-3">
+                    Registration Template (%)
+                  </th>
+                  <th className="border-r border-white/20 bg-[#1d4ed8] px-3 py-3">
+                    No. of Trained LGUs (Batch 1–5)
+                  </th>
+                  <th className="border-r border-white/20 bg-[#1d4ed8] px-3 py-3">
+                    RBIS Action Plan Submission (Batch 1–4)
+                  </th>
+                  <th className="border-r border-white/20 bg-[#1d4ed8] px-3 py-3">
+                    Action Plan Submission (%)
+                  </th>
+                  <th className="border-r border-white/20 bg-[#8b0000] px-3 py-3">
+                    RBIS Updating LGUs FY 2026
+                  </th>
+                  <th
+                    className={`${
+                      showExtraSummaryCols ? 'border-r border-white/20 ' : ''
+                    }bg-[#8b0000] px-3 py-3`}
+                  >
+                    RBIS Updating FY 2026 (%)
+                  </th>
+                  {showExtraSummaryCols && (
+                    <>
+                      <th className="border-r border-white/20 bg-[#0f766e] px-3 py-3">
+                        Annex A Compliant FY 2025
+                      </th>
+                      <th className="border-r border-white/20 bg-[#0f766e] px-3 py-3">
+                        Annex A Rate (%)
+                      </th>
+                      <th className="border-r border-white/20 bg-[#334155] px-3 py-3">
+                        RBIS Enrollment Compliant
+                      </th>
+                      <th className="bg-[#334155] px-3 py-3">
+                        User Enrollment (%)
+                      </th>
+                    </>
+                  )}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200 text-xs">
+                {activeRegionalSummary.rows.map((row) => (
+                  <tr key={row.area} className="transition hover:bg-slate-50">
+                    <td className="border-r border-slate-200 bg-[#06204d]/5 px-4 py-2.5 text-left font-bold text-[#061534]">
+                      {row.area}
+                    </td>
+                    <td className="border-r border-slate-200 bg-[#06204d]/5 px-3 py-2.5 font-bold text-[#061534]">
+                      {row.totalLgus}
+                    </td>
+                    <td className="border-r border-slate-200 bg-sky-50/70 px-3 py-2.5 font-bold text-slate-900">
+                      {row.regSubmissions}
+                    </td>
+                    <td className="border-r border-slate-200 bg-sky-50/70 px-3 py-2.5 font-extrabold text-[#1e40af]">
+                      {row.regRate.toFixed(2)}%
+                    </td>
+                    <td className="border-r border-slate-200 bg-indigo-50/60 px-3 py-2.5 font-bold text-slate-900">
+                      {row.trainedLgus}
+                    </td>
+                    <td className="border-r border-slate-200 bg-indigo-50/60 px-3 py-2.5 font-bold text-slate-900">
+                      {row.actionPlanSubmitted}
+                    </td>
+                    <td className="border-r border-slate-200 bg-indigo-50/60 px-3 py-2.5 font-extrabold text-emerald-800">
+                      {row.actionPlanRate.toFixed(2)}%
+                    </td>
+                    <td className="border-r border-slate-200 bg-rose-50/65 px-3 py-2.5 font-bold text-slate-900">
+                      {row.updatingLgus}
+                    </td>
+                    <td
+                      className={`${
+                        showExtraSummaryCols
+                          ? 'border-r border-slate-200 '
+                          : ''
+                      }bg-rose-50/65 px-3 py-2.5 font-extrabold text-[#8b0000]`}
+                    >
+                      {row.updatingRate.toFixed(2)}%
+                    </td>
+                    {showExtraSummaryCols && (
+                      <>
+                        <td className="border-r border-slate-200 bg-teal-50/60 px-3 py-2.5 font-bold text-slate-900">
+                          {row.annexACompliant}
+                        </td>
+                        <td className="border-r border-slate-200 bg-teal-50/60 px-3 py-2.5 font-extrabold text-teal-900">
+                          {row.annexARate.toFixed(2)}%
+                        </td>
+                        <td className="border-r border-slate-200 bg-slate-50 px-3 py-2.5 font-bold text-slate-900">
+                          {row.enrollmentCompliant}
+                        </td>
+                        <td className="bg-slate-50 px-3 py-2.5 font-extrabold text-slate-900">
+                          {row.enrollmentRate.toFixed(2)}%
+                        </td>
+                      </>
+                    )}
+                  </tr>
+                ))}
+
+                {/* Accurate Auto-Computed Regional TOTAL Row */}
+                <tr className="border-t-2 border-slate-400 bg-amber-200/80 text-xs font-black text-[#061534]">
+                  <td className="border-r border-amber-300 px-4 py-3 text-left">
+                    TOTAL
+                  </td>
+                  <td className="border-r border-amber-300 px-3 py-3">
+                    {activeRegionalSummary.totals.totalLgus}
+                  </td>
+                  <td className="border-r border-amber-300 px-3 py-3">
+                    {activeRegionalSummary.totals.regSubmissions}
+                  </td>
+                  <td className="border-r border-amber-300 px-3 py-3">
+                    {activeRegionalSummary.totals.regRate.toFixed(2)}%
+                  </td>
+                  <td className="border-r border-amber-300 px-3 py-3">
+                    {activeRegionalSummary.totals.trainedLgus}
+                  </td>
+                  <td className="border-r border-amber-300 px-3 py-3">
+                    {activeRegionalSummary.totals.actionPlanSubmitted}
+                  </td>
+                  <td className="border-r border-amber-300 px-3 py-3 text-emerald-900">
+                    {activeRegionalSummary.totals.actionPlanRate.toFixed(2)}%
+                  </td>
+                  <td className="border-r border-amber-300 px-3 py-3">
+                    {activeRegionalSummary.totals.updatingLgus}
+                  </td>
+                  <td
+                    className={`${
+                      showExtraSummaryCols ? 'border-r border-amber-300 ' : ''
+                    }px-3 py-3 text-[#8b0000]`}
+                  >
+                    {activeRegionalSummary.totals.updatingRate.toFixed(2)}%
+                  </td>
+                  {showExtraSummaryCols && (
+                    <>
+                      <td className="border-r border-amber-300 px-3 py-3">
+                        {activeRegionalSummary.totals.annexACompliant}
+                      </td>
+                      <td className="border-r border-amber-300 px-3 py-3">
+                        {activeRegionalSummary.totals.annexARate.toFixed(2)}%
+                      </td>
+                      <td className="border-r border-amber-300 px-3 py-3">
+                        {activeRegionalSummary.totals.enrollmentCompliant}
+                      </td>
+                      <td className="px-3 py-3">
+                        {activeRegionalSummary.totals.enrollmentRate.toFixed(2)}
+                        %
+                      </td>
+                    </>
+                  )}
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        {/* Regional Status Highlights + Executive Summary */}
+        <section className="grid grid-cols-1 gap-6 xl:grid-cols-12">
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm xl:col-span-5">
+            <div className="space-y-3.5">
+              <div
+                className={`rounded-xl border p-4 ${
+                  pendingActionPlanProvinces.length === 0
+                    ? 'border-emerald-200 bg-emerald-50/70'
+                    : 'border-amber-200 bg-amber-50/60'
+                }`}
+              >
                 <p className="text-xs font-semibold leading-relaxed text-[#061534]">
-                  All <span className="font-black">78 LGUs</span> in the Caraga
-                  Region have undergone training on the use of the Local Roads
-                  and Bridges Information System (LRBIS).
-                </p>
-                <p className="mt-2.5 text-xs font-semibold leading-relaxed text-slate-800">
-                  However, the following LGU in the{' '}
-                  <span className="font-bold text-[#061534]">
-                    Province of Surigao del Norte
+                  All{' '}
+                  <span className="font-black">
+                    {activeRegionalSummary.totals.trainedLgus} LGUs
                   </span>{' '}
-                  has yet to submit its respective Action Plan:
+                  in the Caraga Region have undergone training on the use of the
+                  Local Roads and Bridges Information System (LRBIS).
                 </p>
-                <ul className="mt-1.5 list-disc pl-5 text-sm font-black text-[#061534]">
-                  <li>Placer</li>
-                </ul>
+
+                {pendingActionPlanProvinces.length === 0 ? (
+                  <p className="mt-2 text-xs font-bold leading-relaxed text-emerald-900">
+                    100.00% Action Plan Compliance: All{' '}
+                    {activeRegionalSummary.totals.actionPlanSubmitted} out of{' '}
+                    {activeRegionalSummary.totals.trainedLgus} trained LGUs have
+                    submitted their RBIS Action Plans.
+                  </p>
+                ) : (
+                  <div className="mt-2">
+                    <p className="text-xs font-semibold text-slate-800">
+                      Provinces with pending RBIS Action Plan submissions:
+                    </p>
+                    <ul className="mt-1 list-disc pl-5 text-xs font-black text-[#061534]">
+                      {pendingActionPlanProvinces.map((p) => (
+                        <li key={p.area}>
+                          {p.area} ({p.trainedLgus - p.actionPlanSubmitted}{' '}
+                          pending)
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
               </div>
 
-              <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+              <div className="grid grid-cols-3 gap-2.5 font-sans tabular-nums">
+                <div className="rounded-xl border border-sky-200 bg-sky-50/60 p-3">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-sky-900">
+                    Reg. Template
+                  </p>
+                  <p className="mt-1 text-lg font-black text-[#061534]">
+                    {activeRegionalSummary.totals.regRate.toFixed(2)}%
+                  </p>
+                  <p className="text-[11px] font-semibold text-slate-600">
+                    {activeRegionalSummary.totals.regSubmissions}/
+                    {activeRegionalSummary.totals.totalLgus} LGUs
+                  </p>
+                </div>
+
+                <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-3">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-900">
+                    Action Plan
+                  </p>
+                  <p className="mt-1 text-lg font-black text-emerald-800">
+                    {activeRegionalSummary.totals.actionPlanRate.toFixed(2)}%
+                  </p>
+                  <p className="text-[11px] font-semibold text-slate-600">
+                    {activeRegionalSummary.totals.actionPlanSubmitted}/
+                    {activeRegionalSummary.totals.trainedLgus} LGUs
+                  </p>
+                </div>
+
+                <div className="rounded-xl border border-rose-200 bg-rose-50/60 p-3">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-[#8b0000]">
+                    Updating FY 2026
+                  </p>
+                  <p className="mt-1 text-lg font-black text-[#8b0000]">
+                    {activeRegionalSummary.totals.updatingRate.toFixed(2)}%
+                  </p>
+                  <p className="text-[11px] font-semibold text-slate-600">
+                    {activeRegionalSummary.totals.updatingLgus}/
+                    {activeRegionalSummary.totals.totalLgus} LGUs
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm xl:col-span-7">
+            <div className="flex h-full flex-col justify-between rounded-xl border border-slate-200 bg-slate-50 p-4">
+              <div>
                 <div className="flex items-center justify-between gap-2">
                   <span className="inline-flex items-center rounded-md bg-[#061534] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-300">
                     Executive Summary
@@ -1084,6 +1913,7 @@ export default function Page() {
           </div>
         </section>
 
+        {/* Live Consolidated Accomplishment Report on Road Inventory Updating (All 5 Provinces) */}
         <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-6 py-4">
             <div>
@@ -1231,6 +2061,7 @@ export default function Page() {
           </div>
         </section>
 
+        {/* KPI Cards */}
         <section className="grid grid-cols-1 gap-4 font-sans tabular-nums sm:grid-cols-2 xl:grid-cols-4">
           <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
             <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
@@ -1293,6 +2124,7 @@ export default function Page() {
           </div>
         </section>
 
+        {/* Search & Filters */}
         <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
           <div className="grid grid-cols-1 gap-4 md:grid-cols-12 md:items-end">
             <div className="md:col-span-5">
@@ -1372,6 +2204,7 @@ export default function Page() {
           </div>
         </section>
 
+        {/* Masterlist Table + Record Details */}
         <section className="grid grid-cols-1 gap-6 xl:grid-cols-12">
           <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm xl:col-span-8">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-6 py-4">
