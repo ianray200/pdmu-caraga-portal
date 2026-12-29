@@ -27,13 +27,14 @@ const PDMU_LOGO_PATHS = [
   '/pdmu-logo.png',
 ];
 
-const KNOWN_PROVINCES = [
+// Matches official deck ordering (Butuan City, ADN, ADS, PDI, SDN, SDS)
+const DECK_PROVINCE_ORDER = [
+  'Butuan City',
   'Agusan del Norte',
   'Agusan del Sur',
-  'Butuan City',
+  'Dinagat Islands',
   'Surigao del Norte',
   'Surigao del Sur',
-  'Dinagat Islands',
 ];
 
 const LPMC_INDICATOR_LABELS = [
@@ -113,6 +114,11 @@ interface ChecklistRecord {
 interface ZipEntryInput {
   path: string;
   data: Uint8Array;
+}
+
+interface RichTextRun {
+  text: string;
+  bold?: boolean;
 }
 
 /* ===========================
@@ -313,6 +319,143 @@ function drawRoundedRect(
   ctx.closePath();
 }
 
+function drawRichParagraph(
+  ctx: CanvasRenderingContext2D,
+  runs: RichTextRun[],
+  params: {
+    x: number;
+    y: number;
+    maxWidth: number;
+    fontSize: number;
+    lineHeight: number;
+    color: string;
+    justify?: boolean;
+  }
+): number {
+  const { x, y, maxWidth, fontSize, lineHeight, color, justify = true } = params;
+
+  interface WordToken {
+    word: string;
+    bold: boolean;
+    width: number;
+    spaceWidth: number;
+  }
+
+  const tokens: WordToken[] = [];
+  for (const run of runs) {
+    const bold = Boolean(run.bold);
+    ctx.font = `${bold ? '700' : '400'} ${fontSize}px sans-serif`;
+    const spaceWidth = ctx.measureText(' ').width;
+    const words = run.text.split(/\s+/).filter(Boolean);
+    for (const word of words) {
+      tokens.push({
+        word,
+        bold,
+        width: ctx.measureText(word).width,
+        spaceWidth,
+      });
+    }
+  }
+
+  const lines: WordToken[][] = [];
+  let currentLine: WordToken[] = [];
+  let currentW = 0;
+
+  for (const tok of tokens) {
+    const gap = currentLine.length > 0 ? currentLine[currentLine.length - 1].spaceWidth : 0;
+    if (currentLine.length > 0 && currentW + gap + tok.width > maxWidth) {
+      lines.push(currentLine);
+      currentLine = [tok];
+      currentW = tok.width;
+    } else {
+      currentLine.push(tok);
+      currentW += gap + tok.width;
+    }
+  }
+  if (currentLine.length > 0) {
+    lines.push(currentLine);
+  }
+
+  ctx.fillStyle = color;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'alphabetic';
+
+  let cursorY = y;
+  lines.forEach((line, lineIdx) => {
+    const isLastLine = lineIdx === lines.length - 1;
+    const wordsWidth = line.reduce((acc, w) => acc + w.width, 0);
+    const defaultSpaces = line
+      .slice(0, -1)
+      .reduce((acc, w) => acc + w.spaceWidth, 0);
+    const gapCount = line.length - 1;
+    const extraPerGap =
+      justify && !isLastLine && gapCount > 0
+        ? Math.min(18, Math.max(0, (maxWidth - wordsWidth - defaultSpaces) / gapCount))
+        : 0;
+
+    let cursorX = x;
+    line.forEach((tok, idx) => {
+      ctx.font = `${tok.bold ? '700' : '400'} ${fontSize}px sans-serif`;
+      ctx.fillText(tok.word, cursorX, cursorY);
+      cursorX += tok.width;
+      if (idx < gapCount) {
+        cursorX += tok.spaceWidth + extraPerGap;
+      }
+    });
+    cursorY += lineHeight;
+  });
+
+  return cursorY;
+}
+
+function drawThreeLogosRow(
+  ctx: CanvasRenderingContext2D,
+  startX: number,
+  logoY: number,
+  logoSize: number,
+  logoGap: number,
+  dilgImg: HTMLImageElement | null,
+  bpImg: HTMLImageElement | null,
+  pdmuImg: HTMLImageElement | null,
+  borderColor = '#0b5d7f'
+) {
+  const activeLogos = [
+    { img: dilgImg, fallback: 'DILG' },
+    ...(bpImg ? [{ img: bpImg, fallback: 'BP' }] : []),
+    { img: pdmuImg, fallback: 'PDMU' },
+  ];
+
+  activeLogos.forEach((logo, idx) => {
+    const lx = startX + idx * (logoSize + logoGap);
+    if (logo.img) {
+      ctx.drawImage(logo.img, lx, logoY, logoSize, logoSize);
+    } else {
+      ctx.fillStyle = '#ffffff';
+      drawRoundedRect(ctx, lx, logoY, logoSize, logoSize, 8);
+      ctx.fill();
+      ctx.strokeStyle = borderColor;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.fillStyle = borderColor;
+      ctx.font = '900 14px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(logo.fallback, lx + logoSize / 2, logoY + logoSize / 2);
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'alphabetic';
+    }
+  });
+}
+
+function getThreeLogosRowWidth(
+  logoSize: number,
+  logoGap: number,
+  bpImg: HTMLImageElement | null
+): number {
+  const count = bpImg ? 3 : 2;
+  return count * logoSize + (count - 1) * logoGap;
+}
+
 /* ===========================
    PURE-TS ZIP BUILDER (ZERO DEPENDENCIES)
 =========================== */
@@ -429,7 +572,600 @@ function buildZipBlob(files: ZipEntryInput[]): Blob {
 }
 
 /* ===========================
-   1. LPMC PARSER & RENDERER (LIGHT RED / SOFT ROSE)
+   SHARED DECK WATERMARKS & BADGES
+=========================== */
+
+function drawBridgeWatermark(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  towerRatioX = 0.635
+) {
+  ctx.save();
+  ctx.globalAlpha = 0.085;
+  ctx.fillStyle = '#0b5d7f';
+  ctx.strokeStyle = '#0b5d7f';
+
+  const towerX = width * towerRatioX;
+  const towerW = 36;
+  ctx.fillRect(towerX, 0, towerW, height * 0.94);
+  ctx.fillRect(towerX + 74, 0, towerW, height * 0.94);
+  ctx.fillRect(towerX - 6, height * 0.14, towerW * 2 + 86, 22);
+  ctx.fillRect(towerX - 6, height * 0.62, towerW * 2 + 86, 20);
+
+  ctx.lineWidth = 4;
+  for (let i = 0; i < 10; i++) {
+    const startY = 38 + i * 28;
+    ctx.beginPath();
+    ctx.moveTo(towerX + 110, startY);
+    ctx.lineTo(width, startY + 120 + i * 24);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(towerX, startY + 20);
+    ctx.lineTo(width * Math.max(0.15, towerRatioX - 0.38), height * 0.92);
+    ctx.stroke();
+  }
+
+  ctx.beginPath();
+  ctx.moveTo(width * 0.22, height * 0.95);
+  ctx.lineTo(width, height * 0.91);
+  ctx.lineTo(width, height);
+  ctx.lineTo(width * 0.22, height);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawBuildingWatermark(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number
+) {
+  ctx.save();
+  ctx.strokeStyle = '#c5c3a8';
+  ctx.fillStyle = '#d7d5bc';
+
+  // Left angled architectural tower
+  ctx.globalAlpha = 0.24;
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(350, 0);
+  ctx.lineTo(860, 560);
+  ctx.lineTo(290, height);
+  ctx.lineTo(0, height);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.globalAlpha = 0.3;
+  ctx.lineWidth = 2;
+  for (let i = 0; i < 14; i++) {
+    const t = i / 13;
+    ctx.beginPath();
+    ctx.moveTo(t * 350, 0);
+    ctx.lineTo(290 + t * 570, height - t * 520);
+    ctx.stroke();
+  }
+  for (let j = 0; j < 10; j++) {
+    const yLeft = 90 + j * 95;
+    ctx.beginPath();
+    ctx.moveTo(0, yLeft);
+    ctx.lineTo(840 - j * 30, yLeft - 140);
+    ctx.stroke();
+  }
+
+  // Right angled architectural tower
+  ctx.globalAlpha = 0.22;
+  ctx.beginPath();
+  ctx.moveTo(width, 0);
+  ctx.lineTo(width - 140, 0);
+  ctx.lineTo(1260, 360);
+  ctx.lineTo(1490, 860);
+  ctx.lineTo(width, height);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.globalAlpha = 0.28;
+  for (let i = 0; i < 12; i++) {
+    const t = i / 11;
+    ctx.beginPath();
+    ctx.moveTo(1260 + t * 660, 360 - t * 360);
+    ctx.lineTo(1490 + t * 430, 860 + t * 220);
+    ctx.stroke();
+  }
+
+  // Bottom center-right subtle tower corner
+  ctx.globalAlpha = 0.16;
+  ctx.beginPath();
+  ctx.moveTo(790, height);
+  ctx.lineTo(1115, 865);
+  ctx.lineTo(1250, height);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.restore();
+}
+
+function drawLpmcSoftDotGrid(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number
+) {
+  ctx.save();
+  ctx.fillStyle = '#f3d5db';
+  ctx.globalAlpha = 0.45;
+  for (let gx = 40; gx < width; gx += 48) {
+    for (let gy = 40; gy < height; gy += 48) {
+      ctx.fillRect(gx, gy, 3, 3);
+    }
+  }
+  ctx.restore();
+}
+
+function drawLpmcFyPill(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  fyLabel: string,
+  fontSize: number
+) {
+  const grad = ctx.createLinearGradient(x, y, x + w, y);
+  grad.addColorStop(0, '#9d174d');
+  grad.addColorStop(0.45, '#e11d48');
+  grad.addColorStop(1, '#ff5c5c');
+  ctx.fillStyle = grad;
+  drawRoundedRect(ctx, x, y, w, h, h / 2);
+  ctx.fill();
+
+  ctx.fillStyle = '#ffffff';
+  ctx.font = `500 ${fontSize}px sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(fyLabel, x + w / 2, y + h / 2 + 2);
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'alphabetic';
+}
+
+function drawLpmcStackedBrand(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  startY: number,
+  fontSize: number,
+  lineHeight: number
+) {
+  const lines: Array<{ first: string; rest: string; allBold?: boolean }> = [
+    { first: 'L', rest: 'ocal' },
+    { first: 'P', rest: 'roject' },
+    { first: 'M', rest: 'onitoring' },
+    { first: 'C', rest: 'ommittee' },
+    { first: 'Functionality', rest: '', allBold: true },
+  ];
+
+  ctx.fillStyle = '#000000';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'alphabetic';
+
+  lines.forEach((item, idx) => {
+    const ly = startY + idx * lineHeight;
+    if (item.allBold) {
+      ctx.font = `700 ${fontSize}px sans-serif`;
+      ctx.fillText(item.first, x, ly);
+    } else {
+      ctx.font = `700 ${fontSize}px sans-serif`;
+      ctx.fillText(item.first, x, ly);
+      const fw = ctx.measureText(item.first).width;
+      ctx.font = `400 ${fontSize}px sans-serif`;
+      ctx.fillText(item.rest, x + fw, ly);
+    }
+  });
+}
+
+function drawStylizedLrbiEyebrow(
+  ctx: CanvasRenderingContext2D,
+  startX: number,
+  y: number,
+  fontSize = 30
+) {
+  const segments: Array<{ text: string; bold: boolean }> = [
+    { text: 'L', bold: true },
+    { text: 'OCAL ', bold: false },
+    { text: 'R', bold: true },
+    { text: 'OADS & ', bold: false },
+    { text: 'B', bold: true },
+    { text: 'RIDGES ', bold: false },
+    { text: 'I', bold: true },
+    { text: 'NVENTORY', bold: false },
+  ];
+
+  let x = startX;
+  ctx.fillStyle = '#081b3b';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'alphabetic';
+
+  for (const seg of segments) {
+    ctx.font = seg.bold
+      ? `800 ${fontSize + 2}px sans-serif`
+      : `400 ${fontSize}px sans-serif`;
+    ctx.fillText(seg.text, x, y);
+    x += ctx.measureText(seg.text).width;
+  }
+}
+
+function drawChamferedBannerPanel(
+  ctx: CanvasRenderingContext2D,
+  y: number,
+  w: number,
+  h: number,
+  cut: number
+) {
+  const r = 34;
+  ctx.beginPath();
+  ctx.moveTo(0, y);
+  ctx.lineTo(w - cut - r, y);
+  ctx.quadraticCurveTo(w - cut, y, w - cut + r * 0.7, y + r * 0.7);
+  ctx.lineTo(w - r * 0.7, y + cut - r * 0.7);
+  ctx.quadraticCurveTo(w, y + cut, w, y + cut + r);
+  ctx.lineTo(w, y + h - cut - r);
+  ctx.quadraticCurveTo(w, y + h - cut, w - r * 0.7, y + h - cut + r * 0.7);
+  ctx.lineTo(w - cut + r * 0.7, y + h - r * 0.7);
+  ctx.quadraticCurveTo(w - cut, y + h, w - cut - r, y + h);
+  ctx.lineTo(0, y + h);
+  ctx.closePath();
+}
+
+/* ===========================
+   LRBI TITLE / INTRO / CLOSING SLIDES
+=========================== */
+
+async function renderLrbiTitleSlideBytes(
+  asOfDate: string,
+  fyLabel: string,
+  dilgImg: HTMLImageElement | null,
+  bpImg: HTMLImageElement | null,
+  pdmuImg: HTMLImageElement | null
+): Promise<Uint8Array> {
+  const width = 1920;
+  const height = 1080;
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return new Uint8Array(0);
+
+  ctx.fillStyle = '#fdfaf5';
+  ctx.fillRect(0, 0, width, height);
+  drawBridgeWatermark(ctx, width, height, 0.62);
+
+  // Top-left 3 logos
+  drawThreeLogosRow(ctx, 108, 108, 86, 12, dilgImg, bpImg, pdmuImg);
+
+  // Top-right FY label
+  ctx.fillStyle = '#081b3b';
+  ctx.font = '800 72px sans-serif';
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillText(fyLabel, width - 108, 174);
+
+  // Big stacked title
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#081b3b';
+  ctx.font = '800 132px sans-serif';
+  ctx.fillText('LOCAL ROADS', 108, 448);
+  ctx.fillText('& BRIDGES', 108, 590);
+  ctx.fillText('INVENTORY', 108, 732);
+
+  // Date subtitle
+  const subY = 810;
+  ctx.font = '400 32px sans-serif';
+  const pre = 'LGU Compliance Update as of ';
+  ctx.fillText(pre, 118, subY);
+  const preW = ctx.measureText(pre).width;
+  ctx.font = '800 32px sans-serif';
+  ctx.fillText(asOfDate, 118 + preW, subY);
+
+  return canvasToPngBytes(canvas);
+}
+
+async function renderLrbiNarrativeSlideBytes(params: {
+  fyYear: string;
+  paragraphs: RichTextRun[][];
+  panelWidth: number;
+  dilgImg: HTMLImageElement | null;
+  bpImg: HTMLImageElement | null;
+  pdmuImg: HTMLImageElement | null;
+}): Promise<Uint8Array> {
+  const { fyYear, paragraphs, panelWidth, dilgImg, bpImg, pdmuImg } = params;
+
+  const width = 1920;
+  const height = 1080;
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return new Uint8Array(0);
+
+  ctx.fillStyle = '#fdfaf5';
+  ctx.fillRect(0, 0, width, height);
+  drawBridgeWatermark(ctx, width, height, 0.81);
+
+  // Top-left header
+  drawStylizedLrbiEyebrow(ctx, 112, 174, 46);
+  ctx.fillStyle = '#081b3b';
+  ctx.font = '400 40px sans-serif';
+  ctx.fillText('FY ', 112, 220);
+  const fyW = ctx.measureText('FY ').width;
+  ctx.font = '800 40px sans-serif';
+  ctx.fillText(fyYear, 112 + fyW, 220);
+
+  // Top-right 3 logos
+  const logoSize = 90;
+  const logoGap = 12;
+  const logosW = getThreeLogosRowWidth(logoSize, logoGap, bpImg);
+  drawThreeLogosRow(
+    ctx,
+    width - 108 - logosW,
+    112,
+    logoSize,
+    logoGap,
+    dilgImg,
+    bpImg,
+    pdmuImg
+  );
+
+  // Left-anchored pale-blue chamfered panel
+  const panelY = 322;
+  const panelH = 532;
+  ctx.fillStyle = '#d6eaf2';
+  drawChamferedBannerPanel(ctx, panelY, panelWidth, panelH, 92);
+  ctx.fill();
+
+  let cursorY = panelY + 80;
+  const textX = 110;
+  const textMaxW = panelWidth - 210;
+  for (const para of paragraphs) {
+    cursorY = drawRichParagraph(ctx, para, {
+      x: textX,
+      y: cursorY,
+      maxWidth: textMaxW,
+      fontSize: 36,
+      lineHeight: 52,
+      color: '#081b3b',
+      justify: para.length > 1 || (para[0]?.text.length || 0) > 25,
+    });
+    cursorY += 38;
+  }
+
+  return canvasToPngBytes(canvas);
+}
+
+/* ===========================
+   LPMC TITLE / INTRO / CLOSING SLIDES
+=========================== */
+
+async function renderLpmcTitleSlideBytes(
+  asOfDate: string,
+  fyLabel: string,
+  dilgImg: HTMLImageElement | null,
+  bpImg: HTMLImageElement | null,
+  pdmuImg: HTMLImageElement | null
+): Promise<Uint8Array> {
+  const width = 1920;
+  const height = 1080;
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return new Uint8Array(0);
+
+  ctx.fillStyle = '#fff6f6';
+  ctx.fillRect(0, 0, width, height);
+  drawLpmcSoftDotGrid(ctx, width, height);
+
+  drawLpmcStackedBrand(ctx, 108, 240, 152, 152);
+  drawLpmcFyPill(ctx, 1286, 108, 526, 152, fyLabel, 74);
+
+  ctx.fillStyle = '#000000';
+  ctx.font = '700 30px sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillText(`LGU Compliance Status as of ${asOfDate}`, 120, 954);
+
+  const logoSize = 86;
+  const logoGap = 12;
+  const logosW = getThreeLogosRowWidth(logoSize, logoGap, bpImg);
+  drawThreeLogosRow(
+    ctx,
+    width - 114 - logosW,
+    884,
+    logoSize,
+    logoGap,
+    dilgImg,
+    bpImg,
+    pdmuImg,
+    '#be123c'
+  );
+
+  return canvasToPngBytes(canvas);
+}
+
+async function renderLpmcNarrativeSlideBytes(params: {
+  fyLabel: string;
+  paragraphs: RichTextRun[][];
+  dilgImg: HTMLImageElement | null;
+  bpImg: HTMLImageElement | null;
+  pdmuImg: HTMLImageElement | null;
+}): Promise<Uint8Array> {
+  const { fyLabel, paragraphs, dilgImg, bpImg, pdmuImg } = params;
+
+  const width = 1920;
+  const height = 1080;
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return new Uint8Array(0);
+
+  ctx.fillStyle = '#fff6f6';
+  ctx.fillRect(0, 0, width, height);
+  drawLpmcSoftDotGrid(ctx, width, height);
+
+  // Large rounded warm-white card
+  ctx.fillStyle = '#fffef9';
+  drawRoundedRect(ctx, 370, 108, 1620, 864, 86);
+  ctx.fill();
+
+  // Left sidebar mini stacked LPMC title
+  drawLpmcStackedBrand(ctx, 108, 148, 39, 41);
+
+  // Bottom-left 3 logos
+  drawThreeLogosRow(ctx, 108, 896, 74, 10, dilgImg, bpImg, pdmuImg, '#be123c');
+
+  // Top-right FY pill
+  drawLpmcFyPill(ctx, 1512, 108, 300, 88, fyLabel, 42);
+
+  let cursorY = 304;
+  for (const para of paragraphs) {
+    const isShort = para.length === 1 && para[0].text.length < 25;
+    cursorY = drawRichParagraph(ctx, para, {
+      x: 452,
+      y: cursorY,
+      maxWidth: 1356,
+      fontSize: 40,
+      lineHeight: 58,
+      color: '#000000',
+      justify: !isShort,
+    });
+    cursorY += 56;
+  }
+
+  return canvasToPngBytes(canvas);
+}
+
+/* ===========================
+   INFRASTRUCTURE AUDIT TITLE / INTRO / CLOSING SLIDES
+=========================== */
+
+async function renderIaTitleSlideBytes(
+  asOfDate: string,
+  dilgImg: HTMLImageElement | null,
+  bpImg: HTMLImageElement | null,
+  pdmuImg: HTMLImageElement | null
+): Promise<Uint8Array> {
+  const width = 1920;
+  const height = 1080;
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return new Uint8Array(0);
+
+  ctx.fillStyle = '#f9f8e6';
+  ctx.fillRect(0, 0, width, height);
+  drawBuildingWatermark(ctx, width, height);
+
+  // Top-left 3 logos
+  drawThreeLogosRow(ctx, 108, 110, 74, 10, dilgImg, bpImg, pdmuImg, '#061534');
+
+  // Stacked Infrastructure / Audit / Program title
+  ctx.fillStyle = '#000000';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'alphabetic';
+
+  ctx.font = '700 184px sans-serif';
+  ctx.fillText('I', 104, 448);
+  const iW = ctx.measureText('I').width;
+  ctx.font = '400 184px sans-serif';
+  ctx.fillText('nfrastructure', 104 + iW, 448);
+
+  ctx.font = '700 184px sans-serif';
+  ctx.fillText('A', 104, 608);
+  const aW = ctx.measureText('A').width;
+  ctx.font = '400 184px sans-serif';
+  ctx.fillText('udit', 104 + aW, 608);
+
+  ctx.font = '400 184px sans-serif';
+  ctx.fillText('Program', 104, 766);
+
+  // Bottom-left date line
+  const dateY = 964;
+  ctx.fillStyle = '#1f2937';
+  ctx.font = '400 32px sans-serif';
+  const pre = 'LGU Compliance Update as of ';
+  ctx.fillText(pre, 108, dateY);
+  const preW = ctx.measureText(pre).width;
+  ctx.font = '700 32px sans-serif';
+  ctx.fillText(asOfDate, 108 + preW, dateY);
+
+  return canvasToPngBytes(canvas);
+}
+
+async function renderIaNarrativeSlideBytes(params: {
+  paragraphs: RichTextRun[][];
+  centerLastLine?: boolean;
+  dilgImg: HTMLImageElement | null;
+  bpImg: HTMLImageElement | null;
+  pdmuImg: HTMLImageElement | null;
+}): Promise<Uint8Array> {
+  const { paragraphs, centerLastLine = false, dilgImg, bpImg, pdmuImg } = params;
+
+  const width = 1920;
+  const height = 1080;
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return new Uint8Array(0);
+
+  ctx.fillStyle = '#f9f8e6';
+  ctx.fillRect(0, 0, width, height);
+  drawBuildingWatermark(ctx, width, height);
+
+  // Top-center 3 logos
+  const logoSize = 74;
+  const logoGap = 10;
+  const logosW = getThreeLogosRowWidth(logoSize, logoGap, bpImg);
+  drawThreeLogosRow(
+    ctx,
+    (width - logosW) / 2,
+    110,
+    logoSize,
+    logoGap,
+    dilgImg,
+    bpImg,
+    pdmuImg,
+    '#061534'
+  );
+
+  let cursorY = 344;
+  paragraphs.forEach((para, idx) => {
+    const isLastCentered = centerLastLine && idx === paragraphs.length - 1;
+    if (isLastCentered) {
+      ctx.fillStyle = '#000000';
+      ctx.font = '400 44px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(para.map((r) => r.text).join(''), width / 2, cursorY + 26);
+      ctx.textAlign = 'left';
+      cursorY += 72;
+    } else {
+      cursorY = drawRichParagraph(ctx, para, {
+        x: 342,
+        y: cursorY,
+        maxWidth: 1236,
+        fontSize: 42,
+        lineHeight: 56,
+        color: '#000000',
+        justify: true,
+      });
+      cursorY += 68;
+    }
+  });
+
+  return canvasToPngBytes(canvas);
+}
+
+/* ===========================
+   1. LPMC PARSER & MATRIX RENDERER (LIGHT RED / SOFT ROSE)
 =========================== */
 
 function parsePercentValue(raw: string): number | null {
@@ -752,7 +1488,6 @@ async function renderLpmcProvincePngBytes(
     provinceRecords.reduce((acc, r) => acc + r.ratingPercent, 0) / rowCount;
   const totalLacking = provinceRecords.reduce((acc, r) => acc + r.lackingCount, 0);
 
-  // Light Red / Soft Rose theme
   ctx.fillStyle = '#fff8f8';
   ctx.fillRect(0, 0, width, height);
 
@@ -893,7 +1628,7 @@ async function renderLpmcProvincePngBytes(
 }
 
 /* ===========================
-   2. INFRASTRUCTURE AUDIT PARSER & RENDERER (DEEP NAVY)
+   2. INFRASTRUCTURE AUDIT PARSER & MATRIX RENDERER (DEEP NAVY)
 =========================== */
 
 function isProvinceSummaryRowName(raw: string): boolean {
@@ -1160,7 +1895,6 @@ async function renderIaProvincePngBytes(
     }
   });
 
-  // Auto-sized pill so full title never clips
   const badgeText = 'DILG CARAGA • PROVINCE INFRASTRUCTURE AUDIT MATRIX';
   ctx.font = '800 13px sans-serif';
   const badgeW = Math.max(430, Math.ceil(ctx.measureText(badgeText).width) + 36);
@@ -1264,7 +1998,7 @@ async function renderIaProvincePngBytes(
 }
 
 /* ===========================
-   3. LRBI RENDERERS (DEEP TEAL 16:9 SLIDES + SUMMARY)
+   3. LRBI DATA SLIDES (SUMMARY + 5 PROVINCES)
 =========================== */
 
 function getLrbiSlideRowFill(classification: RoadClassification): string {
@@ -1278,87 +2012,6 @@ function getLrbiSlideRowFill(classification: RoadClassification): string {
     case 'Barangay Road':
       return '#f6c4c8';
   }
-}
-
-function drawBridgeWatermark(
-  ctx: CanvasRenderingContext2D,
-  width: number,
-  height: number
-) {
-  ctx.save();
-  ctx.globalAlpha = 0.085;
-  ctx.fillStyle = '#0b5d7f';
-  ctx.strokeStyle = '#0b5d7f';
-
-  const towerX = width * 0.635;
-  const towerW = 36;
-  ctx.fillRect(towerX, 0, towerW, height * 0.94);
-  ctx.fillRect(towerX + 74, 0, towerW, height * 0.94);
-  ctx.fillRect(towerX - 6, height * 0.14, towerW * 2 + 86, 22);
-  ctx.fillRect(towerX - 6, height * 0.62, towerW * 2 + 86, 20);
-
-  ctx.lineWidth = 4;
-  for (let i = 0; i < 10; i++) {
-    const startY = 38 + i * 28;
-    ctx.beginPath();
-    ctx.moveTo(towerX + 110, startY);
-    ctx.lineTo(width, startY + 120 + i * 24);
-    ctx.stroke();
-
-    ctx.beginPath();
-    ctx.moveTo(towerX, startY + 20);
-    ctx.lineTo(width * 0.25, height * 0.92);
-    ctx.stroke();
-  }
-
-  ctx.beginPath();
-  ctx.moveTo(width * 0.22, height * 0.95);
-  ctx.lineTo(width, height * 0.91);
-  ctx.lineTo(width, height);
-  ctx.lineTo(width * 0.22, height);
-  ctx.closePath();
-  ctx.fill();
-  ctx.restore();
-}
-
-function drawLrbiLogos(
-  ctx: CanvasRenderingContext2D,
-  width: number,
-  marginX: number,
-  logoY: number,
-  logoSize: number,
-  dilgImg: HTMLImageElement | null,
-  bpImg: HTMLImageElement | null,
-  pdmuImg: HTMLImageElement | null
-) {
-  const logoGap = 10;
-  const activeLogos = [
-    { img: dilgImg, fallback: 'DILG' },
-    ...(bpImg ? [{ img: bpImg, fallback: 'BP' }] : []),
-    { img: pdmuImg, fallback: 'PDMU' },
-  ];
-  const totalLogosW =
-    activeLogos.length * logoSize + (activeLogos.length - 1) * logoGap;
-  const logosStartX = width - marginX - totalLogosW;
-
-  activeLogos.forEach((logo, idx) => {
-    const lx = logosStartX + idx * (logoSize + logoGap);
-    if (logo.img) {
-      ctx.drawImage(logo.img, lx, logoY, logoSize, logoSize);
-    } else {
-      ctx.fillStyle = '#ffffff';
-      drawRoundedRect(ctx, lx, logoY, logoSize, logoSize, 8);
-      ctx.fill();
-      ctx.strokeStyle = '#0b5d7f';
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
-      ctx.fillStyle = '#0b5d7f';
-      ctx.font = '900 13px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText(logo.fallback, lx + logoSize / 2, logoY + logoSize / 2 + 5);
-      ctx.textAlign = 'left';
-    }
-  });
 }
 
 async function renderLrbiActionPlanSummaryBytes(
@@ -1388,26 +2041,8 @@ async function renderLrbiActionPlanSummaryBytes(
 
   drawBridgeWatermark(ctx, width, height);
 
-  // Stylized LOCAL ROADS & BRIDGES INVENTORY
-  const segments = [
-    { text: 'L', bold: true },
-    { text: 'OCAL ', bold: false },
-    { text: 'R', bold: true },
-    { text: 'OADS & ', bold: false },
-    { text: 'B', bold: true },
-    { text: 'RIDGES ', bold: false },
-    { text: 'I', bold: true },
-    { text: 'NVENTORY', bold: false },
-  ];
-  let eyebrowX = 112;
+  drawStylizedLrbiEyebrow(ctx, 112, 130, 28);
   ctx.fillStyle = '#0f2744';
-  ctx.textAlign = 'left';
-  for (const seg of segments) {
-    ctx.font = seg.bold ? '800 30px sans-serif' : '400 28px sans-serif';
-    ctx.fillText(seg.text, eyebrowX, 130);
-    eyebrowX += ctx.measureText(seg.text).width;
-  }
-
   ctx.font = '400 23px sans-serif';
   const prefix = 'Update as of ';
   ctx.fillText(prefix, 112, 156);
@@ -1415,7 +2050,10 @@ async function renderLrbiActionPlanSummaryBytes(
   ctx.font = '700 23px sans-serif';
   ctx.fillText(asOfDate, 112 + prefixW, 156);
 
-  drawLrbiLogos(ctx, width, 96, 102, 60, dilgImg, bpImg, pdmuImg);
+  const logoSize = 60;
+  const logoGap = 10;
+  const logosW = getThreeLogosRowWidth(logoSize, logoGap, bpImg);
+  drawThreeLogosRow(ctx, width - 96 - logosW, 102, logoSize, logoGap, dilgImg, bpImg, pdmuImg);
 
   ctx.fillStyle = '#0b5d7f';
   ctx.font = '800 58px sans-serif';
@@ -1569,7 +2207,10 @@ async function renderLrbiProvinceSlideBytes(params: {
   ctx.font = '800 22px sans-serif';
   ctx.fillText(asOfDate, marginX + prefixW, 198);
 
-  drawLrbiLogos(ctx, width, marginX, 74, 54, dilgImg, bpImg, pdmuImg);
+  const logoSize = 54;
+  const logoGap = 10;
+  const logosW = getThreeLogosRowWidth(logoSize, logoGap, bpImg);
+  drawThreeLogosRow(ctx, width - marginX - logosW, 74, logoSize, logoGap, dilgImg, bpImg, pdmuImg);
 
   const tableTop = 230;
   const legendY = 1036;
@@ -1743,7 +2384,11 @@ export default function ExportAllReportsButton({
     setStatusText('Loading live sheets...');
 
     try {
-      const cacheTag = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      const now = new Date();
+      const fyYear = String(now.getFullYear());
+      const fyLabel = `FY ${fyYear}`;
+      const asOfDate = formatAsOfDate();
+      const cacheTag = `${now.getTime()}-${Math.random().toString(36).slice(2, 6)}`;
 
       const [dilgImg, bpImg, pdmuImg, lrbiRes, lpmcRes, iaRes] =
         await Promise.all([
@@ -1761,12 +2406,51 @@ export default function ExportAllReportsButton({
             .catch(() => ''),
         ]);
 
-      const asOfDate = formatAsOfDate();
       const zipEntries: ZipEntryInput[] = [];
 
-      // 1. LRBI Slides (Action Plan Summary + 5 Provinces with Part 1 & 2 split)
+      // =====================================================
+      // 1. LRBI DECK (Title + Intro + Summary + Provinces + Closing)
+      // =====================================================
       if (lrbiRes && lrbiRes.ok) {
-        setStatusText('Rendering LRBI slides...');
+        setStatusText('Rendering LRBI deck...');
+        let lrbiSeq = 1;
+        const nextLrbiPrefix = () => String(lrbiSeq++).padStart(2, '0');
+
+        const lrbiTitleBytes = await renderLrbiTitleSlideBytes(
+          asOfDate,
+          fyLabel,
+          dilgImg,
+          bpImg,
+          pdmuImg
+        );
+        if (lrbiTitleBytes.length > 0) {
+          zipEntries.push({
+            path: `01-LRBI/${nextLrbiPrefix()}-lrbi-title.png`,
+            data: lrbiTitleBytes,
+          });
+        }
+
+        const lrbiIntroBytes = await renderLrbiNarrativeSlideBytes({
+          fyYear,
+          panelWidth: 1476,
+          paragraphs: [
+            [
+              {
+                text: `In support of the Department's efforts to consolidate and monitor the progressive submission and updating of Local Government Units' (LGUs) Local Roads and Bridges Inventory (LRBI) data in the Roads and Bridges Information System (RBIS), which will be reflected in the ${fyLabel} Local Roads and Bridges Inventory, a newly designated System of Designated Statistics (SDS) of the Philippine Statistics Authority (PSA), we respectfully seek the continued support and assistance of our Field Officers in carrying out their respective roles and responsibilities, consistent with DILG Memorandum Circular No. 2024-162.`,
+              },
+            ],
+          ],
+          dilgImg,
+          bpImg,
+          pdmuImg,
+        });
+        if (lrbiIntroBytes.length > 0) {
+          zipEntries.push({
+            path: `01-LRBI/${nextLrbiPrefix()}-lrbi-introduction.png`,
+            data: lrbiIntroBytes,
+          });
+        }
+
         if (lrbiRes.regionalSummary && lrbiRes.regionalSummary.rows.length > 0) {
           const summaryBytes = await renderLrbiActionPlanSummaryBytes(
             lrbiRes.regionalSummary,
@@ -1777,7 +2461,7 @@ export default function ExportAllReportsButton({
           );
           if (summaryBytes.length > 0) {
             zipEntries.push({
-              path: '01-LRBI/00-summary-of-rbis-action-plan-submission.png',
+              path: `01-LRBI/${nextLrbiPrefix()}-summary-of-rbis-action-plan-submission.png`,
               data: summaryBytes,
             });
           }
@@ -1786,8 +2470,7 @@ export default function ExportAllReportsButton({
         const lrbiProvinces = Array.isArray(lrbiRes.provinces)
           ? lrbiRes.provinces
           : [];
-        for (let pIdx = 0; pIdx < lrbiProvinces.length; pIdx++) {
-          const prov = lrbiProvinces[pIdx];
+        for (const prov of lrbiProvinces) {
           if (!prov.rows || prov.rows.length === 0) continue;
 
           const chunks: LrbiApiRow[][] =
@@ -1798,9 +2481,7 @@ export default function ExportAllReportsButton({
                 ]
               : [prov.rows];
 
-          const orderPrefix = String(pIdx + 1).padStart(2, '0');
           const provSlug = slugify(prov.province);
-
           for (let cIdx = 0; cIdx < chunks.length; cIdx++) {
             const bytes = await renderLrbiProvinceSlideBytes({
               title: prov.exportTitle,
@@ -1813,20 +2494,98 @@ export default function ExportAllReportsButton({
             if (bytes.length > 0) {
               const partSuffix = chunks.length > 1 ? `-part-${cIdx + 1}` : '';
               zipEntries.push({
-                path: `01-LRBI/${orderPrefix}-${provSlug}-lrbi-summary${partSuffix}.png`,
+                path: `01-LRBI/${nextLrbiPrefix()}-${provSlug}-lrbi-summary${partSuffix}.png`,
                 data: bytes,
               });
             }
           }
         }
+
+        const lrbiClosingBytes = await renderLrbiNarrativeSlideBytes({
+          fyYear,
+          panelWidth: 1400,
+          paragraphs: [
+            [
+              { text: 'In this regard, please take note that the ' },
+              {
+                text: 'submission of Annex A - Certification is due on the last working day of the year, December 29, 2026.',
+                bold: true,
+              },
+            ],
+            [
+              {
+                text: "Your continued commitment and active support are vital in ensuring the completeness, accuracy, and timely updating of LGUs' LRBI data in the RBIS.",
+              },
+            ],
+            [{ text: 'Thank you.' }],
+          ],
+          dilgImg,
+          bpImg,
+          pdmuImg,
+        });
+        if (lrbiClosingBytes.length > 0) {
+          zipEntries.push({
+            path: `01-LRBI/${nextLrbiPrefix()}-lrbi-closing.png`,
+            data: lrbiClosingBytes,
+          });
+        }
       }
 
-      // 2. LPMC Provincial Matrix PNGs (Light Red / Soft Rose)
+      // =====================================================
+      // 2. LPMC DECK (Title + Intro + 6 Provinces + Closing)
+      // =====================================================
       const lpmcRecords = lpmcRes ? parseLpmcCsv(lpmcRes) : [];
       if (lpmcRecords.length > 0) {
-        setStatusText('Rendering LPMC images...');
+        setStatusText('Rendering LPMC deck...');
+        let lpmcSeq = 1;
+        const nextLpmcPrefix = () => String(lpmcSeq++).padStart(2, '0');
+
+        const lpmcTitleBytes = await renderLpmcTitleSlideBytes(
+          asOfDate,
+          fyLabel,
+          dilgImg,
+          bpImg,
+          pdmuImg
+        );
+        if (lpmcTitleBytes.length > 0) {
+          zipEntries.push({
+            path: `02-LPMC/${nextLpmcPrefix()}-lpmc-title.png`,
+            data: lpmcTitleBytes,
+          });
+        }
+
+        const lpmcIntroBytes = await renderLpmcNarrativeSlideBytes({
+          fyLabel,
+          paragraphs: [
+            [
+              {
+                text: 'In support of strengthening the functionality of Local Project Monitoring Committees (LPMCs) and in preparation for the FY 2027 SubayBAYANI Awards, we earnestly seek our Field Officers’ active assistance in ',
+              },
+              {
+                text: 'ensuring that all LGUs fulfill the prescribed LPMC requirements, particularly the timely submission of required documents, monitoring reports, and other supporting means of verification within the established deadlines.',
+                bold: true,
+              },
+            ],
+            [
+              { text: `As of ${asOfDate},`, bold: true },
+              { text: ' the following presents the ' },
+              { text: 'current LPMC compliance status', bold: true },
+              { text: ' of the LGUs for your reference.' },
+            ],
+          ],
+          dilgImg,
+          bpImg,
+          pdmuImg,
+        });
+        if (lpmcIntroBytes.length > 0) {
+          zipEntries.push({
+            path: `02-LPMC/${nextLpmcPrefix()}-lpmc-introduction.png`,
+            data: lpmcIntroBytes,
+          });
+        }
+
         const lpmcProvinces = Array.from(
-          new Set([...KNOWN_PROVINCES, ...lpmcRecords.map((r) => r.province)])
+          new Set([...DECK_PROVINCE_ORDER, ...lpmcRecords.map((r) => r.province)])
         );
         for (const prov of lpmcProvinces) {
           const provRows = lpmcRecords.filter(
@@ -1842,19 +2601,95 @@ export default function ExportAllReportsButton({
           );
           if (bytes.length > 0) {
             zipEntries.push({
-              path: `02-LPMC/${slugify(prov)}-lpmc-summary.png`,
+              path: `02-LPMC/${nextLpmcPrefix()}-${slugify(prov)}-lpmc-summary.png`,
               data: bytes,
             });
           }
         }
+
+        const lpmcClosingBytes = await renderLpmcNarrativeSlideBytes({
+          fyLabel,
+          paragraphs: [
+            [
+              {
+                text: 'All applicable submissions shall be transmitted through the Document Management System (DMS) to ensure proper documentation, tracking, and consolidation.',
+                bold: true,
+              },
+            ],
+            [
+              {
+                text: 'Your dedicated support is vital in promoting functional and responsive LPMCs, strengthening participatory project monitoring, and ensuring that project implementation concerns are properly documented, monitored, and acted upon.',
+              },
+            ],
+            [{ text: 'Thank you.' }],
+          ],
+          dilgImg,
+          bpImg,
+          pdmuImg,
+        });
+        if (lpmcClosingBytes.length > 0) {
+          zipEntries.push({
+            path: `02-LPMC/${nextLpmcPrefix()}-lpmc-closing.png`,
+            data: lpmcClosingBytes,
+          });
+        }
       }
 
-      // 3. Infrastructure Audit Provincial Matrix PNGs (Deep Navy Blue)
+      // =====================================================
+      // 3. INFRASTRUCTURE AUDIT DECK (Title + Intro + 6 Provinces + Closing)
+      // =====================================================
       const iaRecords = iaRes ? parseIaCsv(iaRes) : [];
       if (iaRecords.length > 0) {
-        setStatusText('Rendering Infra Audit images...');
+        setStatusText('Rendering Infra Audit deck...');
+        let iaSeq = 1;
+        const nextIaPrefix = () => String(iaSeq++).padStart(2, '0');
+
+        const iaTitleBytes = await renderIaTitleSlideBytes(
+          asOfDate,
+          dilgImg,
+          bpImg,
+          pdmuImg
+        );
+        if (iaTitleBytes.length > 0) {
+          zipEntries.push({
+            path: `03-Infrastructure-Audit/${nextIaPrefix()}-ia-title.png`,
+            data: iaTitleBytes,
+          });
+        }
+
+        const iaIntroBytes = await renderIaNarrativeSlideBytes({
+          paragraphs: [
+            [
+              { text: 'In preparation for the completion of the ' },
+              {
+                text: 'Infrastructure Audit (IA) Program by CY 2027',
+                bold: true,
+              },
+              {
+                text: ', we seek our Field Officers’ active assistance in ensuring that all concerned LGUs comply with the prescribed program requirements and complete the necessary activities and submissions within the established timelines.',
+              },
+            ],
+            [
+              { text: 'As of ' },
+              { text: `${asOfDate},`, bold: true },
+              {
+                text: ' the following presents the current status of LGU compliance under the Infrastructure Audit Program for your reference.',
+              },
+            ],
+          ],
+          dilgImg,
+          bpImg,
+          pdmuImg,
+        });
+        if (iaIntroBytes.length > 0) {
+          zipEntries.push({
+            path: `03-Infrastructure-Audit/${nextIaPrefix()}-ia-introduction.png`,
+            data: iaIntroBytes,
+          });
+        }
+
         const iaProvinces = Array.from(
-          new Set([...KNOWN_PROVINCES, ...iaRecords.map((r) => r.province)])
+          new Set([...DECK_PROVINCE_ORDER, ...iaRecords.map((r) => r.province)])
         );
         for (const prov of iaProvinces) {
           const provRows = iaRecords.filter(
@@ -1870,10 +2705,41 @@ export default function ExportAllReportsButton({
           );
           if (bytes.length > 0) {
             zipEntries.push({
-              path: `03-Infrastructure-Audit/${slugify(prov)}-ia-summary.png`,
+              path: `03-Infrastructure-Audit/${nextIaPrefix()}-${slugify(prov)}-ia-summary.png`,
               data: bytes,
             });
           }
+        }
+
+        const iaClosingBytes = await renderIaNarrativeSlideBytes({
+          paragraphs: [
+            [
+              { text: 'All applicable ' },
+              {
+                text: 'submissions shall be transmitted through the Document Management System (DMS)',
+                bold: true,
+              },
+              {
+                text: ' to ensure proper documentation, tracking, and consolidation.',
+              },
+            ],
+            [
+              {
+                text: 'Your continued support is vital in ensuring the effective implementation of the Infrastructure Audit Program, strengthening LGU compliance, and facilitating the timely completion of audit requirements, validation activities, and necessary documentation by CY 2027.',
+              },
+            ],
+            [{ text: 'Thank you.' }],
+          ],
+          centerLastLine: true,
+          dilgImg,
+          bpImg,
+          pdmuImg,
+        });
+        if (iaClosingBytes.length > 0) {
+          zipEntries.push({
+            path: `03-Infrastructure-Audit/${nextIaPrefix()}-ia-closing.png`,
+            data: iaClosingBytes,
+          });
         }
       }
 
@@ -1881,9 +2747,9 @@ export default function ExportAllReportsButton({
         throw new Error('No report images could be generated from live sheets.');
       }
 
-      setStatusText(`Packaging ${zipEntries.length} PNGs...`);
+      setStatusText(`Packaging ${zipEntries.length} slides...`);
       const zipBlob = buildZipBlob(zipEntries);
-      const dateStamp = new Date().toISOString().slice(0, 10);
+      const dateStamp = now.toISOString().slice(0, 10);
       const url = URL.createObjectURL(zipBlob);
       const link = document.createElement('a');
       link.href = url;
@@ -1893,7 +2759,7 @@ export default function ExportAllReportsButton({
       document.body.removeChild(link);
       URL.revokeObjectURL(url);
 
-      setStatusText(`Downloaded (${zipEntries.length} PNGs)`);
+      setStatusText(`Downloaded (${zipEntries.length} slides)`);
       setTimeout(() => setStatusText(''), 3500);
     } catch (err) {
       setErrorText(
@@ -1911,7 +2777,7 @@ export default function ExportAllReportsButton({
         type="button"
         disabled={isExporting}
         onClick={handleExportAll}
-        title="Downloads all LRBI, LPMC, and Infrastructure Audit PNG reports in one organized ZIP file"
+        title="Downloads complete LRBI, LPMC, and Infrastructure Audit slide decks (Title, Intro, Data, and Closing) in one organized ZIP file"
         className={
           className ||
           'cursor-pointer rounded-xl bg-emerald-700 px-3.5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-emerald-800 disabled:cursor-wait disabled:opacity-70'
