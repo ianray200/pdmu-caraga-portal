@@ -1,139 +1,336 @@
-'use client';
+import { NextResponse } from 'next/server';
+import zlib from 'zlib';
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import PortalPageShell from '@/components/PortalPageShell';
+const LRBI_TRACKER_FILE_ID = (
+  process.env.PDMU_LRBI_SHEET_ID || '1MV4vbhVKaEytSTU06qPLPtVWuhLVXI6i'
+).trim();
 
-const FALLBACK_LRBI_CSV_URL =
+const FALLBACK_PUBLISHED_CSV_URL =
   'https://docs.google.com/spreadsheets/d/e/2PACX-1vSgi-qqDrdgHQWy7zhHMSaIupvX3M3JJW6f4lsy_c-Y73hQm8frROcBEtQyoJCDnw/pub?output=csv';
 
-const PROVINCE_CSV_URLS: Record<string, string> = {
-  'Agusan del Norte':
-    'https://docs.google.com/spreadsheets/d/e/2PACX-1vSgi-qqDrdgHQWy7zhHMSaIupvX3M3JJW6f4lsy_c-Y73hQm8frROcBEtQyoJCDnw/pub?output=csv',
-  'Agusan del Sur': '',
-  'Surigao del Norte': '',
-  'Surigao del Sur': '',
-  'Dinagat Islands': '',
-};
-
-const CARAGA_PROVINCES = [
+const PROVINCE_TAB_ORDER = [
   'Agusan del Norte',
   'Agusan del Sur',
   'Dinagat Islands',
   'Surigao del Norte',
   'Surigao del Sur',
-];
+] as const;
 
-const RBIS_ACTION_PLAN_ROWS = [
-  { area: 'Butuan City', totalLgus: 1, submitted: 1, rate: '100.00%' },
-  { area: 'Agusan del Norte', totalLgus: 12, submitted: 12, rate: '100.00%' },
-  { area: 'Agusan del Sur', totalLgus: 15, submitted: 15, rate: '100.00%' },
-  { area: 'Surigao del Norte', totalLgus: 22, submitted: 21, rate: '95.45%' },
-  { area: 'Surigao del Sur', totalLgus: 20, submitted: 20, rate: '100.00%' },
-  { area: 'Dinagat Islands', totalLgus: 8, submitted: 8, rate: '100.00%' },
-];
+export type RoadClassification =
+  | 'Provincial Road'
+  | 'City Road'
+  | 'Municipal Road'
+  | 'Barangay Road';
 
-const ADN_ROAD_INVENTORY_ROWS = [
-  {
-    classification: 'Provincial Road',
-    lgu: 'N/A',
-    enrolledKm: '251.83',
-    compliance: '100.00%',
-    badgeTone: 'sky',
-  },
-  {
-    classification: 'City Road',
-    lgu: 'City of Butuan',
-    enrolledKm: '145.472',
-    compliance: '100.00%',
-    badgeTone: 'amber',
-  },
-  {
-    classification: 'City Road',
-    lgu: 'City of Cabadbaran',
-    enrolledKm: '23.846',
-    compliance: '89.91%',
-    badgeTone: 'amber',
-  },
-  {
-    classification: 'Municipal Road',
-    lgu: 'Buenavista',
-    enrolledKm: 'No Inventory Enrolled',
-    compliance: '0.00%',
-    badgeTone: 'emerald',
-  },
-  {
-    classification: 'Municipal Road',
-    lgu: 'Carmen',
-    enrolledKm: 'No Inventory Enrolled',
-    compliance: '0.00%',
-    badgeTone: 'emerald',
-  },
-  {
-    classification: 'Municipal Road',
-    lgu: 'Jabonga',
-    enrolledKm: 'No Inventory Enrolled',
-    compliance: '0.00%',
-    badgeTone: 'emerald',
-  },
-  {
-    classification: 'Municipal Road',
-    lgu: 'Kitcharao',
-    enrolledKm: '8.689',
-    compliance: '58.80%',
-    badgeTone: 'emerald',
-  },
-  {
-    classification: 'Municipal Road',
-    lgu: 'Las Nieves',
-    enrolledKm: 'No Inventory Enrolled',
-    compliance: '0.00%',
-    badgeTone: 'emerald',
-  },
-  {
-    classification: 'Municipal Road',
-    lgu: 'Magallanes',
-    enrolledKm: 'No Inventory Enrolled',
-    compliance: '0.00%',
-    badgeTone: 'emerald',
-  },
-  {
-    classification: 'Municipal Road',
-    lgu: 'Nasipit',
-    enrolledKm: 'No Inventory Enrolled',
-    compliance: '0.00%',
-    badgeTone: 'emerald',
-  },
-  {
-    classification: 'Municipal Road',
-    lgu: 'Santiago',
-    enrolledKm: 'No Inventory Enrolled',
-    compliance: '0.00%',
-    badgeTone: 'emerald',
-  },
-  {
-    classification: 'Municipal Road',
-    lgu: 'Tubay',
-    enrolledKm: 'No Inventory Enrolled',
-    compliance: '0.00%',
-    badgeTone: 'emerald',
-  },
-  {
-    classification: 'Municipal Road',
-    lgu: 'RTR',
-    enrolledKm: 'No Inventory Enrolled',
-    compliance: '0.00%',
-    badgeTone: 'emerald',
-  },
-];
-
-const PAGE_SIZE = 15;
-
-interface LrbiRecord {
+export interface LrbiApiRow {
   province: string;
+  classification: RoadClassification;
   municipality: string;
-  enrolledLength: string;
-  targetRoadLength: string;
+  enrolledKm: number;
+  enrolledDisplay: string;
+  targetKm: number;
+  targetDisplay: string;
+  compliancePercent: number;
+  complianceDisplay: string;
+  rawCompliance: string;
+  remarks: string;
+  batchTrained: string;
   cells: string[];
+}
+
+export interface LrbiProvincePayload {
+  province: string;
+  exportTitle: string;
+  latestDateLabel: string;
+  headers: string[];
+  keyColIndices: {
+    classification: number;
+    municipality: number;
+    enrolled: number;
+    target: number;
+    compliance: number;
+  };
+  rows: LrbiApiRow[];
+}
+
+const NO_STORE_HEADERS = {
+  'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0',
+  Pragma: 'no-cache',
+};
+
+function decodeXmlEntities(input: string): string {
+  return input
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&#x([0-9a-fA-F]+);/g, (_, hex: string) =>
+      String.fromCharCode(parseInt(hex, 16))
+    )
+    .replace(/&#(\d+);/g, (_, dec: string) =>
+      String.fromCharCode(parseInt(dec, 10))
+    );
+}
+
+function unzipEntries(buffer: Buffer): Map<string, Buffer> {
+  const entries = new Map<string, Buffer>();
+  let eocdOffset = -1;
+  const minOffset = Math.max(0, buffer.length - 65557);
+
+  for (let i = buffer.length - 22; i >= minOffset; i--) {
+    if (buffer.readUInt32LE(i) === 0x06054b50) {
+      eocdOffset = i;
+      break;
+    }
+  }
+
+  if (eocdOffset === -1) {
+    throw new Error('Invalid XLSX archive (missing EOCD).');
+  }
+
+  const entryCount = buffer.readUInt16LE(eocdOffset + 10);
+  let cdOffset = buffer.readUInt32LE(eocdOffset + 16);
+
+  for (let i = 0; i < entryCount; i++) {
+    if (cdOffset + 46 > buffer.length) break;
+    if (buffer.readUInt32LE(cdOffset) !== 0x02014b50) break;
+
+    const compressionMethod = buffer.readUInt16LE(cdOffset + 10);
+    const compressedSize = buffer.readUInt32LE(cdOffset + 20);
+    const fileNameLen = buffer.readUInt16LE(cdOffset + 28);
+    const extraLen = buffer.readUInt16LE(cdOffset + 30);
+    const commentLen = buffer.readUInt16LE(cdOffset + 32);
+    const localHeaderOffset = buffer.readUInt32LE(cdOffset + 42);
+
+    const fileName = buffer
+      .subarray(cdOffset + 46, cdOffset + 46 + fileNameLen)
+      .toString('utf8');
+
+    cdOffset += 46 + fileNameLen + extraLen + commentLen;
+
+    if (
+      localHeaderOffset + 30 <= buffer.length &&
+      buffer.readUInt32LE(localHeaderOffset) === 0x04034b50
+    ) {
+      const localFnLen = buffer.readUInt16LE(localHeaderOffset + 26);
+      const localExtraLen = buffer.readUInt16LE(localHeaderOffset + 28);
+      const dataStart = localHeaderOffset + 30 + localFnLen + localExtraLen;
+      const compressedData = buffer.subarray(
+        dataStart,
+        dataStart + compressedSize
+      );
+
+      if (compressionMethod === 0) {
+        entries.set(fileName, compressedData);
+      } else if (compressionMethod === 8) {
+        try {
+          entries.set(fileName, zlib.inflateRawSync(compressedData));
+        } catch {
+          // Skip unreadable entry
+        }
+      }
+    }
+  }
+
+  return entries;
+}
+
+function getAttr(tagAttrs: string, attrName: string): string {
+  const regex = new RegExp(`\\b${attrName}="([^"]*)"`, 'i');
+  const match = tagAttrs.match(regex);
+  return match ? decodeXmlEntities(match[1]) : '';
+}
+
+function colLettersToIndex(letters: string): number {
+  let result = 0;
+  const upper = letters.toUpperCase();
+  for (let i = 0; i < upper.length; i++) {
+    result = result * 26 + (upper.charCodeAt(i) - 64);
+  }
+  return Math.max(0, result - 1);
+}
+
+function parsePercentStyleIndices(stylesXml: string): Set<number> {
+  const percentNumFmtIds = new Set<number>([9, 10]);
+
+  const numFmtRegex = /<numFmt\b([^>]*?)\/?>/g;
+  let nfMatch: RegExpExecArray | null;
+  while ((nfMatch = numFmtRegex.exec(stylesXml)) !== null) {
+    const attrs = nfMatch[1];
+    const id = parseInt(getAttr(attrs, 'numFmtId'), 10);
+    const code = getAttr(attrs, 'formatCode');
+    if (Number.isFinite(id) && /%/.test(code.replace(/\\./g, ''))) {
+      percentNumFmtIds.add(id);
+    }
+  }
+
+  const percentStyles = new Set<number>();
+  const cellXfsMatch = stylesXml.match(/<cellXfs\b[^>]*>([\s\S]*?)<\/cellXfs>/);
+  if (!cellXfsMatch) return percentStyles;
+
+  const xfRegex = /<xf\b([^>]*?)(?:\/>|>[\s\S]*?<\/xf>)/g;
+  let xfMatch: RegExpExecArray | null;
+  let idx = 0;
+  while ((xfMatch = xfRegex.exec(cellXfsMatch[1])) !== null) {
+    const numFmtId = parseInt(getAttr(xfMatch[1], 'numFmtId'), 10);
+    if (Number.isFinite(numFmtId) && percentNumFmtIds.has(numFmtId)) {
+      percentStyles.add(idx);
+    }
+    idx++;
+  }
+
+  return percentStyles;
+}
+
+function parseSharedStrings(sharedXml: string): string[] {
+  const strings: string[] = [];
+  const siRegex = /<si\b[^>]*>([\s\S]*?)<\/si>/g;
+  let siMatch: RegExpExecArray | null;
+  while ((siMatch = siRegex.exec(sharedXml)) !== null) {
+    const inner = siMatch[1];
+    const tRegex = /<t\b[^>]*>([\s\S]*?)<\/t>/g;
+    let tMatch: RegExpExecArray | null;
+    let combined = '';
+    while ((tMatch = tRegex.exec(inner)) !== null) {
+      combined += decodeXmlEntities(tMatch[1]);
+    }
+    strings.push(combined);
+  }
+  return strings;
+}
+
+function parseWorksheetXml(
+  sheetXml: string,
+  sharedStrings: string[],
+  percentStyles: Set<number>
+): string[][] {
+  const rows: string[][] = [];
+  const rowRegex = /<row\b([^>]*?)(?:\/>|>([\s\S]*?)<\/row>)/g;
+  let rowMatch: RegExpExecArray | null;
+
+  while ((rowMatch = rowRegex.exec(sheetXml)) !== null) {
+    const rowBody = rowMatch[2] || '';
+    if (!rowBody) continue;
+
+    const currentRow: string[] = [];
+    const cellRegex = /<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g;
+    let cellMatch: RegExpExecArray | null;
+    let fallbackCol = 0;
+
+    while ((cellMatch = cellRegex.exec(rowBody)) !== null) {
+      const attrs = cellMatch[1];
+      const cellBody = cellMatch[2] || '';
+      const ref = getAttr(attrs, 'r');
+      const colLettersMatch = ref.match(/^([A-Z]+)/i);
+      const colIdx = colLettersMatch
+        ? colLettersToIndex(colLettersMatch[1])
+        : fallbackCol;
+      fallbackCol = colIdx + 1;
+
+      while (currentRow.length <= colIdx) {
+        currentRow.push('');
+      }
+
+      if (!cellBody) continue;
+
+      const cellType = getAttr(attrs, 't');
+      const styleIdx = parseInt(getAttr(attrs, 's'), 10);
+
+      if (cellType === 'inlineStr') {
+        const tRegex = /<t\b[^>]*>([\s\S]*?)<\/t>/g;
+        let tMatch: RegExpExecArray | null;
+        let text = '';
+        while ((tMatch = tRegex.exec(cellBody)) !== null) {
+          text += decodeXmlEntities(tMatch[1]);
+        }
+        currentRow[colIdx] = text.trim();
+        continue;
+      }
+
+      const vMatch = cellBody.match(/<v>([\s\S]*?)<\/v>/);
+      if (!vMatch) continue;
+      const rawVal = vMatch[1];
+
+      if (cellType === 's') {
+        const strIdx = parseInt(rawVal, 10);
+        currentRow[colIdx] = (sharedStrings[strIdx] || '').trim();
+      } else if (cellType === 'e' || cellType === 'str') {
+        currentRow[colIdx] = decodeXmlEntities(rawVal).trim();
+      } else if (cellType === 'b') {
+        currentRow[colIdx] = rawVal === '1' ? 'TRUE' : 'FALSE';
+      } else {
+        const num = Number(rawVal);
+        if (Number.isFinite(num)) {
+          if (Number.isFinite(styleIdx) && percentStyles.has(styleIdx)) {
+            currentRow[colIdx] = `${(num * 100).toFixed(2)}%`;
+          } else {
+            currentRow[colIdx] = String(Number(num.toFixed(6)));
+          }
+        } else {
+          currentRow[colIdx] = decodeXmlEntities(rawVal).trim();
+        }
+      }
+    }
+
+    if (currentRow.some((c) => c.trim().length > 0)) {
+      rows.push(currentRow);
+    }
+  }
+
+  return rows;
+}
+
+function parseXlsxSheets(buffer: Buffer): Map<string, string[][]> {
+  const entries = unzipEntries(buffer);
+  const workbookXml = entries.get('xl/workbook.xml')?.toString('utf8') || '';
+  const relsXml =
+    entries.get('xl/_rels/workbook.xml.rels')?.toString('utf8') || '';
+  const sharedXml =
+    entries.get('xl/sharedStrings.xml')?.toString('utf8') || '';
+  const stylesXml = entries.get('xl/styles.xml')?.toString('utf8') || '';
+
+  const sharedStrings = sharedXml ? parseSharedStrings(sharedXml) : [];
+  const percentStyles = stylesXml
+    ? parsePercentStyleIndices(stylesXml)
+    : new Set<number>([9, 10]);
+
+  const relMap = new Map<string, string>();
+  const relRegex = /<Relationship\b([^>]*?)\/?>/g;
+  let relMatch: RegExpExecArray | null;
+  while ((relMatch = relRegex.exec(relsXml)) !== null) {
+    const id = getAttr(relMatch[1], 'Id');
+    let target = getAttr(relMatch[1], 'Target');
+    if (id && target) {
+      target = target.replace(/^\/+/, '');
+      if (!target.startsWith('xl/')) {
+        target = `xl/${target}`;
+      }
+      relMap.set(id, target);
+    }
+  }
+
+  const sheets = new Map<string, string[][]>();
+  const sheetRegex = /<sheet\b([^>]*?)\/?>/g;
+  let sheetMatch: RegExpExecArray | null;
+  while ((sheetMatch = sheetRegex.exec(workbookXml)) !== null) {
+    const attrs = sheetMatch[1];
+    const name = getAttr(attrs, 'name').trim();
+    const rId = getAttr(attrs, 'r:id') || getAttr(attrs, 'id');
+    const targetPath = relMap.get(rId);
+    if (!name || !targetPath) continue;
+
+    const sheetBuf = entries.get(targetPath);
+    if (!sheetBuf) continue;
+    const rows = parseWorksheetXml(
+      sheetBuf.toString('utf8'),
+      sharedStrings,
+      percentStyles
+    );
+    sheets.set(name, rows);
+  }
+
+  return sheets;
 }
 
 function parseCsvRows(csvText: string): string[][] {
@@ -184,1076 +381,456 @@ function parseCsvRows(csvText: string): string[][] {
   return rows.filter((row) => row.some((cell) => cell.length > 0));
 }
 
-function extractProvinceName(text: string): string {
-  const cleaned = text.trim();
-  if (!cleaned) return '';
-
-  const lower = cleaned.toLowerCase();
+function canonicalProvinceName(raw: string): string {
+  const lower = raw.toLowerCase();
   if (lower.includes('agusan del norte')) return 'Agusan del Norte';
   if (lower.includes('agusan del sur')) return 'Agusan del Sur';
+  if (lower.includes('dinagat')) return 'Dinagat Islands';
   if (lower.includes('surigao del norte')) return 'Surigao del Norte';
   if (lower.includes('surigao del sur')) return 'Surigao del Sur';
-  if (lower.includes('dinagat')) return 'Dinagat Islands';
-
-  return cleaned;
+  return raw.trim();
 }
 
-function parseNumericValue(val: string): number {
-  if (!val) return 0;
-  const cleaned = val.replace(/,/g, '').replace(/[^0-9.-]/g, '').trim();
+function getExportTitleForProvince(province: string): string {
+  if (province === 'Agusan del Norte') {
+    return 'AGUSAN DEL NORTE & BUTUAN CITY';
+  }
+  return province.toUpperCase();
+}
+
+function normalizeClassification(raw: string): RoadClassification | null {
+  const lower = raw.trim().toLowerCase();
+  if (!lower) return null;
+  if (lower.includes('provincial')) return 'Provincial Road';
+  if (lower.includes('city')) return 'City Road';
+  if (lower.includes('municipal')) return 'Municipal Road';
+  if (lower.includes('barangay') || lower.includes('brgy')) {
+    return 'Barangay Road';
+  }
+  return null;
+}
+
+function parseNumeric(raw: string): number {
+  if (!raw) return 0;
+  const trimmed = raw.trim();
+  if (trimmed.startsWith('#')) return 0;
+  const cleaned = trimmed.replace(/,/g, '').replace(/[^0-9.-]/g, '');
   const num = parseFloat(cleaned);
   return Number.isFinite(num) ? num : 0;
 }
 
-function formatKm(num: number): string {
-  return num.toLocaleString('en-US', {
-    minimumFractionDigits: 3,
+function formatEnrolledKmDisplay(km: number): string {
+  if (!Number.isFinite(km) || km <= 0) return 'No Inventory Enrolled';
+  return km.toLocaleString('en-US', {
+    minimumFractionDigits: 2,
     maximumFractionDigits: 3,
   });
 }
 
-function findLastMatchingColumn(
-  headers: string[],
-  predicate: (lowerHeader: string) => boolean
+function resolveCompliancePercent(
+  rawCell: string,
+  enrolledKm: number,
+  targetKm: number
 ): number {
-  for (let i = headers.length - 1; i >= 0; i--) {
-    if (predicate((headers[i] || '').toLowerCase())) {
-      return i;
+  const trimmed = (rawCell || '').trim();
+  const upper = trimmed.toUpperCase();
+
+  // Explicit rule: #DIV/0! or any formula error automatically becomes 0.00%
+  if (
+    upper.includes('#DIV') ||
+    upper.includes('#VALUE') ||
+    upper.includes('#REF') ||
+    upper.includes('#N/A') ||
+    upper.includes('#NAME') ||
+    upper.includes('ERR')
+  ) {
+    return 0;
+  }
+
+  if (trimmed.includes('%')) {
+    const parsed = parseFloat(trimmed.replace(/,/g, '').replace('%', '').trim());
+    if (Number.isFinite(parsed)) {
+      // Explicit rule: any rating exceeding 100% automatically caps at 100.00%
+      return Math.min(100, Math.max(0, Number(parsed.toFixed(2))));
+    }
+  } else if (trimmed) {
+    const parsed = parseFloat(trimmed.replace(/,/g, ''));
+    if (Number.isFinite(parsed)) {
+      const asPercent =
+        targetKm > 0 && Math.abs(parsed - enrolledKm / targetKm) < 0.05
+          ? parsed * 100
+          : parsed <= 10
+          ? parsed * 100
+          : parsed;
+      return Math.min(100, Math.max(0, Number(asPercent.toFixed(2))));
     }
   }
-  return -1;
+
+  if (targetKm > 0 && enrolledKm > 0) {
+    const computed = (enrolledKm / targetKm) * 100;
+    return Math.min(100, Math.max(0, Number(computed.toFixed(2))));
+  }
+
+  return 0;
 }
 
-function parseSheetCsv(
-  csvText: string,
-  forcedProvince?: string
-): {
-  headers: string[];
-  records: LrbiRecord[];
-  enrolledColIndex: number;
-  targetColIndex: number;
-  municipalityColIndex: number;
-} {
-  const rows = parseCsvRows(csvText);
-  if (rows.length === 0) {
-    return {
-      headers: [],
-      records: [],
-      enrolledColIndex: -1,
-      targetColIndex: -1,
-      municipalityColIndex: -1,
-    };
-  }
-
-  const maxCols = rows.reduce((max, r) => Math.max(max, r.length), 0);
-  const firstRow = rows[0] || [];
-  const secondRow = rows[1] || [];
-
-  const secondRowLooksLikeSubheader =
-    secondRow.length > 0 &&
-    secondRow.some((cell) => {
-      const c = cell.toLowerCase();
-      return (
-        c.includes('city/') ||
-        c.includes('municipality') ||
-        c.includes('total no.') ||
-        c.includes('total road') ||
-        c.includes('target road') ||
-        c.includes('overall length') ||
-        c.includes('road classification')
-      );
-    });
-
-  let headers: string[] = [];
-  let dataStartIndex = 1;
-  let headerBannerProvince = forcedProvince || '';
-
-  if (secondRowLooksLikeSubheader) {
-    dataStartIndex = 2;
-    const detectedBanner = extractProvinceName(firstRow.join(' '));
-    if (detectedBanner && CARAGA_PROVINCES.includes(detectedBanner)) {
-      headerBannerProvince = detectedBanner;
-    }
-
-    headers = Array.from({ length: maxCols }, (_, idx) => {
-      const top = (firstRow[idx] || '').trim();
-      const sub = (secondRow[idx] || '').trim();
-      if (sub) return sub;
-      if (top && !top.toLowerCase().includes('region xiii')) return top;
-      return idx === 0 ? 'Province / Classification' : `Column ${idx + 1}`;
-    });
-  } else {
-    const foundIdx = rows.findIndex(
-      (r) => r.filter((cell) => cell.trim().length > 0).length >= 2
-    );
-    const hIdx = foundIdx >= 0 ? foundIdx : 0;
-    dataStartIndex = hIdx + 1;
-    const rawHeaders = rows[hIdx] || [];
-    headers = Array.from({ length: maxCols }, (_, idx) => {
-      const h = (rawHeaders[idx] || '').trim();
-      return h || `Column ${idx + 1}`;
-    });
-  }
-
-  const provinceColIndex = headers.findIndex((h) =>
-    h.toLowerCase().includes('province')
+function extractDateLabelFromHeader(header: string): string {
+  const match = header.match(
+    /(?:as\s+of|as)\s+([A-Za-z]+\s+\d{1,2},?\s*\d{4})/i
   );
+  if (match && match[1]) {
+    return match[1].replace(/\s+/g, ' ').trim();
+  }
+  return new Date().toLocaleDateString('en-US', {
+    month: 'long',
+    day: 'numeric',
+    year: 'numeric',
+  });
+}
 
-  const municipalityColIndex = headers.findIndex((h) => {
-    const lower = h.toLowerCase();
-    return (
-      lower.includes('municipality') ||
-      lower.includes('city/ municipality') ||
-      lower.includes('city/municipality') ||
-      lower.includes('city_municipality') ||
-      lower.includes('lgu') ||
-      lower === 'city'
-    );
+function buildProvincePayload(
+  rawProvinceName: string,
+  rawRows: string[][]
+): LrbiProvincePayload {
+  const province = canonicalProvinceName(rawProvinceName);
+  const maxCols = rawRows.reduce((m, r) => Math.max(m, r.length), 0);
+
+  let headerRowIdx = rawRows.findIndex((r) =>
+    r.some((c) => {
+      const lower = (c || '').toLowerCase();
+      return (
+        lower.includes('road classification') ||
+        lower.includes('city/ municipality') ||
+        lower.includes('city/municipality')
+      );
+    })
+  );
+  if (headerRowIdx === -1) {
+    headerRowIdx = rawRows.length > 1 ? 1 : 0;
+  }
+
+  const topBannerRow = headerRowIdx > 0 ? rawRows[headerRowIdx - 1] || [] : [];
+  const subHeaderRow = rawRows[headerRowIdx] || [];
+  const dataRows = rawRows.slice(headerRowIdx + 1);
+
+  const headers = Array.from({ length: maxCols }, (_, idx) => {
+    const sub = (subHeaderRow[idx] || '').trim();
+    const top = (topBannerRow[idx] || '').trim();
+    if (sub) return sub;
+    if (top && !top.toLowerCase().includes('region xiii')) return top;
+    return `Column ${idx + 1}`;
   });
 
-  const enrolledColIndex = findLastMatchingColumn(headers, (lower) =>
-    lower.includes('total overall length enrolled')
+  const classificationColIdx = Math.max(
+    0,
+    headers.findIndex((h) => h.toLowerCase().includes('road classification'))
   );
 
-  const exactTargetColIndex = findLastMatchingColumn(
-    headers,
-    (lower) =>
-      lower.includes('target road length (km)') ||
-      lower === 'target road length'
-  );
-  const targetColIndex =
-    exactTargetColIndex !== -1
-      ? exactTargetColIndex
-      : findLastMatchingColumn(headers, (lower) =>
-          lower.includes('target road length')
-        );
-
-  let currentGroupProvince = headerBannerProvince;
-
-  const records: LrbiRecord[] = rows
-    .slice(dataStartIndex)
-    .map((rawRow) => {
-      const cells = Array.from({ length: maxCols }, (_, idx) =>
-        (rawRow[idx] || '').trim()
+  const municipalityColIdx = Math.max(
+    1,
+    headers.findIndex((h) => {
+      const lower = h.toLowerCase();
+      return (
+        lower.includes('city/ municipality') ||
+        lower.includes('city/municipality') ||
+        lower.includes('municipality')
       );
-
-      const joinedRow = cells.join(' ');
-      const matchedBannerProv = extractProvinceName(joinedRow);
-
-      const isGroupHeaderRow =
-        matchedBannerProv &&
-        CARAGA_PROVINCES.some(
-          (p) => p.toLowerCase() === matchedBannerProv.toLowerCase()
-        ) &&
-        cells.filter((c) => c.length > 0).length <= 2 &&
-        (municipalityColIndex === -1 ||
-          !(cells[municipalityColIndex] || '').trim());
-
-      if (isGroupHeaderRow) {
-        currentGroupProvince = matchedBannerProv;
-        return null;
-      }
-
-      const rowProvince =
-        forcedProvince ||
-        (provinceColIndex !== -1 && (cells[provinceColIndex] || '').trim()
-          ? extractProvinceName(cells[provinceColIndex])
-          : currentGroupProvince);
-
-      const rowMunicipality =
-        municipalityColIndex !== -1
-          ? (cells[municipalityColIndex] || '').trim()
-          : '';
-
-      const enrolledLength =
-        enrolledColIndex !== -1 ? (cells[enrolledColIndex] || '').trim() : '';
-
-      const targetRoadLength =
-        targetColIndex !== -1 ? (cells[targetColIndex] || '').trim() : '';
-
-      const hasAnyMeaningfulCell = cells.some(
-        (c) => c.length > 0 && c.toLowerCase() !== 'n/a'
-      );
-      if (!hasAnyMeaningfulCell && !rowMunicipality) {
-        return null;
-      }
-
-      return {
-        province: rowProvince || 'Unassigned',
-        municipality: rowMunicipality,
-        enrolledLength,
-        targetRoadLength,
-        cells,
-      };
     })
-    .filter((item): item is LrbiRecord => item !== null);
+  );
+
+  // Pick the LAST "Total Overall Length Enrolled" column whose values are NOT target percentages (fixes ADN Col 31 typo header)
+  let enrolledColIdx = -1;
+  for (let c = headers.length - 1; c >= 0; c--) {
+    const lower = (headers[c] || '').toLowerCase();
+    if (!lower.includes('total overall length enrolled')) continue;
+
+    const sampleVals = dataRows
+      .slice(0, 12)
+      .map((r) => (r[c] || '').trim())
+      .filter(Boolean);
+    const looksLikePercentCol =
+      sampleVals.length > 0 &&
+      sampleVals.every((v) => v.includes('%'));
+
+    if (!looksLikePercentCol) {
+      enrolledColIdx = c;
+      break;
+    }
+  }
+
+  // Fallback if no header matched
+  if (enrolledColIdx === -1) {
+    for (let c = headers.length - 1; c >= 0; c--) {
+      if ((headers[c] || '').toLowerCase().includes('overall length')) {
+        enrolledColIdx = c;
+        break;
+      }
+    }
+  }
+
+  // Target Road Length (Km)
+  let targetColIdx = -1;
+  for (let c = headers.length - 1; c >= 0; c--) {
+    const lower = (headers[c] || '').toLowerCase();
+    if (lower.includes('target road length (km)')) {
+      targetColIdx = c;
+      break;
+    }
+  }
+  if (targetColIdx === -1) {
+    for (let c = headers.length - 1; c >= 0; c--) {
+      const lower = (headers[c] || '').toLowerCase();
+      if (lower.includes('target road length') && !lower.includes('%')) {
+        targetColIdx = c;
+        break;
+      }
+    }
+  }
+
+  const remarksColIdx = headers.findIndex((h) =>
+    h.toLowerCase().includes('remarks')
+  );
+  const batchColIdx = headers.findIndex((h) =>
+    h.toLowerCase().includes('batch trained')
+  );
+
+  // Detect the Compliance Rating column (located after BATCH TRAINED / targetColIdx)
+  let complianceColIdx = -1;
+  const searchStart = Math.max(batchColIdx + 1, targetColIdx + 1, enrolledColIdx + 1);
+  for (let c = searchStart; c < maxCols; c++) {
+    let matches = 0;
+    let totalChecked = 0;
+    for (const r of dataRows) {
+      const muni = (r[municipalityColIdx] || '').trim();
+      if (!muni) continue;
+      totalChecked++;
+      const v = (r[c] || '').trim();
+      if (v.includes('%') || v.toUpperCase().includes('#DIV')) {
+        matches++;
+      }
+    }
+    if (totalChecked > 0 && matches >= Math.max(1, Math.floor(totalChecked * 0.4))) {
+      complianceColIdx = c;
+      break;
+    }
+  }
+
+  if (complianceColIdx !== -1 && headers[complianceColIdx].startsWith('Column ')) {
+    headers[complianceColIdx] = 'Compliance Rating';
+  }
+
+  let currentClassification: RoadClassification = 'Provincial Road';
+  const rows: LrbiApiRow[] = [];
+
+  for (const rawRow of dataRows) {
+    const cells = Array.from({ length: maxCols }, (_, idx) =>
+      (rawRow[idx] || '').trim()
+    );
+
+    const firstCellLower = (cells[0] || '').toLowerCase();
+    if (
+      firstCellLower.startsWith('note:') ||
+      firstCellLower.startsWith('total') ||
+      firstCellLower.startsWith('grand total') ||
+      firstCellLower.startsWith('source:')
+    ) {
+      continue;
+    }
+
+    const detectedClass = normalizeClassification(cells[classificationColIdx] || '');
+    if (detectedClass) {
+      currentClassification = detectedClass;
+    }
+
+    const municipality = (cells[municipalityColIdx] || '').trim();
+    if (!municipality) continue;
+
+    const enrolledRaw = enrolledColIdx >= 0 ? cells[enrolledColIdx] || '' : '';
+    const targetRaw = targetColIdx >= 0 ? cells[targetColIdx] || '' : '';
+    const rawCompliance =
+      complianceColIdx >= 0 ? cells[complianceColIdx] || '' : '';
+
+    const enrolledKm = parseNumeric(enrolledRaw);
+    const targetKm = parseNumeric(targetRaw);
+    const compliancePercent = resolveCompliancePercent(
+      rawCompliance,
+      enrolledKm,
+      targetKm
+    );
+    const complianceDisplay = `${compliancePercent.toFixed(2)}%`;
+
+    // Also normalize the compliance cell in `cells` so the raw table never shows #DIV/0! or >100%
+    if (complianceColIdx >= 0) {
+      cells[complianceColIdx] = complianceDisplay;
+    }
+
+    rows.push({
+      province,
+      classification: currentClassification,
+      municipality,
+      enrolledKm,
+      enrolledDisplay: formatEnrolledKmDisplay(enrolledKm),
+      targetKm,
+      targetDisplay: targetKm.toLocaleString('en-US', {
+        minimumFractionDigits: 3,
+        maximumFractionDigits: 3,
+      }),
+      compliancePercent,
+      complianceDisplay,
+      rawCompliance,
+      remarks: remarksColIdx >= 0 ? cells[remarksColIdx] || '' : '',
+      batchTrained: batchColIdx >= 0 ? cells[batchColIdx] || '' : '',
+      cells,
+    });
+  }
+
+  const latestDateLabel =
+    enrolledColIdx >= 0
+      ? extractDateLabelFromHeader(headers[enrolledColIdx] || '')
+      : extractDateLabelFromHeader('');
 
   return {
+    province,
+    exportTitle: getExportTitleForProvince(province),
+    latestDateLabel,
     headers,
-    records,
-    enrolledColIndex,
-    targetColIndex,
-    municipalityColIndex,
+    keyColIndices: {
+      classification: classificationColIdx,
+      municipality: municipalityColIdx,
+      enrolled: enrolledColIdx,
+      target: targetColIdx,
+      compliance: complianceColIdx,
+    },
+    rows,
   };
 }
 
-function escapeCsvCell(value: string): string {
-  const safe = String(value ?? '');
-  if (safe.includes('"') || safe.includes(',') || safe.includes('\n')) {
-    return `"${safe.replace(/"/g, '""')}"`;
-  }
-  return safe;
-}
+export async function GET() {
+  const syncedAt = new Date().toISOString();
 
-export default function Page() {
-  const [headers, setHeaders] = useState<string[]>([]);
-  const [records, setRecords] = useState<LrbiRecord[]>([]);
-  const [keyColIndices, setKeyColIndices] = useState<{
-    municipality: number;
-    enrolled: number;
-    target: number;
-  }>({ municipality: -1, enrolled: -1, target: -1 });
+  // Method 1: Fetch all 5 provincial tabs directly from the Drive/Sheets XLSX export (single fast request)
+  try {
+    const xlsxUrl = `https://docs.google.com/spreadsheets/d/${LRBI_TRACKER_FILE_ID}/export?format=xlsx&_t=${Date.now()}`;
+    const res = await fetch(xlsxUrl, {
+      method: 'GET',
+      cache: 'no-store',
+      redirect: 'follow',
+      headers: {
+        'Cache-Control': 'no-cache, no-store, must-revalidate',
+      },
+    });
 
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
+    if (res.ok) {
+      const arrayBuf = await res.arrayBuffer();
+      const buf = Buffer.from(arrayBuf);
 
-  const [searchQuery, setSearchQuery] = useState('');
-  const [selectedProvince, setSelectedProvince] = useState('All');
-  const [selectedMunicipality, setSelectedMunicipality] = useState('All');
-  const [selectedRowIndex, setSelectedRowIndex] = useState<number>(0);
-  const [currentPage, setCurrentPage] = useState(1);
-  const [showAllDetailFields, setShowAllDetailFields] = useState(false);
-  const [copiedSummary, setCopiedSummary] = useState(false);
+      // Verify ZIP magic bytes ("PK")
+      if (buf.length > 4 && buf[0] === 0x50 && buf[1] === 0x4b) {
+        const sheetsMap = parseXlsxSheets(buf);
+        const provinces: LrbiProvincePayload[] = [];
 
-  const loadLrbiData = useCallback(async (silent = false) => {
-    if (!silent) setIsLoading(true);
-    setError(null);
-
-    try {
-      const configuredSources = CARAGA_PROVINCES.map((prov) => ({
-        province: prov,
-        url: (PROVINCE_CSV_URLS[prov] || '').trim(),
-      })).filter((entry) => entry.url.length > 0);
-
-      const sourcesToFetch =
-        configuredSources.length > 0
-          ? configuredSources
-          : [{ province: '', url: FALLBACK_LRBI_CSV_URL }];
-
-      const results = await Promise.all(
-        sourcesToFetch.map(async (src) => {
-          const separator = src.url.includes('?') ? '&' : '?';
-          const cacheBust = `${separator}_t=${Date.now()}&r=${Math.random()
-            .toString(36)
-            .slice(2, 8)}`;
-          const res = await fetch(`${src.url}${cacheBust}`, {
-            cache: 'no-store',
-            headers: {
-              'Cache-Control': 'no-cache, no-store, must-revalidate',
-              Pragma: 'no-cache',
-            },
-          });
-
-          if (!res.ok) {
-            throw new Error(`HTTP ${res.status}`);
-          }
-
-          const csvText = await res.text();
-          return parseSheetCsv(csvText, src.province || undefined);
-        })
-      );
-
-      const firstWithHeaders = results.find((r) => r.headers.length > 0);
-      const mergedRecords = results.flatMap((r) => r.records);
-
-      setHeaders(firstWithHeaders ? firstWithHeaders.headers : []);
-      setKeyColIndices({
-        municipality: firstWithHeaders ? firstWithHeaders.municipalityColIndex : -1,
-        enrolled: firstWithHeaders ? firstWithHeaders.enrolledColIndex : -1,
-        target: firstWithHeaders ? firstWithHeaders.targetColIndex : -1,
-      });
-      setRecords(mergedRecords);
-      setLastSyncedAt(new Date().toLocaleTimeString());
-    } catch {
-      setHeaders([]);
-      setRecords([]);
-      setError('Unable to load LRBI data from Google Sheet.');
-    } finally {
-      if (!silent) setIsLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    loadLrbiData(false);
-
-    const onVisibilityChange = () => {
-      if (document.visibilityState === 'visible') {
-        loadLrbiData(true);
-      }
-    };
-
-    document.addEventListener('visibilitychange', onVisibilityChange);
-    return () => {
-      document.removeEventListener('visibilitychange', onVisibilityChange);
-    };
-  }, [loadLrbiData]);
-
-  const provinces = useMemo(() => {
-    const fromData = records
-      .map((r) => r.province)
-      .filter((p) => Boolean(p) && p !== 'Unassigned');
-    return ['All', ...Array.from(new Set([...CARAGA_PROVINCES, ...fromData]))];
-  }, [records]);
-
-  const municipalities = useMemo(() => {
-    const scoped =
-      selectedProvince === 'All'
-        ? records
-        : records.filter(
-            (r) => r.province.toLowerCase() === selectedProvince.toLowerCase()
+        for (const tabName of PROVINCE_TAB_ORDER) {
+          const matchingKey = Array.from(sheetsMap.keys()).find(
+            (k) => canonicalProvinceName(k) === tabName
           );
+          if (!matchingKey) continue;
+          const sheetRows = sheetsMap.get(matchingKey);
+          if (sheetRows && sheetRows.length > 0) {
+            provinces.push(buildProvincePayload(tabName, sheetRows));
+          }
+        }
 
-    const unique = Array.from(
-      new Set(scoped.map((r) => r.municipality).filter(Boolean))
-    );
-    return ['All', ...unique];
-  }, [records, selectedProvince]);
-
-  const handleProvinceChange = (nextProvince: string) => {
-    setSelectedProvince(nextProvince);
-    setSelectedMunicipality('All');
-    setCurrentPage(1);
-    setSelectedRowIndex(0);
-  };
-
-  const handleMunicipalityChange = (nextMunicipality: string) => {
-    setSelectedMunicipality(nextMunicipality);
-    setCurrentPage(1);
-    setSelectedRowIndex(0);
-  };
-
-  const filteredRecords = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    return records.filter((rec) => {
-      const matchesProvince =
-        selectedProvince === 'All' ||
-        rec.province.toLowerCase() === selectedProvince.toLowerCase();
-
-      const matchesMunicipality =
-        selectedMunicipality === 'All' ||
-        rec.municipality.toLowerCase() === selectedMunicipality.toLowerCase();
-
-      const matchesSearch =
-        !q ||
-        rec.province.toLowerCase().includes(q) ||
-        rec.municipality.toLowerCase().includes(q) ||
-        rec.cells.some((cell) => cell.toLowerCase().includes(q));
-
-      return matchesProvince && matchesMunicipality && matchesSearch;
-    });
-  }, [records, searchQuery, selectedProvince, selectedMunicipality]);
-
-  const totals = useMemo(() => {
-    let enrolledSum = 0;
-    let targetSum = 0;
-
-    for (const rec of filteredRecords) {
-      enrolledSum += parseNumericValue(rec.enrolledLength);
-      targetSum += parseNumericValue(rec.targetRoadLength);
-    }
-
-    return {
-      enrolledSum,
-      targetSum,
-    };
-  }, [filteredRecords]);
-
-  useEffect(() => {
-    setCurrentPage(1);
-    setSelectedRowIndex(0);
-  }, [searchQuery, records.length]);
-
-  const totalPages = Math.max(1, Math.ceil(filteredRecords.length / PAGE_SIZE));
-  const safePage = Math.min(currentPage, totalPages);
-  const startIndex = (safePage - 1) * PAGE_SIZE;
-  const paginatedRecords = useMemo(
-    () => filteredRecords.slice(startIndex, startIndex + PAGE_SIZE),
-    [filteredRecords, startIndex]
-  );
-
-  const activeRecord =
-    filteredRecords[selectedRowIndex] || paginatedRecords[0] || null;
-
-  const detailItems = useMemo(() => {
-    if (!activeRecord) return [];
-    return headers
-      .map((header, idx) => ({
-        header,
-        value: (activeRecord.cells[idx] || '').trim(),
-      }))
-      .filter((item) => {
-        if (showAllDetailFields) return true;
-        return item.value.length > 0 && item.value !== '—';
-      });
-  }, [activeRecord, headers, showAllDetailFields]);
-
-  const executiveSummaryText = useMemo(() => {
-    const scopeLabel =
-      selectedMunicipality !== 'All'
-        ? `${selectedMunicipality} (${selectedProvince !== 'All' ? selectedProvince : 'Caraga'})`
-        : selectedProvince !== 'All'
-        ? selectedProvince
-        : 'Caraga Region (All LGUs)';
-
-    const noInventoryLgus = ADN_ROAD_INVENTORY_ROWS.filter(
-      (r) => r.enrolledKm.toLowerCase() === 'no inventory enrolled'
-    ).map((r) => r.lgu);
-
-    return [
-      `LRBI & RBIS Executive Summary (${scopeLabel}) — As of December 10, 2026`,
-      `• RBIS Action Plan Submission: 77 out of 78 trained LGUs (98.72%) across Caraga submitted Action Plans; only Placer (Surigao del Norte) remains pending.`,
-      `• Filtered Sheet Scope: ${filteredRecords.length} record(s) with ${formatKm(
-        totals.enrolledSum
-      )} Km total enrolled length vs. ${formatKm(totals.targetSum)} Km target road length.`,
-      `• Agusan del Norte & Butuan City Road Inventory Highlights: Provincial Road (N/A) at 251.83 Km (100.00%), City of Butuan at 145.472 Km (100.00%), City of Cabadbaran at 23.846 Km (89.91%), and Kitcharao at 8.689 Km (58.80%).`,
-      `• LGUs with No Inventory Enrolled (ADN Municipal Roads): ${noInventoryLgus.join(', ')}.`,
-    ].join('\n');
-  }, [selectedProvince, selectedMunicipality, filteredRecords.length, totals]);
-
-  const handleCopySummary = async () => {
-    try {
-      await navigator.clipboard.writeText(executiveSummaryText);
-      setCopiedSummary(true);
-      setTimeout(() => setCopiedSummary(false), 2000);
-    } catch {
-      setCopiedSummary(false);
-    }
-  };
-
-  const handleExportCsv = () => {
-    const lines: string[] = [];
-
-    lines.push('SUMMARY OF RBIS ACTION PLAN SUBMISSION (AS OF DECEMBER 10, 2026)');
-    lines.push('Province / City,Total No. of LGUs,Action Plan Submitted,Submission Rate');
-    for (const row of RBIS_ACTION_PLAN_ROWS) {
-      lines.push(
-        [
-          escapeCsvCell(row.area),
-          escapeCsvCell(String(row.totalLgus)),
-          escapeCsvCell(String(row.submitted)),
-          escapeCsvCell(row.rate),
-        ].join(',')
-      );
-    }
-    lines.push('Total,78,77,98.72%');
-    lines.push('');
-
-    lines.push('AGUSAN DEL NORTE & BUTUAN CITY ROAD INVENTORY UPDATING');
-    lines.push(
-      'Road Classification,City/Municipality,Actual Accomplished Overall Length (km),Compliance Rating'
-    );
-    for (const row of ADN_ROAD_INVENTORY_ROWS) {
-      lines.push(
-        [
-          escapeCsvCell(row.classification),
-          escapeCsvCell(row.lgu),
-          escapeCsvCell(row.enrolledKm),
-          escapeCsvCell(row.compliance),
-        ].join(',')
-      );
-    }
-    lines.push('');
-
-    if (headers.length > 0 && filteredRecords.length > 0) {
-      lines.push('FILTERED LRBI MONITORING SHEET RECORDS');
-      lines.push(headers.map((h) => escapeCsvCell(h)).join(','));
-      for (const rec of filteredRecords) {
-        lines.push(rec.cells.map((c) => escapeCsvCell(c)).join(','));
+        if (provinces.length > 0) {
+          return NextResponse.json(
+            {
+              ok: true,
+              source: 'google_drive_xlsx',
+              syncedAt,
+              provinces,
+            },
+            { status: 200, headers: NO_STORE_HEADERS }
+          );
+        }
       }
     }
+  } catch {
+    // Fall through to Method 2
+  }
 
-    const blob = new Blob([lines.join('\n')], {
-      type: 'text/csv;charset=utf-8;',
-    });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `lrbi-rbis-summary-${new Date().toISOString().slice(0, 10)}.csv`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
-  };
+  // Method 2: Fetch each tab via Google Sheets gviz CSV endpoint
+  try {
+    const gvizResults = await Promise.all(
+      PROVINCE_TAB_ORDER.map(async (tabName) => {
+        const gvizUrl = `https://docs.google.com/spreadsheets/d/${LRBI_TRACKER_FILE_ID}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(
+          tabName
+        )}&_t=${Date.now()}`;
+        const res = await fetch(gvizUrl, {
+          method: 'GET',
+          cache: 'no-store',
+          redirect: 'follow',
+        });
+        if (!res.ok) return null;
+        const text = await res.text();
+        if (!text || text.trim().startsWith('<!DOCTYPE') || text.trim().startsWith('<html')) {
+          return null;
+        }
+        const parsedRows = parseCsvRows(text);
+        if (parsedRows.length < 2) return null;
+        return buildProvincePayload(tabName, parsedRows);
+      })
+    );
 
-  return (
-    <PortalPageShell
-      badge="DILG Programs & Initiatives"
-      title="LRBI"
-      subtitle="Local Roads & Bridges Inventory (LRBI) — RBIS Action Plan submission, road inventory accomplishment, executive summary, and export."
-    >
-      <div className="mx-auto w-full max-w-[1600px] space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-3.5 shadow-sm">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <span
-              className={`inline-flex items-center rounded-full border px-3 py-1 text-xs font-bold ${
-                records.length > 0
-                  ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-                  : 'border-amber-200 bg-amber-50 text-amber-900'
-              }`}
-            >
-              Source: {records.length > 0 ? 'Live Google Sheet' : 'Summary & Sheet'}
-            </span>
-            <span className="text-xs text-slate-500">
-              Update as of December 10, 2026
-              {selectedProvince !== 'All' ? ` • ${selectedProvince}` : ''}
-              {selectedMunicipality !== 'All' ? ` • ${selectedMunicipality}` : ''}
-            </span>
-            {lastSyncedAt && (
-              <span className="text-xs text-slate-500">
-                &bull; Synced at {lastSyncedAt}
-              </span>
-            )}
-            {error && (
-              <span className="text-xs font-medium text-rose-700">
-                &bull; {error}
-              </span>
-            )}
-          </div>
+    const validProvinces = gvizResults.filter(
+      (p): p is LrbiProvincePayload => p !== null && p.rows.length > 0
+    );
 
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={handleExportCsv}
-              className="cursor-pointer rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2 text-xs font-bold text-amber-950 transition hover:bg-amber-100"
-            >
-              Export CSV
-            </button>
-            <button
-              type="button"
-              onClick={() => window.print()}
-              className="cursor-pointer rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-bold text-slate-800 transition hover:bg-slate-50"
-            >
-              Export / Print PDF
-            </button>
-            <button
-              type="button"
-              onClick={() => loadLrbiData(false)}
-              disabled={isLoading}
-              className="cursor-pointer rounded-xl bg-[#061534] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#0d2558] disabled:opacity-60"
-            >
-              {isLoading ? 'Syncing Sheet...' : 'Sync Sheet'}
-            </button>
-          </div>
-        </div>
+    if (validProvinces.length > 0) {
+      return NextResponse.json(
+        {
+          ok: true,
+          source: 'google_sheets_gviz',
+          syncedAt,
+          provinces: validProvinces,
+        },
+        { status: 200, headers: NO_STORE_HEADERS }
+      );
+    }
+  } catch {
+    // Fall through to Method 3
+  }
 
-        <section className="grid grid-cols-1 gap-6 xl:grid-cols-12">
-          <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm xl:col-span-7">
-            <div className="border-b border-slate-200 bg-[#061534] px-6 py-4 text-white">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-amber-300">
-                Local Roads &amp; Bridges Inventory • Update as of December 10, 2026
-              </p>
-              <h2 className="mt-0.5 text-lg font-black">
-                Summary of RBIS Action Plan Submission
-              </h2>
-            </div>
+  // Method 3: Legacy published CSV fallback
+  try {
+    const fallbackRes = await fetch(
+      `${FALLBACK_PUBLISHED_CSV_URL}&_t=${Date.now()}`,
+      { cache: 'no-store' }
+    );
+    if (fallbackRes.ok) {
+      const csvText = await fallbackRes.text();
+      const parsedRows = parseCsvRows(csvText);
+      const adn = buildProvincePayload('Agusan del Norte', parsedRows);
+      return NextResponse.json(
+        {
+          ok: true,
+          source: 'fallback_csv',
+          syncedAt,
+          provinces: [adn],
+        },
+        { status: 200, headers: NO_STORE_HEADERS }
+      );
+    }
+  } catch {
+    // Handled below
+  }
 
-            <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-left">
-                <thead>
-                  <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-600">
-                    <th className="px-4 py-3">Province / City</th>
-                    <th className="px-4 py-3 text-center">Total No. of LGUs</th>
-                    <th className="px-4 py-3 text-center">
-                      Action Plan Submitted of Trained LGUs
-                    </th>
-                    <th className="px-4 py-3 text-right">Submission %</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 text-xs">
-                  {RBIS_ACTION_PLAN_ROWS.map((item) => (
-                    <tr key={item.area} className="hover:bg-slate-50">
-                      <td className="px-4 py-2.5 font-bold text-[#061534]">
-                        {item.area}
-                      </td>
-                      <td className="px-4 py-2.5 text-center font-semibold text-slate-800">
-                        {item.totalLgus}
-                      </td>
-                      <td className="px-4 py-2.5 text-center font-semibold text-slate-800">
-                        {item.submitted}
-                      </td>
-                      <td className="px-4 py-2.5 text-right font-black text-emerald-800">
-                        {item.rate}
-                      </td>
-                    </tr>
-                  ))}
-                  <tr className="border-t-2 border-slate-300 bg-amber-50/70 font-black text-[#061534]">
-                    <td className="px-4 py-3">Total</td>
-                    <td className="px-4 py-3 text-center">78</td>
-                    <td className="px-4 py-3 text-center">77</td>
-                    <td className="px-4 py-3 text-right text-emerald-900">98.72%</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          <div className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-6 shadow-sm xl:col-span-5">
-            <div className="space-y-4">
-              <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-4">
-                <p className="text-xs font-semibold leading-relaxed text-[#061534]">
-                  All <span className="font-black">78 LGUs</span> in the Caraga
-                  Region have undergone training on the use of the Local Roads and
-                  Bridges Information System (LRBIS).
-                </p>
-                <p className="mt-2.5 text-xs font-semibold leading-relaxed text-slate-800">
-                  However, the following LGU in the{' '}
-                  <span className="font-bold text-[#061534]">
-                    Province of Surigao del Norte
-                  </span>{' '}
-                  has yet to submit its respective Action Plan:
-                </p>
-                <ul className="mt-1.5 list-disc pl-5 text-sm font-black text-[#061534]">
-                  <li>Placer</li>
-                </ul>
-              </div>
-
-              <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center rounded-md bg-[#061534] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-300">
-                    Executive Summary
-                  </span>
-                  <button
-                    type="button"
-                    onClick={handleCopySummary}
-                    className="cursor-pointer rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-bold text-slate-700 transition hover:bg-slate-100"
-                  >
-                    {copiedSummary ? 'Copied!' : 'Copy Summary'}
-                  </button>
-                </div>
-                <pre className="mt-2.5 whitespace-pre-wrap font-sans text-xs leading-relaxed text-slate-700">
-                  {executiveSummaryText}
-                </pre>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-6 py-4">
-            <div>
-              <p className="text-[11px] font-bold uppercase tracking-wider text-amber-700">
-                Consolidated Accomplishment Report on Road Inventory Updating
-              </p>
-              <h2 className="mt-0.5 text-lg font-black text-[#061534]">
-                Agusan del Norte &amp; Butuan City (As of December 10, 2026)
-              </h2>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold">
-              <span className="text-slate-500">Legend:</span>
-              <span className="rounded-full border border-sky-200 bg-sky-50 px-2.5 py-0.5 text-sky-900">
-                Provincial Road
-              </span>
-              <span className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-amber-900">
-                City Road
-              </span>
-              <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-emerald-900">
-                Municipal Road
-              </span>
-              <span className="rounded-full border border-rose-200 bg-rose-50 px-2.5 py-0.5 text-rose-900">
-                Barangay Road
-              </span>
-            </div>
-          </div>
-
-          <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-left">
-              <thead>
-                <tr className="border-b border-slate-200 bg-[#061534] text-[11px] font-bold uppercase tracking-wider text-white">
-                  <th className="px-4 py-3">Road Classification</th>
-                  <th className="px-4 py-3">City / Municipality</th>
-                  <th className="px-4 py-3 text-right">
-                    Actual Accomplished Overall Length (km) Enrolled as of Dec 3, 2026
-                  </th>
-                  <th className="px-4 py-3 text-right">Compliance Rating</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 text-xs">
-                {ADN_ROAD_INVENTORY_ROWS.map((row) => {
-                  const rowBg =
-                    row.badgeTone === 'sky'
-                      ? 'bg-sky-50/40'
-                      : row.badgeTone === 'amber'
-                      ? 'bg-amber-50/40'
-                      : 'bg-emerald-50/25';
-
-                  return (
-                    <tr key={`${row.classification}-${row.lgu}`} className={rowBg}>
-                      <td className="px-4 py-2.5 font-bold text-[#061534]">
-                        {row.classification}
-                      </td>
-                      <td className="px-4 py-2.5 font-semibold text-slate-900">
-                        {row.lgu}
-                      </td>
-                      <td className="px-4 py-2.5 text-right font-bold text-slate-800">
-                        {row.enrolledKm}
-                      </td>
-                      <td className="px-4 py-2.5 text-right font-black text-[#061534]">
-                        {row.compliance}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </section>
-
-        <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-              Filtered LGUs / Records
-            </p>
-            <div className="mt-2 flex items-end justify-between">
-              <span className="text-3xl font-black text-[#061534]">
-                {filteredRecords.length}
-              </span>
-              <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-bold text-slate-700">
-                of {records.length} Total
-              </span>
-            </div>
-          </div>
-
-          <div className="rounded-2xl border border-emerald-200 bg-white p-5 shadow-sm">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-700">
-              Total Overall Length Enrolled (Nov 30, 2026)
-            </p>
-            <div className="mt-2 flex items-end justify-between gap-2">
-              <span className="text-2xl font-black text-emerald-800">
-                {formatKm(totals.enrolledSum)}
-              </span>
-              <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800">
-                Km
-              </span>
-            </div>
-          </div>
-
-          <div className="rounded-2xl border border-amber-200 bg-white p-5 shadow-sm">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-amber-800">
-              Target Road Length (Km)
-            </p>
-            <div className="mt-2 flex items-end justify-between gap-2">
-              <span className="text-2xl font-black text-[#061534]">
-                {formatKm(totals.targetSum)}
-              </span>
-              <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-bold text-amber-900">
-                Km Target
-              </span>
-            </div>
-          </div>
-
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-              Active Area Scope
-            </p>
-            <div className="mt-2 flex items-end justify-between gap-2">
-              <span className="truncate text-lg font-black text-[#061534]">
-                {selectedMunicipality !== 'All'
-                  ? selectedMunicipality
-                  : selectedProvince !== 'All'
-                  ? selectedProvince
-                  : 'All Areas'}
-              </span>
-              <span className="shrink-0 rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-bold text-slate-700">
-                {headers.length} Cols
-              </span>
-            </div>
-          </div>
-        </section>
-
-        <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-12 md:items-end">
-            <div className="md:col-span-5">
-              <label
-                htmlFor="lrbi-search"
-                className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-600"
-              >
-                Search LRBI Records
-              </label>
-              <input
-                id="lrbi-search"
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search municipality, province, road length, or status..."
-                className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#061534]"
-              />
-            </div>
-
-            <div className="md:col-span-3">
-              <label
-                htmlFor="lrbi-province"
-                className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-600"
-              >
-                Province
-              </label>
-              <select
-                id="lrbi-province"
-                value={selectedProvince}
-                onChange={(e) => handleProvinceChange(e.target.value)}
-                className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm font-medium text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#061534]"
-              >
-                {provinces.map((prov) => (
-                  <option key={prov} value={prov}>
-                    {prov === 'All' ? 'All Provinces' : prov}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="md:col-span-2">
-              <label
-                htmlFor="lrbi-municipality"
-                className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-600"
-              >
-                City / Municipality
-              </label>
-              <select
-                id="lrbi-municipality"
-                value={selectedMunicipality}
-                onChange={(e) => handleMunicipalityChange(e.target.value)}
-                className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm font-medium text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#061534]"
-              >
-                {municipalities.map((muni) => (
-                  <option key={muni} value={muni}>
-                    {muni === 'All' ? 'All Cities / Mun.' : muni}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="md:col-span-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setSearchQuery('');
-                  setSelectedProvince('All');
-                  setSelectedMunicipality('All');
-                  setCurrentPage(1);
-                  setSelectedRowIndex(0);
-                }}
-                className="w-full cursor-pointer rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-bold text-slate-700 transition hover:bg-slate-50"
-              >
-                Reset Filters
-              </button>
-            </div>
-          </div>
-        </section>
-
-        <section className="grid grid-cols-1 gap-6 xl:grid-cols-12">
-          <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm xl:col-span-8">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-6 py-4">
-              <div>
-                <h2 className="text-lg font-black text-[#061534]">
-                  LRBI Masterlist &amp; Monitoring Table
-                </h2>
-                <p className="text-xs text-slate-500">
-                  Showing {paginatedRecords.length} of {filteredRecords.length}{' '}
-                  records &bull; Page {safePage} of {totalPages}
-                </p>
-              </div>
-              <span className="rounded-full bg-[#061534]/10 px-3 py-1 text-[11px] font-bold text-[#061534]">
-                {PAGE_SIZE} per page
-              </span>
-            </div>
-
-            <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-left">
-                <thead>
-                  <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-600">
-                    {headers.map((header, idx) => {
-                      const isKeyCol =
-                        idx === keyColIndices.municipality ||
-                        idx === keyColIndices.enrolled ||
-                        idx === keyColIndices.target;
-                      return (
-                        <th
-                          key={`th-${idx}`}
-                          className={`whitespace-nowrap px-4 py-3.5 ${
-                            isKeyCol
-                              ? 'bg-amber-50/90 text-[#061534] underline decoration-amber-400 decoration-2 underline-offset-4'
-                              : ''
-                          }`}
-                        >
-                          {header}
-                        </th>
-                      );
-                    })}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 text-sm">
-                  {paginatedRecords.length === 0 ? (
-                    <tr>
-                      <td
-                        colSpan={Math.max(1, headers.length)}
-                        className="px-4 py-10 text-center text-sm text-slate-500"
-                      >
-                        {isLoading
-                          ? 'Loading LRBI records from Google Sheet...'
-                          : 'No LRBI records match the selected filters.'}
-                      </td>
-                    </tr>
-                  ) : (
-                    paginatedRecords.map((rec, rowOffset) => {
-                      const globalIdx = startIndex + rowOffset;
-                      const isSelected = globalIdx === selectedRowIndex;
-                      return (
-                        <tr
-                          key={`row-${globalIdx}`}
-                          onClick={() => setSelectedRowIndex(globalIdx)}
-                          className={`cursor-pointer transition ${
-                            isSelected ? 'bg-amber-50/80' : 'hover:bg-slate-50'
-                          }`}
-                        >
-                          {rec.cells.map((cell, cellIdx) => {
-                            const isEnrolled = cellIdx === keyColIndices.enrolled;
-                            const isTarget = cellIdx === keyColIndices.target;
-                            const isMuni = cellIdx === keyColIndices.municipality;
-                            return (
-                              <td
-                                key={`cell-${globalIdx}-${cellIdx}`}
-                                className={`px-4 py-3 align-top text-xs ${
-                                  isMuni || cellIdx === 0
-                                    ? 'font-bold text-slate-900'
-                                    : isEnrolled
-                                    ? 'bg-emerald-50/40 font-bold text-emerald-800'
-                                    : isTarget
-                                    ? 'bg-amber-50/40 font-bold text-[#061534]'
-                                    : 'text-slate-700'
-                                }`}
-                              >
-                                {cell || '—'}
-                              </td>
-                            );
-                          })}
-                        </tr>
-                      );
-                    })
-                  )}
-                </tbody>
-              </table>
-            </div>
-
-            {filteredRecords.length > 0 && (
-              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-slate-50 px-6 py-3.5">
-                <p className="text-xs font-medium text-slate-600">
-                  Showing{' '}
-                  <span className="font-bold text-slate-900">
-                    {startIndex + 1}
-                  </span>{' '}
-                  to{' '}
-                  <span className="font-bold text-slate-900">
-                    {Math.min(startIndex + PAGE_SIZE, filteredRecords.length)}
-                  </span>{' '}
-                  of{' '}
-                  <span className="font-bold text-slate-900">
-                    {filteredRecords.length}
-                  </span>{' '}
-                  entries
-                </p>
-
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                    disabled={safePage <= 1}
-                    className="cursor-pointer rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
-                  >
-                    Previous
-                  </button>
-
-                  {Array.from({ length: totalPages }, (_, idx) => idx + 1).map(
-                    (pageNum) => (
-                      <button
-                        key={pageNum}
-                        type="button"
-                        onClick={() => setCurrentPage(pageNum)}
-                        className={`min-w-[34px] cursor-pointer rounded-lg px-2.5 py-1.5 text-xs font-bold transition ${
-                          pageNum === safePage
-                            ? 'bg-[#061534] text-white'
-                            : 'border border-slate-300 bg-white text-slate-700 hover:bg-slate-100'
-                        }`}
-                      >
-                        {pageNum}
-                      </button>
-                    )
-                  )}
-
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setCurrentPage((p) => Math.min(totalPages, p + 1))
-                    }
-                    disabled={safePage >= totalPages}
-                    className="cursor-pointer rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
-                  >
-                    Next
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
-
-          <div className="self-start rounded-2xl border border-slate-200 bg-white p-5 shadow-sm xl:col-span-4">
-            <div className="flex items-center justify-between gap-2">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-amber-700">
-                Record Details
-              </p>
-              {activeRecord && (
-                <button
-                  type="button"
-                  onClick={() => setShowAllDetailFields((prev) => !prev)}
-                  className="cursor-pointer rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-bold text-slate-700 transition hover:bg-slate-100"
-                >
-                  {showAllDetailFields ? 'Filled Only' : `All (${headers.length})`}
-                </button>
-              )}
-            </div>
-
-            {activeRecord ? (
-              <div className="mt-3 max-h-[680px] space-y-1.5 overflow-y-auto pr-1">
-                <div className="flex items-center justify-between gap-2 rounded-lg border border-amber-200/80 bg-amber-50/50 px-3 py-2">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-amber-800">
-                    Province
-                  </span>
-                  <span className="text-xs font-bold text-slate-900">
-                    {activeRecord.province || '—'}
-                  </span>
-                </div>
-
-                {detailItems.map((item, idx) => (
-                  <div
-                    key={`detail-${idx}`}
-                    className="rounded-lg border border-slate-100 bg-slate-50/80 px-3 py-2"
-                  >
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                      {item.header}
-                    </p>
-                    <p className="mt-0.5 break-words text-xs font-semibold text-slate-900">
-                      {item.value || '—'}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <p className="mt-3 text-sm text-slate-500">
-                Select a row from the table to inspect full details.
-              </p>
-            )}
-          </div>
-        </section>
-      </div>
-    </PortalPageShell>
+  return NextResponse.json(
+    {
+      ok: false,
+      error:
+        'Unable to read the LRBI Compliance Tracker. Verify the Google Drive file is shared as "Anyone with the link (Viewer)".',
+      syncedAt,
+      provinces: [],
+    },
+    { status: 502, headers: NO_STORE_HEADERS }
   );
 }
