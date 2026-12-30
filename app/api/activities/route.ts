@@ -2,9 +2,10 @@ import crypto from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { requireRole } from '@/lib/auth';
 
-const SUPABASE_URL = process.env.SUPABASE_URL;
+const SUPABASE_URL = process.env.SUPABASE_URL?.trim();
 const SUPABASE_KEY =
-  process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY;
+  process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() ||
+  process.env.SUPABASE_ANON_KEY?.trim();
 
 const MAX_CAPTION_LENGTH = 10000;
 const MAX_AUTHOR_LENGTH = 120;
@@ -25,10 +26,23 @@ interface SupabaseActivityRow {
   updated_at: string | null;
 }
 
-function getHeaders() {
+function isLegacyJwtKey(key: string): boolean {
+  return key.startsWith('eyJ') && key.split('.').length === 3;
+}
+
+function buildSupabaseAuthHeaders(key: string): Record<string, string> {
+  const headers: Record<string, string> = {
+    apikey: key,
+  };
+  if (isLegacyJwtKey(key)) {
+    headers.Authorization = `Bearer ${key}`;
+  }
+  return headers;
+}
+
+function getHeaders(): Record<string, string> {
   return {
-    apikey: SUPABASE_KEY!,
-    Authorization: `Bearer ${SUPABASE_KEY!}`,
+    ...buildSupabaseAuthHeaders(SUPABASE_KEY!),
     'Content-Type': 'application/json',
     Prefer: 'return=representation',
   };
