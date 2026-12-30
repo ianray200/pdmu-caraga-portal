@@ -2,10 +2,11 @@ import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'crypto';
 import { requireRole } from '@/lib/auth';
 
-const SUPABASE_URL = process.env.SUPABASE_URL;
-// Prefer server-only service role key once added to Vercel; falls back to anon key during transition
+const SUPABASE_URL = process.env.SUPABASE_URL?.trim();
+// Supports new Supabase sb_secret_... key and legacy service_role/anon JWT keys
 const SUPABASE_STORAGE_KEY =
-  process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY;
+  process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() ||
+  process.env.SUPABASE_ANON_KEY?.trim();
 const STORAGE_BUCKET = 'activities';
 
 const MAX_FILES_PER_REQUEST = 10;
@@ -19,6 +20,21 @@ const NO_STORE_HEADERS = {
 interface VerifiedFileType {
   mime: string;
   ext: string;
+}
+
+function isLegacyJwtKey(key: string): boolean {
+  return key.startsWith('eyJ') && key.split('.').length === 3;
+}
+
+function buildSupabaseAuthHeaders(key: string): Record<string, string> {
+  const headers: Record<string, string> = {
+    apikey: key,
+  };
+  // Only attach Authorization: Bearer for legacy JWT keys; sb_secret_ / sb_publishable_ use apikey only
+  if (isLegacyJwtKey(key)) {
+    headers.Authorization = `Bearer ${key}`;
+  }
+  return headers;
 }
 
 function isTrustedOrigin(req: NextRequest): boolean {
@@ -212,8 +228,7 @@ export async function POST(req: NextRequest) {
       const uploadRes = await fetch(uploadEndpoint, {
         method: 'POST',
         headers: {
-          apikey: SUPABASE_STORAGE_KEY,
-          Authorization: `Bearer ${SUPABASE_STORAGE_KEY}`,
+          ...buildSupabaseAuthHeaders(SUPABASE_STORAGE_KEY),
           'Content-Type': verifiedType.mime,
           'x-upsert': 'false',
         },
