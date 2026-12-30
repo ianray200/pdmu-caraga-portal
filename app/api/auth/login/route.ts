@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import {
   AUTH_COOKIE_NAME,
@@ -9,13 +10,20 @@ const MAX_ACCOUNT_ATTEMPTS = 5;
 const MAX_IP_ATTEMPTS = 15;
 const WINDOW_MS = 15 * 60 * 1000; // 15 minutes
 const MAX_TRACKED_KEYS = 2000;
+const RL_COOKIE_NAME = 'pdmu_login_rl';
 
 interface AttemptRecord {
   count: number;
   resetAt: number;
 }
 
-// In-memory sliding window per warm serverless instance
+interface SignedRateLimitState {
+  total: number;
+  resetAt: number;
+  users: Record<string, number>;
+}
+
+// In-memory sliding window per warm serverless instance (catches cookie-less bursts)
 const accountAttempts = new Map<string, AttemptRecord>();
 const ipAttempts = new Map<string, AttemptRecord>();
 
@@ -24,8 +32,82 @@ const NO_STORE_HEADERS = {
   Pragma: 'no-cache',
 };
 
+function getRateLimitSecret(): string {
+  const base = (process.env.PDMU_AUTH_SECRET || '')
+    .trim()
+    .replace(/^["']+|["']+$/g, '');
+  return `rl-v1:${base || 'dev-only-pdmu-caraga-secret-change-me'}`;
+}
+
+function toBase64Url(input: Buffer | string): string {
+  return Buffer.from(input)
+    .toString('base64')
+    .replace(/=/g, '')
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_');
+}
+
+function fromBase64Url(input: string): string {
+  const padded = input.replace(/-/g, '+').replace(/_/g, '/');
+  const padLen = (4 - (padded.length % 4)) % 4;
+  return Buffer.from(padded + '='.repeat(padLen), 'base64').toString('utf8');
+}
+
+function safeEqual(a: string, b: string): boolean {
+  const hashA = crypto.createHash('sha256').update(a).digest();
+  const hashB = crypto.createHash('sha256').update(b).digest();
+  return crypto.timingSafeEqual(hashA, hashB);
+}
+
+function signRateLimitState(state: SignedRateLimitState): string {
+  const payloadB64 = toBase64Url(JSON.stringify(state));
+  const sigB64 = toBase64Url(
+    crypto
+      .createHmac('sha256', getRateLimitSecret())
+      .update(payloadB64)
+      .digest()
+  );
+  return `${payloadB64}.${sigB64}`;
+}
+
+function readSignedRateLimitCookie(
+  req: NextRequest,
+  now: number
+): SignedRateLimitState | null {
+  const raw = req.cookies.get(RL_COOKIE_NAME)?.value;
+  if (!raw || !raw.includes('.')) return null;
+
+  try {
+    const [payloadB64, sigB64] = raw.split('.');
+    if (!payloadB64 || !sigB64) return null;
+
+    const expectedSig = toBase64Url(
+      crypto
+        .createHmac('sha256', getRateLimitSecret())
+        .update(payloadB64)
+        .digest()
+    );
+    if (!safeEqual(sigB64, expectedSig)) return null;
+
+    const parsed = JSON.parse(fromBase64Url(payloadB64)) as SignedRateLimitState;
+    if (
+      !parsed ||
+      typeof parsed.resetAt !== 'number' ||
+      parsed.resetAt <= now ||
+      typeof parsed.total !== 'number' ||
+      !parsed.users ||
+      typeof parsed.users !== 'object'
+    ) {
+      return null;
+    }
+
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
 function getClientIp(req: NextRequest): string {
-  // Prefer Vercel-managed single-IP headers over multi-hop x-forwarded-for
   const realIp = req.headers.get('x-real-ip')?.trim();
   if (realIp) return realIp;
 
@@ -69,7 +151,12 @@ function normalizeRateLimitUsername(rawUsername: string): string {
 
 function isTrustedOrigin(req: NextRequest): boolean {
   const fetchSite = req.headers.get('sec-fetch-site')?.toLowerCase();
-  if (fetchSite && fetchSite !== 'same-origin' && fetchSite !== 'same-site' && fetchSite !== 'none') {
+  if (
+    fetchSite &&
+    fetchSite !== 'same-origin' &&
+    fetchSite !== 'same-site' &&
+    fetchSite !== 'none'
+  ) {
     return false;
   }
 
@@ -94,7 +181,6 @@ function cleanupStore(store: Map<string, AttemptRecord>, now: number) {
   for (const [key, rec] of store.entries()) {
     if (rec.resetAt <= now) store.delete(key);
   }
-  // Evict oldest keys if still above hard cap (prevents memory exhaustion)
   while (store.size >= MAX_TRACKED_KEYS) {
     const oldestKey = store.keys().next().value;
     if (!oldestKey) break;
@@ -102,24 +188,15 @@ function cleanupStore(store: Map<string, AttemptRecord>, now: number) {
   }
 }
 
-function checkBucketLimit(
+function getBucketRecord(
   store: Map<string, AttemptRecord>,
   key: string,
-  maxAttempts: number,
   now: number
-) {
+): AttemptRecord | null {
   cleanupStore(store, now);
   const existing = store.get(key);
-  if (!existing || existing.resetAt <= now) {
-    return { blocked: false, retryAfterSec: 0 };
-  }
-  if (existing.count >= maxAttempts) {
-    return {
-      blocked: true,
-      retryAfterSec: Math.max(1, Math.ceil((existing.resetAt - now) / 1000)),
-    };
-  }
-  return { blocked: false, retryAfterSec: 0 };
+  if (!existing || existing.resetAt <= now) return null;
+  return existing;
 }
 
 function recordBucketFailure(
@@ -192,20 +269,29 @@ export async function POST(req: NextRequest) {
   const canonicalUser = normalizeRateLimitUsername(username);
   const accountRateKey = `${clientIp}::${canonicalUser}`;
 
-  const ipLimit = checkBucketLimit(ipAttempts, clientIp, MAX_IP_ATTEMPTS, now);
-  const accountLimit = checkBucketLimit(
-    accountAttempts,
-    accountRateKey,
-    MAX_ACCOUNT_ATTEMPTS,
-    now
-  );
+  // Combine in-memory buckets + HMAC-signed cookie state (survives serverless instance switches)
+  const memAccount = getBucketRecord(accountAttempts, accountRateKey, now);
+  const memIp = getBucketRecord(ipAttempts, clientIp, now);
+  const cookieState = readSignedRateLimitCookie(req, now);
 
-  if (ipLimit.blocked || accountLimit.blocked) {
-    const retryAfterSec = Math.max(
-      ipLimit.retryAfterSec,
-      accountLimit.retryAfterSec
+  const accountFailCount = Math.max(
+    memAccount?.count || 0,
+    cookieState?.users[canonicalUser] || 0
+  );
+  const totalFailCount = Math.max(memIp?.count || 0, cookieState?.total || 0);
+
+  if (
+    accountFailCount >= MAX_ACCOUNT_ATTEMPTS ||
+    totalFailCount >= MAX_IP_ATTEMPTS
+  ) {
+    const resetAt = Math.max(
+      memAccount?.resetAt || 0,
+      memIp?.resetAt || 0,
+      cookieState?.resetAt || now + WINDOW_MS
     );
+    const retryAfterSec = Math.max(1, Math.ceil((resetAt - now) / 1000));
     const mins = Math.ceil(retryAfterSec / 60);
+
     return NextResponse.json(
       {
         ok: false,
@@ -226,19 +312,51 @@ export async function POST(req: NextRequest) {
     if (!authenticated) {
       recordBucketFailure(accountAttempts, accountRateKey, now);
       recordBucketFailure(ipAttempts, clientIp, now);
-      // Slight jitter (350–500ms) slows automated scripts and obscures timing
+
+      const nextUsers: Record<string, number> = {
+        ...(cookieState?.users || {}),
+      };
+      nextUsers[canonicalUser] = (nextUsers[canonicalUser] || 0) + 1;
+
+      // Keep cookie compact (max 15 distinct usernames tracked)
+      const userKeys = Object.keys(nextUsers);
+      if (userKeys.length > 15) {
+        delete nextUsers[userKeys[0]];
+      }
+
+      const nextCookieState: SignedRateLimitState = {
+        total: (cookieState?.total || 0) + 1,
+        resetAt: cookieState?.resetAt || now + WINDOW_MS,
+        users: nextUsers,
+      };
+      const remainingSec = Math.max(
+        60,
+        Math.ceil((nextCookieState.resetAt - now) / 1000)
+      );
+
       const jitterMs = 350 + Math.floor(Math.random() * 150);
       await sleep(jitterMs);
-      return NextResponse.json(
+
+      const failRes = NextResponse.json(
         {
           ok: false,
           error: 'Invalid username, password, or selected portal role.',
         },
         { status: 401, headers: NO_STORE_HEADERS }
       );
+
+      failRes.cookies.set(RL_COOKIE_NAME, signRateLimitState(nextCookieState), {
+        httpOnly: true,
+        sameSite: 'lax',
+        secure: process.env.NODE_ENV === 'production',
+        path: '/api/auth',
+        maxAge: remainingSec,
+      });
+
+      return failRes;
     }
 
-    // Clear per-account failures on successful login
+    // Clear failed attempts for this account on successful login
     accountAttempts.delete(accountRateKey);
 
     const { token, session } = createSessionToken(authenticated);
@@ -264,6 +382,17 @@ export async function POST(req: NextRequest) {
       path: '/',
       maxAge: 60 * 60 * 12,
     });
+
+    // Clear rate-limit cookie on successful login
+    if (cookieState) {
+      res.cookies.set(RL_COOKIE_NAME, '', {
+        httpOnly: true,
+        sameSite: 'lax',
+        secure: process.env.NODE_ENV === 'production',
+        path: '/api/auth',
+        maxAge: 0,
+      });
+    }
 
     return res;
   } catch {
