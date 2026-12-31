@@ -38,7 +38,8 @@ export interface IssueConcernItem {
 const STORAGE_KEY = 'pdmu_recent_activities_v1';
 const ADMIN_AVATAR_STORAGE_KEY = 'pdmu_admin_avatar_v1';
 const DEFAULT_ADMIN_AVATAR = '/admin-profile.jpg';
-const TARGET_MAX_BYTES = 2.5 * 1024 * 1024;
+const TARGET_MAX_BYTES = 350 * 1024;
+const MIN_COMPRESS_BYTES = 150 * 1024;
 
 function normalizePhotoUrl(rawUrl?: string): string {
   if (!rawUrl || typeof rawUrl !== 'string') return '';
@@ -138,17 +139,22 @@ function canvasToBlobAsync(
   });
 }
 
-function toJpegFileName(originalName: string): string {
+function toOptimizedFileName(originalName: string, ext: string): string {
   const base = originalName.replace(/\.[^/.]+$/, '') || 'photo';
-  return `${base}.jpg`;
+  return `${base}.${ext}`;
 }
 
 async function prepareFileForUpload(file: File): Promise<File> {
-  if (typeof window === 'undefined' || !file.type.startsWith('image/')) {
+  if (
+    typeof window === 'undefined' ||
+    !file.type.startsWith('image/') ||
+    file.type === 'image/gif'
+  ) {
     return file;
   }
 
-  if (file.size <= TARGET_MAX_BYTES) {
+  // Skip compression if already small and not PNG
+  if (file.type !== 'image/png' && file.size <= MIN_COMPRESS_BYTES) {
     return file;
   }
 
@@ -159,13 +165,15 @@ async function prepareFileForUpload(file: File): Promise<File> {
     img.onload = async () => {
       try {
         const steps = [
-          { maxDim: 1920, quality: 0.82 },
-          { maxDim: 1600, quality: 0.74 },
-          { maxDim: 1280, quality: 0.66 },
-          { maxDim: 1024, quality: 0.58 },
+          { maxDim: 1600, quality: 0.8 },
+          { maxDim: 1400, quality: 0.74 },
+          { maxDim: 1200, quality: 0.68 },
+          { maxDim: 1024, quality: 0.6 },
         ];
 
         let bestBlob: Blob | null = null;
+        let bestMime = 'image/webp';
+        let bestExt = 'webp';
 
         for (const step of steps) {
           let { width, height } = img;
@@ -186,13 +194,31 @@ async function prepareFileForUpload(file: File): Promise<File> {
           if (!ctx) break;
 
           ctx.drawImage(img, 0, 0, width, height);
-          const blob = await canvasToBlobAsync(canvas, 'image/jpeg', step.quality);
+
+          let blob = await canvasToBlobAsync(canvas, 'image/webp', step.quality);
+          let outputMime = 'image/webp';
+          let outputExt = 'webp';
+
+          // Fallback to JPEG if browser does not support WebP canvas encoding
+          if (!blob || blob.type !== 'image/webp') {
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, width, height);
+            ctx.drawImage(img, 0, 0, width, height);
+            blob = await canvasToBlobAsync(canvas, 'image/jpeg', step.quality);
+            outputMime = 'image/jpeg';
+            outputExt = 'jpg';
+          }
+
           if (blob) {
             if (!bestBlob || blob.size < bestBlob.size) {
               bestBlob = blob;
+              bestMime = outputMime;
+              bestExt = outputExt;
             }
             if (blob.size <= TARGET_MAX_BYTES) {
               bestBlob = blob;
+              bestMime = outputMime;
+              bestExt = outputExt;
               break;
             }
           }
@@ -202,8 +228,8 @@ async function prepareFileForUpload(file: File): Promise<File> {
 
         if (bestBlob && bestBlob.size < file.size) {
           resolve(
-            new File([bestBlob], toJpegFileName(file.name), {
-              type: 'image/jpeg',
+            new File([bestBlob], toOptimizedFileName(file.name, bestExt), {
+              type: bestMime,
               lastModified: Date.now(),
             })
           );
